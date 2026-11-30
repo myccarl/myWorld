@@ -72,14 +72,14 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   })[0];
   let ocean = null;
   if (seaMesh) {
-    try { ocean = new Ocean({ world, sea: seaMesh, walkables: res.walkables }); } catch (e) { console.warn('[海] 没能启用动态海面，用原来的平面', e); seaMesh.visible = true; }
+    try { ocean = new Ocean({ world, sea: seaMesh, walkables: res.walkables, tideProfile: res.tideProfile }); } catch (e) { console.warn('[海] 没能启用动态海面，用原来的平面', e); seaMesh.visible = true; }
   }
   lighting.setWaters(ocean ? [ocean.near, ...res.anchors.waters.filter((m) => m !== seaMesh)] : res.anchors.waters);
   // 礁石（R4）：沿海岸线的浅水里
   const rocksReady = addRocks({ world, map: { anchors: res.anchors }, ocean }).catch((e) => console.warn('[礁石] 加载失败', e));
   console.log(`[3D] 地图 ${mapName}.glb：网格 ${res.stats.meshesBefore} → ${res.stats.meshesAfter}\n` + describeAnchors(res.anchors));
 
-  const map = { anchors: res.anchors, zones: res.anchors.zones, colliders: res.anchors.colliders };
+  const map = { name: mapName, anchors: res.anchors, zones: res.anchors.zones, colliders: res.anchors.colliders };
   const player = new Player(world.scene, { castShadow: world.castsShadow('player') });
   player.ground = new Ground(res.walkables, { staticMap: true });
   const cast = new Cast({
@@ -98,7 +98,6 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     surface: $('#hud3d'),
     stickBase: $('#stickBase3d'),
     stickKnob: $('#stickKnob3d'),
-    runBtn: $('#runBtn3d'),
     interactBtn: $('#interactBtn3d')
   });
 
@@ -246,7 +245,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     const move = sw.autoMove || input.move; // 辅助模式自动走
     const colliders = map.colliders.concat(cast.colliders());
     if (!leisure?.update(dt, colliders, look)) {
-      player.update(dt, move, sw.autoMove ? false : input.run, follow.yaw, colliders);
+      player.update(dt, move, sw.autoMove ? false : input.runAmount, follow.yaw, colliders);
     }
     // 屋顶：玩家在屋里、镜头却在屋顶上方或屋外时才藏起来；镜头也在屋里时保留（看得到天花板）
     let inside = false;
@@ -332,19 +331,32 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   const chime = res.root.getObjectByName('dyn_windchime');
   const chimePos = chime ? chime.getWorldPosition(new THREE.Vector3()) : null;
   const lastStep = player.position.clone();
-  let walked = 0;
+  let walked = 0, lastHalfStep = null, wasAirborne = false;
   let flashWas = 0;
   let thunderIn = -1;
   function sound(dt, inside) {
     audio.setIndoor3d(inside);
-    // 脚步：每走约 0.7 米一步（跑起来自然更密）；在码头木板 / 屋里地板上是木头声
+    // The retargeted walk/jog/run clips contact the ground at phase 0 and .5.
+    // The material came from the collision probe that accepted the actual step.
     const p = player.position;
     const moved = Math.hypot(p.x - lastStep.x, p.z - lastStep.z);
+    const onFoot=!leisure?.ride && !player.frozen && player.ch.object.visible && moved<1;
+    const half=player.ch.mode==='loco' ? Math.floor(player.ch.phase*2) : null;
+    if(onFoot && player.grounded && wasAirborne){
+      audio.step(player.supportMaterial, 1, true);
+      walked=0;
+    } else if(onFoot && player.grounded && moved>.001){
+      const speed=moved/Math.max(.001,dt);
+      walked+=moved;
+      const stride=.62+.17*speed;
+      if(half!==null ? lastHalfStep!==null && half!==lastHalfStep : walked>=stride){
+        audio.step(player.supportMaterial,Math.min(1,speed/6));
+        walked=half!==null ? 0 : walked%stride;
+      }
+    } else walked=0;
+    lastHalfStep=onFoot && player.grounded ? half : null;
+    wasAirborne=onFoot && !player.grounded;
     lastStep.copy(p);
-    if (!leisure?.ride && player.grounded && !player.frozen && moved < 1) {
-      walked += moved;
-      if (walked > 0.7) { walked = 0; audio.step(inside || p.y > 0.2 ? 'wood' : 'ground'); }
-    }
     // 雷声：闪电之后 0.8–2 秒
     if (weather.flash > flashWas + 0.3) thunderIn = 0.8 + Math.random() * 1.2;
     flashWas = weather.flash;

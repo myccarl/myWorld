@@ -1,6 +1,6 @@
 // 把 Poly Haven 的扫描石头（CC0，tools/rock_sources/）简化成游戏用的小模型（R4）。
 //   node tools/make_rocks.mjs
-// 每个石头：网格用 meshoptimizer 简化到约 2,500–4,000 面（法线贴图保留表面细节），贴图转 512 的 WebP，几何 meshopt 压缩。
+// 每个石头：网格用 meshoptimizer 简化到约 2,500–4,000 面（法线贴图保留表面细节），单石贴图转 512 WebP，多石共用图集保留 1024，几何 meshopt 压缩。
 // 输出：game/assets/veg/rock_*.glb
 
 import { createRequire } from 'node:module';
@@ -28,10 +28,11 @@ for (const [id, target] of ROCKS) {
   let tris = 0;
   for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) tris += (p.getIndices() ? p.getIndices().getCount() : p.getAttribute('POSITION').getCount()) / 3;
   const ratio = Math.min(1, target / tris);
+  const textureSize = id.includes("_set_") ? 1024 : 512;
   await doc.transform(
     weld(),
     simplify({ simplifier: MeshoptSimplifier, ratio, error: id === 'boulder_01' ? 0.1 : 0.01 }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], quality: 82 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [textureSize, textureSize], quality: 82 }),
     dedup(),
     prune()
   );

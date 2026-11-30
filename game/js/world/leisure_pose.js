@@ -174,10 +174,10 @@ export class ContactPose {
     return tip;
   }
 
-  gripBar(side,centre,forward,right,pole){
+  gripBar(side,centre,forward,right,pole,up=T.Object3D.DEFAULT_UP){
     const frame=this.handFrames[side];
     if(!frame){this.solve(side,false,centre,pole);return;}
-    const up=T.Object3D.DEFAULT_UP, thumbward=right.clone().multiplyScalar(side==='r'?-1:1);
+    const thumbward=right.clone().multiplyScalar(side==='r'?-1:1);
     const long=forward.clone().addScaledVector(up,-.22).normalize();
     this.placePalm(side,this.bones['middle_01_'+side],centre.clone().addScaledVector(up,.030).addScaledVector(forward,.018),
       palmFrame(long,thumbward).multiply(frame),pole,1);
@@ -189,7 +189,7 @@ export class ContactPose {
         const dir=i<2?joints[i+1].getWorldPosition(v()).sub(start):this.tipAxes[bone.name].clone().applyQuaternion(q).multiplyScalar(.017);
         const rel=start.clone().sub(centre);
         const radius=.034, step=2*Math.asin(Math.min(.82,dir.length()/(2*radius)));
-        const angle=Math.atan2(rel.dot(forward),rel.y)+(finger==='thumb'?-step:step);
+        const angle=Math.atan2(rel.dot(forward),rel.dot(up))+(finger==='thumb'?-step:step);
         const end=centre.clone().addScaledVector(right,rel.dot(right)).addScaledVector(up,radius*Math.cos(angle)).addScaledVector(forward,radius*Math.sin(angle));
         this.orient(bone,q.premultiply(new T.Quaternion().setFromUnitVectors(dir.normalize(),end.sub(start).normalize())));
       }

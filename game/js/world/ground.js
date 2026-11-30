@@ -1,5 +1,5 @@
 // 地形高度：从上往下打一条射线，找到脚下第一个可走的面。
-// 返回 { y: 地面高度, ny: 坡面法线的 y 分量（1 = 水平，越小越陡） }，脚下没有可走的面时返回 null。
+// 返回地面高度 y、坡面法线的 y 分量 ny 和命中的材质名 material；脚下没有可走的面时返回 null。
 // 只对 walkables（合并后的静态网格）检测，水面等不在其中。
 
 import * as THREE from 'three';
@@ -36,7 +36,8 @@ export class Ground {
       this.normal.copy(hit.face.normal).applyMatrix3(this.nm.getNormalMatrix(hit.object.matrixWorld)).normalize();
       ny = Math.abs(this.normal.y);
     }
-    return { y: hit.point.y, ny };
+    const material=Array.isArray(hit.object.material) ? hit.object.material[hit.face?.materialIndex ?? 0] : hit.object.material;
+    return { y: hit.point.y, ny, material:material?.name || '' };
   }
 
   // 水平方向有没有墙：在膝、腰、头三个高度朝移动方向各打一条短射线。

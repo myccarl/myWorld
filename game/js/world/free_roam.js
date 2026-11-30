@@ -1,3 +1,6 @@
+import {captureRoam,restoreRoam} from './roam_checkpoint.js';
+import { PocketChart } from './pocket_chart.js';
+import { BoatWake } from './boat_wake.js';
 import * as T from 'three';
 import { bicycle, rowboat, balloon, handProp, harbourWood, washStall, cabinBed } from './leisure_models.js';
 import { RoamVitals, DAY_PHASES, PERIOD } from './roam_vitals.js';
@@ -44,8 +47,8 @@ export class FreeRoam {
   constructor({world,sw,player,follow,input,map,lighting,cast,ocean,lights,grass,audio,ui}) {
     Object.assign(this,{world,sw,player,follow,input,map,lighting,cast,ocean,lights,grass,audio,ui});
     this.root=new T.Group();world.scene.add(this.root);this.root.visible=false;
-    harbourWood(world.scene);
-    this.rides={bike:bicycle(),boat:rowboat(),balloon:balloon()};
+    const oak=harbourWood(world.scene);
+    this.rides={bike:bicycle(),boat:rowboat(oak),balloon:balloon()};
     for(const [k,r] of Object.entries(this.rides)) {
       const size=k==='bike'?[.34,1.0,1.4]:k==='boat'?[1.1,.55,2.8]:[1.26,.80,1.16];
       r.bounds=new T.Box3(vec(-size[0]/2,.01,-size[2]/2),vec(size[0]/2,size[1],size[2]/2));
@@ -62,27 +65,26 @@ export class FreeRoam {
       sleep:bed.position.clone().setY(.84)};
     this.stallBoxes=this.stall.walls.map(([x,y,z,w,h,d])=>new T.Box3().setFromCenterAndSize(
       vec(x,y,z).add(this.services.shower),vec(w,h,d)));
-    const flush=()=>{if(this.active)saveRoamVitals(this.vitals);};
+    const flush=()=>{if(this.active)this.save();};
     window.addEventListener('pagehide',flush);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
     for(const r of Object.values(this.rides)){r.root.rotation.order='YXZ';this.root.add(r.root);}
     for(const p of Object.values(this.props)){this.root.add(p);p.visible=false;}
+    this.sternFacing=new T.Quaternion().setFromAxisAngle(T.Object3D.DEFAULT_UP,Math.PI);
+    this.strokeQ=new T.Quaternion();this.jointQ=new T.Quaternion();this.rowUp=vec();
     this.pose=new ContactPose();this.life=new HarbourLife(this.root,this.sea,(x,z)=>this.surface(x,z));
     this.net=new FishingNet(this.root,player.ground,cast);
     this.mail=new StreetMail(this.root,cast);
     this.kite=new BeachKite(this.root,player.ground,cast);
     this.beacon=new LighthouseEncounter(this.root,player.ground,cast);
-    const wakeGeometry=new T.RingGeometry(.76,1,32);wakeGeometry.rotateX(-Math.PI/2);
-    this.wakes=Array.from({length:8},()=>{
-      const m=new T.Mesh(wakeGeometry,new T.MeshBasicMaterial({color:0xc6d7ca,transparent:true,opacity:0,depthWrite:false}));
-      m.visible=false;this.root.add(m);return m;
-    });
-    this.wakeIndex=0;
+    this.wake=new BoatWake(ocean);
     this.puffs=Array.from({length:7},()=>{const puff=new T.Sprite(new T.SpriteMaterial({map:this.puffMap ||= smokeTexture(),color:0xc9c6bd,transparent:true,depthWrite:false}));
       puff.visible=false;this.root.add(puff);return puff;});
     this.fwd=vec();this.right=vec();this.tmp=vec();this.target=vec();this.pole=vec();
     this.phase=0;this.ride=null;this.action=null;this.active=false;
+    this.touchControls=window.matchMedia('(pointer: coarse)');
     this.panel=$('#leisure');this.menu=$('#leisureOptions');this.status=$('#leisureStatus');this.detail=$('#leisureDetail');
+    this.chart=new PocketChart(this);
     this.oldInteract=input.onInteract;
     const helpButton=this.input.el.interactBtn;
     helpButton.addEventListener('pointerdown',e=>{
@@ -92,24 +94,25 @@ export class FreeRoam {
       if(!this.action)this.beacon.begin(this);
     });
     for(const event of ['pointerup','pointercancel','lostpointercapture'])helpButton.addEventListener(event,()=>{this.beacon.held=false;});
-    window.addEventListener('blur',()=>{this.beacon.held=false;});
+    this.input.onReset=()=>{this.beacon.held=false;this.brakeHeld=false;};
     this.brakeButton=$('#rideBrake');
     this.brakeButton.addEventListener('pointerdown',e=>{
       e.preventDefault();e.stopPropagation();
       this.brakeButton.setPointerCapture(e.pointerId);this.brakeHeld=true;
     });
     for(const event of ['pointerup','pointercancel','lostpointercapture'])this.brakeButton.addEventListener(event,()=>{this.brakeHeld=false;});
-    window.addEventListener('blur',()=>{this.brakeHeld=false;});
     this.panel.addEventListener('click',e=>{
       const b=e.target.closest('button');if(!b||!this.available())return;
       const cmd=b.dataset.do;
       if(cmd==='menu')this.setMenu(this.menu.hidden);
+      else if(cmd==='chart')this.chart.open();
       else if(cmd==='mail'&&this.menu.hidden)this.mail.begin(this);
       else if(cmd==='heightUp'||cmd==='heightDown')this.height(cmd==='heightUp'?4:-4);
       else if(cmd==='wait'&&!this.action){
         this.vitals.advance(PERIOD-this.vitals.elapsed);
-        this.setMenu(false);this.changeTime(this.vitals.phase);saveRoamVitals(this.vitals);
+        this.setMenu(false);this.changeTime(this.vitals.phase);this.save();
       }
+      else if(cmd==='daytrip'){this.setMenu(false);this.startDayTrip();}
       else if(cmd==='return'){this.setMenu(false);this.returnToBase();}
       else if(STOPS[cmd]){this.setMenu(false);this.visit(cmd);}
       else if(this.services[cmd]){this.setMenu(false);this.visitService(cmd);}
@@ -117,6 +120,11 @@ export class FreeRoam {
     });
     window.addEventListener('keydown',e=>{
       if(!this.available()||e.repeat)return;
+      if(this.chart.isOpen){
+        if(e.code==='Escape'||e.code==='KeyM'){e.preventDefault();e.stopImmediatePropagation();this.chart.close();}
+        return;
+      }
+      if(e.code==='KeyM'){e.preventDefault();this.chart.open();return;}
       if(e.code==='Space'&&this.menu.hidden&&(this.ride==='bike'||this.ride==='boat')){
         e.preventDefault();e.stopImmediatePropagation();this.input.keys.add(e.code);return;
       }
@@ -131,18 +139,40 @@ export class FreeRoam {
   get sea(){return this.ocean?.level??-.6;}
   surface(x,z){return this.ocean?.surfaceY?.(x,z)??this.sea;}
   available(){return this.active && $('#menu').hidden;}
+  save(){
+    if(this.rememberLocation)this.vitals.checkpoint=captureRoam(this);
+    saveRoamVitals(this.vitals);
+  }
   start(){
     this.vitals=new RoamVitals(loadRoamVitals());this.nextSave=5;
     this.player.ground.extraMeshes.add(this.net.stone);
     this.grass?.uniforms?.uClearPatch?.value.set(this.services.shower.x,this.services.shower.z,1.18,1.15);
     this.active=true;this.root.visible=true;this.time=0;this.nextDraw=0;
-    this.input.enabled=true;this.input.keys.clear();this.input.reset();this.input.onInteract=()=>{if(this.available()&&this.menu.hidden)this.interact();};
+    this.input.enabled=true;this.input.keys.clear();this.input.reset();this.input.onInteract=()=>{if(this.available()&&this.menu.hidden&&!this.chart.isOpen)this.interact();};
     document.body.classList.add('roaming','free-roam');this.panel.hidden=false;this.menu.hidden=true;
     for(const [k,r] of Object.entries(this.rides)){r.root.position.set(...HOME[k]);r.root.rotation.set(0,k==='boat'?Math.PI:0,0);}
-    for(const wake of this.wakes)wake.visible=false;
+    this.wake.clear();
     this.follow.clearShot();this.follow.blendBack=0;this.visit('bike',false);this.changeTime(this.vitals.phase,true);this.draw();
     const outing=new URLSearchParams(location.search).get('outing');
-    if(outing==='coast'){
+    this.duskRide=outing==='duskride';
+    this.dayTrip=false;
+    this.rememberLocation=!outing||outing==='daytrip';
+    const checkpoint=this.vitals.checkpoint;
+    if(this.rememberLocation&&(!outing||checkpoint?.dayTrip)&&restoreRoam(this,checkpoint)){
+      this.ui.toast('已回到上次离开的位置');return;
+    }
+    if(outing==='daytrip'||this.duskRide)this.startDayTrip();
+    else if(outing==='streetwalk'){
+      this.player.placeAt(vec(-21,.025,.6));this.player.heading=this.follow.yaw=-Math.PI/2;
+      this.preferred=null;this.follow.pitch=.23;this.follow.snap();this.draw();
+    }else if(outing==='harbourview'){
+      this.visit('boat');this.mount('boat');
+      const hull=this.rides.boat.root;
+      hull.position.set(-16.8,this.surface(-16.8,53),53);hull.rotation.y=1.30;
+      this.player.position.copy(hull.position);
+      this.follow.yaw=.33;this.follow.pitch=.18;this.manualLook=3;
+      this.follow.snap();this.draw();
+    }else if(outing==='coast'){
       this.player.placeAt(vec(-46,0,34));this.player.heading=this.follow.yaw=-2.74;
       this.follow.pitch=.18;this.follow.snap();this.draw();
     }else if(outing==='bike'){
@@ -165,21 +195,80 @@ export class FreeRoam {
       this.follow.snap();this.draw();
     }
   }
+  startDayTrip(){
+    if(this.ride||this.action)return;
+    this.dayTrip=true;
+    const stage=this.vitals.coastTrip;
+    if(stage==='home')this.visitService('sleep');
+    else if(stage==='visit'||stage==='done')this.visitService('meal');
+    else if(stage==='harbour')this.visit('boat');
+    else {
+      const bike=this.rides.bike.root;
+      bike.position.set(-16,.025,-.8);bike.rotation.y=-Math.PI/2;
+      this.mount('bike');this.player.placeAt(bike.position);this.player.heading=this.follow.yaw=bike.rotation.y;
+    }
+    this.follow.snap();this.draw();
+  }
+  advanceTrip(stage){
+    this.vitals.coastTrip=stage;
+    this.save();
+  }
+  tripHint(){
+    const v=this.vitals, stage=v.coastTrip, mail=this.mail.state(v);
+    let target,label;
+    if(this.duskRide&&this.ride==='boat')return '划出泊位，松桨后转动镜头回望旧街';
+    if(!this.duskRide&&stage==='street' && (mail==='offer'||mail==='carrying')){
+      target=this.mail.speaker(v)?.ch.object.position;
+      label=mail==='offer'?'旧街 · 停车接邮递员的信':'杂货店 · 把信交给奶奶';
+    }else if(stage==='street'||stage==='harbour'){
+      target=this.rides.boat.root.position;
+      label=this.ride==='boat'?'向外海划出栈桥':'渔港栈桥 · 停车换手划艇';
+      const p=this.player.position;
+      if(stage==='street'&&!this.ride&&p.z<20){
+        target=this.rides.bike.root.position;label='取回自行车，骑去渔港';
+      }else if(this.ride==='bike'&&p.z<5&&Math.abs(p.x)>2){
+        target=vec(0,0,-.8);label='沿旧街到路口，转向海边';
+      }else if(this.ride==='bike'&&p.z<31){
+        target=vec(0,0,32);label='穿过街口，骑到海滩';
+      }else if(this.ride==='bike'&&p.z<38&&Math.abs(p.x+10)>.6){
+        target=vec(-10,0,34);label='沿岸到栈桥，正对木坡上桥';
+      }else if(this.ride==='bike'&&p.z<49){
+        target=vec(-10,0,51.5);label='沿木栈桥骑到手划艇的泊位';
+      }
+    }else if(stage==='home'){
+      target=this.services.sleep;
+      label=this.ride==='boat'?'靠岸下船，沿岸回小屋':'回小屋 · 黄昏后睡到清晨';
+      if(this.nearest()==='sleep'&&!v.bedtime)label='床边可以等到黄昏';
+    }else if(stage==='visit'){
+      target=this.services.meal;label='回旧街探望奶奶，看看收音机旁的信';
+    }else return '奶奶读过信了。今天的小镇可以继续逛。';
+    if(!target||this.ride==='boat'&&stage==='harbour')return label;
+    const p=this.player.position, distance=flatDistance(p,target);
+    if(distance<3)return label;
+    const bearing=Math.atan2(p.x-target.x,p.z-target.z);
+    const arrow=['↑','↖','←','↙','↓','↘','→','↗'][(Math.round((bearing-this.follow.yaw)/(Math.PI/4))%8+8)%8];
+    return label+'　'+arrow+' '+Math.round(distance)+' 米';
+  }
   stop(){
     if(!this.active)return;
-    saveRoamVitals(this.vitals);
+    this.save();
+    this.audio.setShoreDistance(null);
     this.net.pose.reset();this.net.lineUntil=0;
     this.mail.pose.reset();this.mail.lineUntil=0;this.mail.invited=false;
     this.player.ground.extraMeshes.delete(this.net.stone);
     this.grass?.uniforms?.uClearPatch?.value.set(0,0,-1,-1);
     this.cancelAction();this.leavePose();this.ride=null;this.root.visible=false;this.active=false;
+    this.wake.clear();
+    this.chart.close();this.chart.active=null;
     this.kite.stop();
     this.beacon.leave();
     this.panel.hidden=true;this.menu.hidden=true;document.body.classList.remove('roaming','near','free-roam');
     this.input.onInteract=this.oldInteract;this.input.enabled=false;this.input.reset();this.input.keys.clear();
     this.follow.baseDist=null;this.player.speed=0;this.player.frozen=false;this.cast.applyScene(null);
-    this.input.el.runBtn.hidden=false;this.input.el.runBtn.textContent='跑';this.input.el.interactBtn.textContent='交互';
+    this.input.el.interactBtn.textContent='交互';
     this.brakeHeld=false;this.brakeButton.hidden=true;
+    this.input.el.surface.classList.remove('rowing-touch');
+    this.input.el.interactBtn.classList.remove('offshore');
   }
   visit(k,parked=true){
     if(this.ride)return;
@@ -198,7 +287,7 @@ export class FreeRoam {
   changeTime(i,instant=false){
     this.phase=i;
     const mood=DAY_PHASES[i];this.lighting.setTime(mood,instant);this.lights.applyScene(null,mood);
-    this.audio.onScene({music:mood==='night'?'night':'light'},mood);
+    this.audio.onScene({music:'coast'},mood);
     const quiet=mood==='night'||mood==='dusk';
     const changed=instant||quiet!==this.quiet;
     if(changed){
@@ -269,13 +358,26 @@ export class FreeRoam {
     }
     return null;
   }
+  updateLandingPrompt(){
+    const pos=this.rides.boat.root.position, last=this.landingSample;
+    if(last && this.time<this.landingCheckAt)return;
+    this.landingCheckAt=this.time+.28;
+    if(last && Math.hypot(last.x-pos.x,last.z-pos.z)<.18 && Math.abs(last.y-pos.y)<.09)return;
+    this.hasLanding=!!this.findLand(pos);
+    if(last)last.copy(pos);
+    else this.landingSample=pos.clone();
+  }
+  besideBoat(){
+    const hull=this.rides.boat.root.position,p=this.player.position;
+    return this.ride==='bike' && flatDistance(p,hull)<3.9 && Math.abs(p.y-hull.y)<2;
+  }
   interact(){
     if(this.action==='braceLamp')return;
     if(this.action==='kiteLift'){this.kite.handle(this);return;}
     if(this.action==='net'){
       if(this.net.canPin(this.player)){
         this.vitals.netHelpedAt=this.vitals.townTime;
-        saveRoamVitals(this.vitals);
+        this.save();
         this.net.say('就这么放。你扯的这边挺平，等干了我收上船。',this.time);
       }else this.net.say('不急，你先松手。我看着这头。',this.time);
       this.cancelAction();this.net.sync(this.vitals);return;
@@ -284,12 +386,15 @@ export class FreeRoam {
     if(this.ride){
       const k=this.ride,r=this.rides[k].root;
       if(k==='balloon' && !this.landed){this.ui.toast('先降低高度，降到平地后再离开吊篮');return;}
+      const transfer=this.besideBoat();
+      if(transfer&&Math.abs(this.speed)>.8){this.ui.toast('先把自行车刹稳，再换船');return;}
       const land=this.findLand(r.position);
       if(!land){this.ui.toast(k==='boat'?'靠近沙滩或栈桥再上岸，可在行囊中返回泊位':'把载具停到平坦开阔处');return;}
       r.rotation.z=0;
       if(k==='bike'){r.rotation.x=0;r.position.copy(this.player.position);this.follow.bumpAt=-1;}
       this.leavePose();this.ride=null;this.follow.baseDist=null;this.player.placeAt(land);this.player.speed=0;this.player.grounded=true;
-      this.draw();return;
+      if(transfer){this.mount('boat');return;}
+      this.input.reset();this.draw();return;
     }
     const k=this.nearest();if(!k)return;
     if(k==='beacon'){this.beacon.begin(this);return;}
@@ -306,10 +411,27 @@ export class FreeRoam {
       }
       this.draw();return;
     }
+    if(k==='sleep'&&this.dayTrip&&this.vitals.coastTrip==='home'&&!this.vitals.bedtime){
+      // Skip to the next dusk without counting the wait as time spent asleep.
+      const dusk=DAY_PHASES.indexOf('dusk');
+      const periods=(dusk-this.vitals.phase+DAY_PHASES.length)%DAY_PHASES.length;
+      this.vitals.advance(periods*PERIOD-this.vitals.elapsed);
+      this.changeTime(this.vitals.phase,true);this.save();return;
+    }
     if(this.services[k]){this.use(k);return;}
+    this.mount(k);
+  }
+  mount(k){
+    this.input.reset();
+    this.manualLook=0;
+    this.follow.frameTouchBoat=k==='boat'&&this.touchControls.matches;
     this.preferred=null;this.ride=k;this.speed=0;this.travel=0;this.player.speed=0;this.player.ch.lookAt?.(null);
     if(k==='bike'){this.drive=new BicycleDrive();this.bikeHit=new BicycleContact();this.backSteps=new BackingSteps();}
-    if(k==='boat')this.drive=new RowboatDrive();
+    if(k==='boat'){
+      this.landingSample=null;this.hasLanding=false;
+      this.drive=new RowboatDrive();
+      if(this.dayTrip&&this.vitals.coastTrip==='street'&&this.vitals.letterDeliveredDay!==null)this.advanceTrip('harbour');
+    }
     const r=this.rides[k].root;this.player.position.copy(r.position);this.follow.yaw=r.rotation.y;this.follow.yawTarget=null;
     this.follow.baseDist=k==='balloon'?10.5:k==='boat'?6.3:4.8;
     if(k==='balloon'){this.alt=r.position.y;this.landed=true;}
@@ -317,7 +439,7 @@ export class FreeRoam {
   }
   returnToBase(){
     const k=this.ride;if(!k)return;
-    this.leavePose();this.ride=null;this.follow.baseDist=null;
+    this.input.reset();this.leavePose();this.ride=null;this.follow.baseDist=null;
     const r=this.rides[k].root;r.position.set(...HOME[k]);r.rotation.set(0,k==='boat'?Math.PI:0,0);this.visit(k,false);
   }
   height(d){if(this.ride!=='balloon')return;this.alt=T.MathUtils.clamp(this.alt+d,this.sea,38);this.draw();}
@@ -343,6 +465,7 @@ export class FreeRoam {
     this.draw();
   }
   leavePose(){
+    this.follow.frameTouchBoat=false;
     this.pose.reset();this.player.ch.object.position.set(0,0,0);this.player.ch.pitch=0;this.player.ch.lean=0;
     this.player.ch.play('idle');
   }
@@ -372,8 +495,10 @@ export class FreeRoam {
     if(k==='sleep'){
       if(t>=3.6){
         const overnight=this.vitals.bedtime, fatigue=Math.round(this.vitals.fatigue);
-        this.vitals.restInBed();this.cancelAction();this.changeTime(this.vitals.phase);
-        saveRoamVitals(this.vitals);this.ui.toast(overnight?'清晨醒来，今日体力上限 '+this.vitals.capacity+'%':
+        this.vitals.restInBed();
+        if(overnight&&this.dayTrip&&this.vitals.coastTrip==='home')this.advanceTrip('visit');
+        this.cancelAction();this.changeTime(this.vitals.phase);
+        this.save();this.ui.toast(overnight?'清晨醒来，今日体力上限 '+this.vitals.capacity+'%':
           '小睡醒来，疲劳 '+fatigue+' → '+Math.round(this.vitals.fatigue));
       }else{
         ch.heading=0;ch.play('idle');ch.update(dt);
@@ -386,9 +511,9 @@ export class FreeRoam {
     if(t>=dur){
       if(k==='meal')this.vitals.eat();
       if(k==='shower')this.vitals.wash();
-      if(k==='water'){this.vitals.drink();saveRoamVitals(this.vitals);this.ui.toast('喝完了水');}
+      if(k==='water'){this.vitals.drink();this.save();this.ui.toast('喝完了水');}
       if(this.services[k]){
-        saveRoamVitals(this.vitals);
+        this.save();
         this.ui.toast(k==='meal'?'吃完了鱼排三明治':'洗完澡，清爽了');
       }
       this.cancelAction();return;
@@ -446,25 +571,27 @@ export class FreeRoam {
     }
     return true;
   }
-  splash(oar,sign){
-    const wake=this.wakes[this.wakeIndex++%this.wakes.length];
-    wake.position.copy(oar.localToWorld(vec(sign*1.06,-.19,.08)));wake.userData.age=0;wake.visible=true;
-  }
   rideFrame(dt,colliders,look){
     const k=this.ride,r=this.rides[k],o=r.root,p=this.player,ch=p.ch;
-    const move=this.input.move,keys=this.input.keys;
-    const fwd=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
-    const side=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
-    const throttle=fwd||move.y,turn=side||move.x,brake=this.brakeHeld||keys.has('Space');
-    const vigorous=this.input.run&&this.vitals.pace===Infinity;
-    const max=k==='bike'?(vigorous?8:5.2)*this.vitals.capacity/100:k==='boat'?(vigorous?3.0:1.9)*this.vitals.capacity/100:3;
+    const {move,drive,keys}=this.input;
+    let throttle=drive.throttle,turn=drive.steer;
+    if(k==='balloon'){
+      // Flight uses a directional stick; its keyboard axes stay independent.
+      throttle=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'))||move.y;
+      turn=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))||move.x;
+    }
+    const brake=this.brakeHeld||keys.has('Space');
+    const boost=this.vitals.pace===Infinity ? this.input.runAmount : 0;
+    const max=k==='bike'?(5.2+2.8*boost)*this.vitals.capacity/100:k==='boat'?(1.9+1.1*boost)*this.vitals.capacity/100:3;
     const prevYaw=o.rotation.y;
     const previousCrank=k==='bike'?this.drive.crank:0;
     if(k==='balloon'){
       this.speed=approach(this.speed,throttle*max*(throttle<0?.55:1),dt);
       o.rotation.y-=turn*dt*1.18;
     }else{
-      this.drive.step(dt,throttle,turn,brake,max,vigorous);
+      this.basis(o.rotation.y);
+      const grade=k==='bike'?this.bikeHit.roadGrade(p.ground,p.position,this.fwd):0;
+      this.drive.step(dt,throttle,turn,brake,max,boost,grade);
       this.speed=this.drive.speed;o.rotation.y+=dt*this.drive.yawRate;
     }
     this.basis(o.rotation.y);const dist=this.speed*dt,dx=this.fwd.x*dist,dz=this.fwd.z*dist;
@@ -489,29 +616,48 @@ export class FreeRoam {
       hit.update(dt,solid||bodyHit?0:Math.abs(along));
       this.backSteps.update(Math.max(0,-along),this.drive);
       this.travel+=along;
+      this.audio.bicycleMotion(dt,this.travel,along,this.drive.crank,throttle>.04?this.drive.crank-previousCrank:0,brake||throttle<-.08);
       o.position.copy(p.position).addScaledVector(this.fwd,-hit.sign*.065*hit.pulse);
-      o.rotation.x=-hit.sign*.12*hit.pulse;
-      o.position.y+=.55*Math.abs(Math.sin(o.rotation.x));
+      const impactPitch=-hit.sign*.12*hit.pulse;
+      o.rotation.x=Math.atan(this.drive.grade)+impactPitch;
+      o.position.y+=.55*Math.abs(Math.sin(impactPitch));
       o.rotation.z=this.drive.bank+.035*hit.hitSide*hit.pulse;
       r.fork.rotation.y=this.drive.fork+.10*hit.hitSide*hit.pulse;
       for(const wheel of r.wheels)wheel.rotation.x=-this.travel/.34;
       r.pedals.rotation.x=this.drive.crank;
+      for(let i=0;i<r.footboards.length;i++){
+        const sign=i?1:-1;
+        r.footboards[i].rotation.x=-this.drive.crank+.11*sign*Math.sin(this.drive.crank)*this.drive.power;
+      }
       ch.object.position.copy(this.right).multiplyScalar(-.65*Math.sin(o.rotation.z));ch.object.position.y=.41;
-      ch.pitch=-.32-.11*this.drive.power+.19*this.drive.footMix-.24*hit.sign*hit.pulse;
+      ch.pitch=o.rotation.x-.24-.11*this.drive.power-.15*this.drive.rise+.17*this.drive.footMix;
     }else if(k==='boat'){
       const x=T.MathUtils.clamp(o.position.x+dx,-150,200),z=T.MathUtils.clamp(o.position.z+dz,38,175);
       if(this.waterClear(x,z,o.rotation.y)){o.position.x=x;o.position.z=z;}else{this.speed=this.drive.speed=0;this.drive.yawRate=0;o.rotation.y=prevYaw;}
-      o.position.y=this.surface(o.position.x,o.position.z);
-      const bow=this.surface(o.position.x+this.fwd.x*1.35,o.position.z+this.fwd.z*1.35);
-      o.rotation.x=T.MathUtils.clamp((bow-o.position.y)/1.35,-.17,.17);
-      o.rotation.z=.023*Math.sin(this.time*1.7);
+      const bx=o.position.x,bz=o.position.z;
+      const bow=this.surface(bx+this.fwd.x*1.18,bz+this.fwd.z*1.18);
+      const stern=this.surface(bx-this.fwd.x*1.18,bz-this.fwd.z*1.18);
+      const port=this.surface(bx-this.right.x*.55,bz-this.right.z*.55);
+      const starboard=this.surface(bx+this.right.x*.55,bz+this.right.z*.55);
+      o.position.y=(bow+stern+port+starboard)*.25;
+      o.rotation.x=T.MathUtils.damp(o.rotation.x,T.MathUtils.clamp((bow-stern)/2.36,-.17,.17),7,dt);
+      o.rotation.z=T.MathUtils.damp(o.rotation.z,T.MathUtils.clamp((starboard-port)/1.10,-.13,.13),6,dt);
+      this.wake.hull(o.position,o.rotation.y,this.speed);
+      const phase=this.drive.phase;
+      const square=1-T.MathUtils.smootherstep(phase,.40,.58)+T.MathUtils.smootherstep(phase,.83,.98);
       for(let j=0;j<2;j++){
         const s=j?1:-1;r.oars[j].rotation.y=this.drive.sweep[j];r.oars[j].rotation.z=this.drive.dip[j];
-        if(this.drive.catchStroke&&Math.abs(this.drive.effort[j])>.15)this.splash(r.oars[j],s);
+        const load=brake||this.drive.braking ? 1 : square*Math.abs(this.drive.effort[j]);
+        r.bladeRoll[j]=T.MathUtils.damp(r.bladeRoll[j],.08+1.35*load,18,dt);
+        r.sleeves[j].quaternion.setFromAxisAngle(r.shaftAxes[j],s*r.bladeRoll[j]);
+        if(this.drive.catchStroke&&Math.abs(this.drive.effort[j])>.15){
+          const blade=r.oars[j].localToWorld(this.tmp.set(s*1.06,-.19,.08));
+          this.wake.stroke(blade,o.rotation.y,s,this.drive.effort[j]);
+          this.life.stroke(blade,Math.abs(this.drive.effort[j])*(.60+.40*boost));
+        }
       }
-      if(this.drive.catchStroke && this.audio.ctx && this.audio.enabled())
-        this.audio.burst(this.audio.ctx.currentTime+.01,{len:.34,freq:720,q:.6,vel:.15,attack:.055});
-      p.position.copy(o.position);ch.object.position.y=-.11;ch.pitch=-.13*Math.cos(this.drive.phase*2*Math.PI)*Math.abs(throttle);
+      if(this.drive.catchStroke)this.audio.oarStroke(Math.max(Math.abs(this.drive.effort[0]),Math.abs(this.drive.effort[1])));
+      p.position.copy(o.position);ch.object.position.set(0,-.11,0);ch.pitch=0;
     }else{
       const wind=this.time*.027+this.phase*.46+o.position.y*.03;
       const drift=this.landed?0:.28+.014*Math.max(0,o.position.y);
@@ -529,49 +675,122 @@ export class FreeRoam {
     }
     p.heading=o.rotation.y+(k==='boat'?Math.PI:0);ch.heading=p.heading;ch.lean=k==='bike'?-o.rotation.z:0;ch.play(k==='balloon'?'idle':'sit');ch.update(dt);
     this.basis(p.heading);this.pose.bind(ch);
-    if(k==='bike'&&this.pose.bones.pelvis){
-      const mix=this.drive.footMix;
-      // Move off the nose of the saddle before lowering the hips between the shoes.
-      const seat=o.localToWorld(vec(0,1.025-.21*T.MathUtils.smoothstep(mix,.20,1),
-        .135-.265*T.MathUtils.smoothstep(mix,0,.8)-.055*this.bikeHit.sign*this.bikeHit.pulse));
-      ch.object.position.add(seat.sub(this.pose.bones.pelvis.getWorldPosition(this.tmp)));
-      ch.object.updateWorldMatrix(true,true);
-    }
-    if(k!=='balloon')for(const side of ['l','r']){
-      const sign=side==='r'?1:-1;
-      if(k==='bike'){
-        this.target.copy(r.grips[side==='r'?1:0]);r.fork.localToWorld(this.target);
-        this.pole.copy(this.point(sign*(.41-.055*this.drive.footMix),1.13-.20*this.drive.footMix,-.04));this.pose.gripBar(side,this.target,this.fwd,this.right,this.pole);
-        this.target.copy(r.pedals.localToWorld(vec(sign*.16,sign*.148,0)))
-          .addScaledVector(this.fwd,-.09).addScaledVector(T.Object3D.DEFAULT_UP,.09);
-        if(this.drive.footMix>0){
-          const ankle=this.backSteps.ankle(side,p,this.fwd,this.right,this.drive,ch.standingFeet?.[side]?.height??.085);
-          this.target.lerp(ankle,T.MathUtils.smoothstep(this.drive.footMix,0,1));
-        }
-      }else{
-        const oar=r.oars[side==='r'?0:1],localX=side==='r'?.51:-.51;
-        this.target.copy(oar.localToWorld(vec(localX,.13,0)));
-        this.pole.copy(this.point(sign*.45,.65,-.12));this.pose.gripBar(side,this.target,this.fwd,this.right,this.pole);
-        this.target.copy(this.point(sign*.15,.19,.63));
-      }
-      this.pole.copy(this.point(sign*.21,.69,.48));this.pose.solve(side,true,this.target,this.pole);
-      const foot=this.pose.bones['foot_'+side],toe=this.pose.bones['ball_'+side];
-      if(foot&&toe){
-        const ahead=foot.getWorldPosition(this.tmp).addScaledVector(this.fwd,.11);
-        ahead.y-=.052;this.pose.turn(foot,toe,ahead);
-        if(k==='bike'&&this.drive.footMix>0&&ch.standingFeet?.[side]){
-          this.backSteps.orient(this.pose,side,foot,ch.standingFeet[side].rotation,p.heading,this.right,this.drive.footMix);
-        }
+    if(k==='bike'&&this.pose.bones.pelvis)this.seatCyclist(r);
+    if(k==='boat')this.seatRower(r,brake||this.drive.braking);
+    if(k==='bike'&&r.seatFit?.ch===ch)for(const leg of r.seatFit.legs){
+      const {side,sign}=leg;
+      this.target.copy(r.grips[side==='r'?1:0]);r.fork.localToWorld(this.target);
+      this.pole.copy(this.point(sign*(.41-.055*this.drive.footMix),1.13-.20*this.drive.footMix,-.04));this.pose.gripBar(side,this.target,this.fwd,this.right,this.pole);
+      this.pole.copy(this.point(sign*.21,.69,.48));this.pose.solve(side,true,leg.ankle,this.pole);
+      const foot=this.pose.bones['foot_'+side],neutral=ch.standingFeet?.[side];
+      if(foot&&neutral){
+        this.pose.orient(foot,leg.board.getWorldQuaternion(this.strokeQ).multiply(neutral.rotation));
+        if(this.drive.footMix>0)
+          this.backSteps.orient(this.pose,side,foot,neutral.rotation,p.heading,this.right,this.drive.footMix);
       }
     }
-    if(look.dx||look.dy)this.manualLook=2;
-    else if((this.manualLook=Math.max(0,(this.manualLook||0)-dt))===0&&Math.abs(this.speed)>.45){
-      let angle=o.rotation.y-this.follow.yaw;this.follow.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*2));
+    // A stationary touch still owns the view. After release allow a short look
+    // around, then ease into following the vehicle along the shortest arc.
+    if(this.input.lookId!=null||look.dx||look.dy)this.manualLook=2;
+    else {
+      this.manualLook=Math.max(0,this.manualLook-dt);
+      if(this.manualLook<.6&&Math.abs(this.speed)>.45){
+        const angle=o.rotation.y-this.follow.yaw;
+        const error=Math.atan2(Math.sin(angle),Math.cos(angle));
+        const blend=1-T.MathUtils.smoothstep(this.manualLook,0,.6);
+        const turn=T.MathUtils.clamp(error*(1-Math.exp(-2*dt)),-1.75*dt,1.75*dt);
+        this.follow.yaw+=blend*turn;
+      }
+    }
+  }
+  seatCyclist(bike){
+    const p=this.player,ch=p.ch,bones=this.pose.bones,drive=this.drive,hull=bike.root;
+    const mix=T.MathUtils.smoothstep(drive.footMix,0,1),rise=drive.rise;
+    const seat=hull.localToWorld(this.target.set(.016*rise*Math.sin(drive.crank),
+      1.025+.078*rise-.21*T.MathUtils.smoothstep(drive.footMix,.20,1),
+      .135-.085*rise-.265*T.MathUtils.smoothstep(drive.footMix,0,.8)-.055*this.bikeHit.sign*this.bikeHit.pulse));
+    ch.object.position.add(seat.sub(bones.pelvis.getWorldPosition(this.tmp)));
+    ch.object.updateWorldMatrix(true,true);
+    if(bike.seatFit?.ch!==ch){
+      const legs=[];
+      for(const side of ['l','r']){
+        const thigh=bones['thigh_'+side],calf=bones['calf_'+side],foot=bones['foot_'+side];
+        if(!thigh||!calf||!foot)continue;
+        const knee=calf.getWorldPosition(this.tmp);
+        const reach=thigh.getWorldPosition(this.target).distanceTo(knee)+foot.getWorldPosition(this.target).distanceTo(knee);
+        legs.push({side,sign:side==='r'?1:-1,board:bike.footboards[side==='r'?1:0],thigh,reach:reach-.002,ankle:vec()});
+      }
+      bike.seatFit={ch,legs};
+    }
+    // The two player rigs have different leg lengths. Transfer weight onto
+    // the long (downstroke) leg only as far as that leg can actually reach.
+    let drop=0;
+    for(const leg of bike.seatFit.legs){
+      const sole=ch.standingFeet?.[leg.side]?.height??.085;
+      const ankle=leg.board.localToWorld(leg.ankle.set(0,.019+sole,.067));
+      if(mix>0)ankle.lerp(this.backSteps.ankle(leg.side,p,this.fwd,this.right,drive,ch.standingFeet?.[leg.side]?.height??.085),mix);
+      const hip=leg.thigh.getWorldPosition(this.tmp);
+      const dx=ankle.x-hip.x,dz=ankle.z-hip.z;
+      const vertical=Math.sqrt(Math.max(0,leg.reach*leg.reach-dx*dx-dz*dz));
+      drop=Math.max(drop,hip.y-ankle.y-vertical);
+    }
+    if(drop>0){ch.object.position.y-=drop;ch.object.updateWorldMatrix(false,true);}
+  }
+  seatRower(boat,checking){
+    const ch=this.player.ch,bones=this.pose.bones, hull=boat.root;
+    if(!bones.pelvis)return;
+    // The rower faces the transom. Carry roll and pitch through the hips first,
+    // then apply the stroke above the waistband so the seat stays under the body.
+    ch.object.quaternion.copy(hull.quaternion).multiply(this.sternFacing);
+    ch.object.updateWorldMatrix(true,true);
+    if(boat.seatedCharacter!==ch){
+      boat.seatedCharacter=ch;
+      // Scale the seated hip clearance to the rig; the male and female sit
+      // clips use different pelvis origins and upper-body proportions.
+      boat.hipClearance=bones.spine_03
+        ? .19*bones.pelvis.getWorldPosition(this.tmp).distanceTo(bones.spine_03.getWorldPosition(this.target))
+        : .075;
+    }
+    const seat=hull.localToWorld(this.target.set(0,.343+boat.hipClearance,.066));
+    ch.object.position.add(seat.sub(bones.pelvis.getWorldPosition(this.tmp)));
+    ch.object.updateWorldMatrix(false,true);
+
+    const port=Math.sin(this.drive.sweep[0]),starboard=Math.sin(this.drive.sweep[1]);
+    const reach=(starboard-port)*.5, turn=(starboard+port)*.5;
+    if(bones.spine_01){
+      const chest=bones.spine_01.getWorldQuaternion(this.strokeQ);
+      const lateral=this.right.set(1,0,0).transformDirection(hull.matrixWorld);
+      const vertical=this.rowUp.set(0,1,0).transformDirection(hull.matrixWorld);
+      chest.premultiply(this.jointQ.setFromAxisAngle(lateral,.04+.45*reach-(checking?.07:0)));
+      chest.premultiply(this.jointQ.setFromAxisAngle(vertical,-.50*turn));
+      this.pose.orient(bones.spine_01,chest);
+    }
+    for(const [i,side] of [[0,'r'],[1,'l']]){
+      const sign=i?1:-1, oar=boat.oars[i];
+      this.target.copy(boat.grips[i]);oar.localToWorld(this.target);
+      // Use the same tilted shaft axis as the mesh for pronation and finger curl.
+      this.right.copy(boat.shaftAxes[i]).multiplyScalar(-sign).transformDirection(oar.matrixWorld);
+      this.rowUp.set(0,1,0).transformDirection(hull.matrixWorld);
+      this.fwd.crossVectors(this.rowUp,this.right).normalize();
+      const feather=(1-boat.bladeRoll[i]/1.43)*Math.abs(this.drive.effort[i]);
+      this.fwd.applyAxisAngle(this.right,.23*feather);
+      this.rowUp.crossVectors(this.right,this.fwd).normalize();
+      hull.localToWorld(this.pole.set(sign*.46,.56,-.17+.13*reach));
+      this.pose.gripBar(side,this.target,this.fwd,this.right,this.pole,this.rowUp);
+
+      const neutral=ch.standingFeet?.[side];
+      boat.shoeRest.localToWorld(this.target.set(sign*.15,neutral?.height??.085,-.085));
+      hull.localToWorld(this.pole.set(sign*.19,.66,.41));
+      this.pose.solve(side,true,this.target,this.pole);
+      if(neutral&&bones['foot_'+side]){
+        boat.shoeRest.getWorldQuaternion(this.strokeQ).multiply(this.sternFacing).multiply(neutral.rotation);
+        this.pose.orient(bones['foot_'+side],this.strokeQ);
+      }
     }
   }
   update(dt,colliders,look){
     if(!this.active)return false;
-    if(!this.available()||document.hidden)return true;
+    if(!this.available()||document.hidden||this.chart.isOpen)return true;
     if(!this.menu.hidden){
       if(!this.input.move.x&&!this.input.move.y)return true;
       this.setMenu(false,true);
@@ -595,27 +814,33 @@ export class FreeRoam {
     else if(this.action==='braceLamp')this.beacon.assist(this,dt,colliders);
     else if(handing||this.action==='readMail')this.mail.perform(this,dt,colliders);
     else if(this.action)this.gesture(dt);
-    else this.player.update(dt,this.input.move,this.input.run,this.follow.yaw,colliders,Math.min(this.vitals.pace,6*this.vitals.capacity/100));
+    else this.player.update(dt,this.input.move,this.input.runAmount,this.follow.yaw,colliders,Math.min(this.vitals.pace,6*this.vitals.capacity/100));
     const metres=Math.hypot(this.player.position.x-beforeX,this.player.position.z-beforeZ);
+    if(this.dayTrip){
+      if(this.vitals.coastTrip==='harbour'&&this.ride==='boat'){
+        this.travel+=metres;
+        if(this.travel>=5)this.advanceTrip('home');
+      }
+      if(this.vitals.coastTrip==='visit'&&this.action==='readMail')this.advanceTrip('done');
+    }
     const effort=this.ride==='balloon'?0:Math.min(1,metres/Math.max(.001,dt)/(this.ride==='boat'?3:6));
     if(!inBed&&!handing)this.vitals.advance(dt,effort,this.ride==='bike');
-    if(this.phase!==this.vitals.phase){this.changeTime(this.vitals.phase);saveRoamVitals(this.vitals);}
+    if(this.phase!==this.vitals.phase){this.changeTime(this.vitals.phase);this.save();}
     this.net.update(this);
     this.mail.update(this);
     if(this.beacon.active&&this.beacon.outside(this.player.position))this.beacon.leave();
     if(!this.beacon.active)this.kite.update(this,dt);
     this.beacon.update(this,dt);
-    if(this.time>=this.nextSave){saveRoamVitals(this.vitals);this.nextSave=this.time+5;}
+    if(this.time>=this.nextSave){this.save();this.nextSave=this.time+5;}
     const boat=this.rides.boat.root.position;
     if(this.ride!=='boat')boat.y=this.surface(boat.x,boat.z);
-    for(const wake of this.wakes){
-      if(!wake.visible)continue;
-      const age=wake.userData.age+=dt;wake.visible=age<1.6;
-      wake.position.y=this.surface(wake.position.x,wake.position.z)+.032;
-      wake.scale.set(.12+age*.48,1,.16+age*.64);wake.material.opacity=.38*Math.max(0,1-age/1.6);
+    this.wake.update(dt,boat,this.rides.boat.root.rotation.y);
+    this.life.update(dt,this.player.position,DAY_PHASES[this.phase],this.ride,this.ride?this.speed:this.player.speed,this.rides.boat.root.rotation.y);
+    if(this.time>=(this.nextDraw||0)){
+      const pos=this.player.position, distance=this.ocean?.shoreDistance(pos.x,pos.z);
+      this.audio.setShoreDistance(distance==null ? null : Math.hypot(distance,Math.max(0,pos.y-this.sea)));
+      this.draw();this.nextDraw=this.time+.10;
     }
-    this.life.update(dt,this.player.position,DAY_PHASES[this.phase]);
-    if(this.time>=(this.nextDraw||0)){this.draw();this.nextDraw=this.time+.10;}
     return true;
   }
   draw(){
@@ -625,27 +850,36 @@ export class FreeRoam {
     const mailStage=this.mail.state(this.vitals),mailLabel=this.mail.label(this.vitals);
     const place=k?NAMES[k]:near==='beacon'?'灯塔防波堤':near==='kite'?'风筝小孩':near==='letter'?(mailStage==='offer'?'邮递员':'杂货店奶奶'):near==='zhou'?'老周':near?(SERVICE_NAMES[near]||STOPS[near].name):'沿海小镇';
     set(this.status,phaseNames[DAY_PHASES[this.phase]]+' · '+place);
-    let hint='步行或前往载具停放点，打开行囊可使用物品';
-    if(near)hint=SERVICE_NAMES[near]?'按 E 或点右侧按钮'+NAMES[near]:'靠近'+NAMES[near]+'，按 E 或点右侧按钮';
-    if(k==='bike')hint='向前踩踏，向后先刹停、按住双脚蹬地倒车；空格或刹车键停车';
-    if(k==='boat')hint='向前划桨，左右带动船头，松桨滑行；空格或压桨键刹停';
+    const touch=this.touchControls.matches;
+    const touchBoat=touch&&k==='boat';
+    if(touchBoat)this.updateLandingPrompt();
+    this.input.el.surface.classList.toggle('rowing-touch',touchBoat);
+    this.input.el.interactBtn.classList.toggle('offshore',touchBoat&&!this.hasLanding);
+    const tap=touch?'点':'按 E 或点', hold=touch?'按住':'按住 E 或';
+    let hint=touch?'左侧轻推走，再向前推就跑；右侧拖动环视':'步行或前往载具停放点，打开行囊可使用物品';
+    if(near)hint=SERVICE_NAMES[near]?`${tap}右侧按钮`+NAMES[near]:'靠近'+NAMES[near]+`，${tap}右侧按钮`;
+    if(k==='bike')hint=touch?'轻推骑行，再向前推加速；后拉倒车':'向前踩踏，向后先刹停、按住双脚蹬地倒车；空格或刹车键停车';
+    if(k==='boat')hint=touch?(this.hasLanding?'已靠岸，点「上岸」下船':'轻推划船，再向前推快划；松手滑行'):'向前划桨，左右带动船头，松桨滑行；空格或压桨键刹停';
     if(k==='boat'&&flatDistance(this.player.position,this.net.work)<17){
-      hint=this.net.stage==='mend'?'橙色浮子旁，老周正在穿梭补网。划近沙滩，按 E 上岸。':
+      hint=this.net.stage==='mend'?`橙色浮子旁，老周正在穿梭补网。划近沙滩，${tap}「上岸」。`:
         this.net.stage==='remember'?'老周的网在岸船船头。他今天去了旧街杂货店。':'岸船和系红绳的礁石就在前面。';
     }
-    if(k==='balloon')hint='升降 R / F，方向键控制航向，在平地降落';
+    if(k==='balloon')hint=touch?'推杆控制航向，点按钮升降':'升降 R / F，方向键控制航向，在平地降落';
     if(act)hint=NAMES[act]+'中，移动可取消';
     if(!k&&!near&&!act&&this.net.stage==='remember'&&flatDistance(this.player.position,this.net.bow)<8)hint='网已经收在船头了。去旧街杂货店门口能找到老周。';
-    if(near==='zhou'&&!act)hint=this.net.stage==='mend'?'老周正穿线。按 E 或点「帮忙拉网」握住浮子绳。':'按 E 或点「和老周聊」';
-    if(act==='net')hint=this.net.canPin(this.player)?'到了。按 E 或点「放好渔网」让网摊在石头上。':
+    if(near==='zhou'&&!act)hint=this.net.stage==='mend'?`老周正穿线。${tap}「帮忙拉网」握住浮子绳。`:`${tap}「和老周聊」`;
+    if(act==='net')hint=this.net.canPin(this.player)?`到了。${tap}「放好渔网」让网摊在石头上。`:
       '拉着浮子绳走向红绳礁石（还差 '+flatDistance(this.net.pullEnd,this.net.pin).toFixed(1)+' 米）';
     const mailNear=!act&&this.menu.hidden&&(!k||k==='bike')&&this.mail.near(this,k?4.5:2.8);
     const mailButton=$('#mailOffer');
     mailButton.hidden=!mailNear||near==='letter'&&!k;
     set(mailButton,(k?'停车':'')+mailLabel);
-    if(mailNear)hint=k?'刹稳后点「停车'+mailLabel+'」或按 G':near==='letter'?'按 E 或点「'+mailLabel+'」':'按 G 或点「'+mailLabel+'」';
+    if(mailNear){
+      const mailTap=near==='letter'?tap:(touch?'点':'按 G 或点');
+      hint=k?`刹稳后点「停车${mailLabel}」${touch?'':'或按 G'}`:`${mailTap}「${mailLabel}」`;
+    }
     if(act==='takeMail'||act==='giveMail')hint='正在递信，移动可取消';
-    if(act==='readMail')hint='收音机旁的来信，移动或按 E 返回';
+    if(act==='readMail')hint=`收音机旁的来信，移动即可返回`;
     const mailNote=$('#mailNote');
     mailNote.hidden=mailStage!=='carrying';set(mailNote,'行囊里有一封信 · 送给旧街条纹雨棚下的奶奶');
     const speech=$('#netSpeech');
@@ -654,19 +888,20 @@ export class FreeRoam {
     if(this.beacon.lineUntil>voice.lineUntil)voice=this.beacon;
     speech.hidden=this.time>=voice.lineUntil;
     if(!speech.hidden)set(speech,voice.line);
-    if(near==='sleep'&&!act)hint=this.vitals.bedtime?'按 E 或点「睡到清晨」上床':'按 E 或点「小睡」上床休息半个时段';
-    if(near==='kite'&&!act)hint=this.kite.stage==='ready'?'风筝线接好了，按 E 帮小孩举起来。':'沙滩上的红风筝。按 E 或点右侧按钮。';
+    if(near==='sleep'&&!act)hint=this.vitals.bedtime?`${tap}「睡到清晨」上床`:`${tap}「小睡」上床休息半个时段`;
+    if(near==='sleep'&&!act&&this.dayTrip&&this.vitals.coastTrip==='home'&&!this.vitals.bedtime)hint=`${tap}「等到黄昏」，再上床过夜`;
+    if(near==='kite'&&!act)hint=this.kite.stage==='ready'?`风筝线接好了，${tap}右侧按钮帮小孩举起来。`:`沙滩上的红风筝。${tap}右侧按钮。`;
     if(!near&&!act&&!k&&this.kite.active&&flatDistance(this.player.position,this.kite.home)<14){
       if(this.kite.stage==='ready')hint='小孩抱着接好线的红风筝。走到他身边可以帮忙放飞。';
       else if(this.kite.stage==='wind')hint='海滩上，小孩正迎着风放一只红风筝。';
     }
-    if(act==='kiteLift')hint=this.kite.canRelease()?'听见「放」了！按 E 或点「松手放飞」。':'举稳，等小孩拉开线。移动可放下风筝。';
+    if(act==='kiteLift')hint=this.kite.canRelease()?`听见「放」了！${tap}「松手放飞」。`:'举稳，等小孩拉开线。移动可放下风筝。';
     const lampAge=this.beacon.age(this);
     if(!act&&this.beacon.active&&flatDistance(this.player.position,this.beacon.home)<15&&(!near||near==='beacon'||k==='bike')){
-      if(lampAge<0)hint=k==='bike'?'堤边有人在修歪掉的引路灯。刹稳后按 E 下车。':near==='beacon'?'按住 E 或「帮他扶灯」，替他扶正灯架。':'他在堤边托着一盏歪灯，走近可以帮忙。';
-      else if(near==='beacon')hint='按 E 或点「看引路灯」查看灯架。';
+      if(lampAge<0)hint=k==='bike'?`堤边有人在修歪掉的引路灯。刹稳后${tap}「下车」。`:near==='beacon'?`${hold}「帮他扶灯」，替他扶正灯架。`:'他在堤边托着一盏歪灯，走近可以帮忙。';
+      else if(near==='beacon')hint=`${tap}「看引路灯」查看灯架。`;
     }
-    if(act==='braceLamp')hint=this.beacon.aligned?'按住 E 或「扶稳」直到他扣紧（'+Math.floor(this.beacon.fraction*100)+'%）；移动可取消。':'正在走到灯架旁。';
+    if(act==='braceLamp')hint=this.beacon.aligned?`${hold}「扶稳」直到他扣紧（`+Math.floor(this.beacon.fraction*100)+'%）；移动可取消。':'正在走到灯架旁。';
     for(const [id,value] of [['roamFood',this.vitals.food],['roamClean',this.vitals.clean],['roamHealth',this.vitals.health],['roamWater',this.vitals.water],['roamFatigue',this.vitals.fatigue]]){
       const meter=document.getElementById(id),num=Math.round(value);
       if(meter.value!==num)meter.value=num;
@@ -682,13 +917,17 @@ export class FreeRoam {
     else if(this.vitals.health<99&&this.vitals.food>=45&&this.vitals.clean>=40&&this.vitals.water>=30)needs.push('健康正在恢复');
     if(this.vitals.pace<=1.4)needs.push('只能慢走');else if(this.vitals.pace<Infinity)needs.push('无法冲刺');
     const note=$('#roamNeedsHint');set(note,needs.join(' · '));note.hidden=!needs.length;
+    this.menu.querySelector('[data-do=daytrip]').hidden=!!this.dayTrip;
+    const trip=document.getElementById('coastTripHint');
+    const directions=this.chart.hint()||(this.dayTrip?this.tripHint():'');
+    trip.hidden=!directions;
+    if(directions)set(trip,directions);
     set(this.detail,hint);const can=!!(k||act||near);
     document.body.classList.toggle('near',can);
     const netButton=act==='net'?(this.net.canPin(this.player)?'放好渔网':'松手'):this.net.stage==='mend'?'帮忙拉网':'和老周聊';
     const localAction=act==='braceLamp'?'扶稳':act==='kiteLift'?(this.kite.canRelease()?'松手放飞':'举稳'):act==='net'?netButton:null;
-    const nearbyLabels={bike:'骑车',boat:'上船',balloon:'登篮',meal:'吃饭',shower:'洗澡',letter:mailLabel,kite:this.kite.label(),zhou:netButton,beacon:this.beacon.label(this),sleep:this.vitals.bedtime?'睡到清晨':'小睡'};
-    set(this.input.el.interactBtn,localAction||(act?(this.services[act]?'取消':'收起'):k?({bike:'下车',boat:'上岸',balloon:'出吊篮'}[k]):nearbyLabels[near]||'交互'));
-    this.input.el.runBtn.hidden=k==='balloon';set(this.input.el.runBtn,k==='bike'?'加速':k==='boat'?'快划':'跑');
+    const nearbyLabels={bike:'骑车',boat:'上船',balloon:'登篮',meal:'吃饭',shower:'洗澡',letter:mailLabel,kite:this.kite.label(),zhou:netButton,beacon:this.beacon.label(this),sleep:this.vitals.bedtime?'睡到清晨':this.dayTrip&&this.vitals.coastTrip==='home'?'等到黄昏':'小睡'};
+    set(this.input.el.interactBtn,localAction||(act?(this.services[act]?'取消':'收起'):k?({bike:this.besideBoat()?'停车换船':'下车',boat:'上岸',balloon:'出吊篮'}[k]):nearbyLabels[near]||'交互'));
     this.brakeButton.hidden=k!=='bike'&&k!=='boat';set(this.brakeButton,k==='boat'?'压桨':'刹车');
     $('#flightControls').hidden=k!=='balloon';this.panel.querySelector('[data-do="return"]').hidden=!k;
     for(const b of this.menu.querySelectorAll('[data-onfoot]'))b.disabled=!!k||!!act;

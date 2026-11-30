@@ -148,7 +148,7 @@ export class Trees {
     const trees = ['pine_a', 'pine_b', 'pine_c', 'oak_b'];
     for (const o of map.anchors.oldTrees) {
       if (!o.isMesh || !/bark/.test((o.material && o.material.name) || '')) continue;
-      for (const c of trunkComponents(o)) {
+      for (const c of landscapeComponents(o).filter(c => c.height >= .8)) {
         const type = c.height > 5 ? pick(['pine_a', 'pine_b', 'oak_b']) : pick(trees);
         const [h0, h1] = TYPES[type].height;
         spots.push({ type, p: c.base, height: h0 + rnd() * (h1 - h0), rot: rnd() * Math.PI * 2 });
@@ -182,6 +182,13 @@ export class Trees {
       if (u + v > 1) { u = 1 - u; v = 1 - v; }
       return t.a.clone().addScaledVector(new THREE.Vector3().subVectors(t.b, t.a), u).addScaledVector(new THREE.Vector3().subVectors(t.c, t.a), v);
     };
+    if (grassTris.length && map.anchors.hotspots.has('hs_shop')) {
+      // Shelter trees in the back gardens break the roofline seen from the water.
+      for(const [x,z,type,height] of [[-31,17,'oak_b',8.4],[-43,16,'pine_b',9.6],[-13.5,15.8,'pine_a',7.6]]){
+        const p=new THREE.Vector3(x,0,z);
+        if(ok(p,3)&&(!this.isGrass||this.isGrass(p)))spots.push({type,p,height,rot:x*.41});
+      }
+    }
     if (grassTris.length) {
       for (let i = 0, made = 0; i < this.cfg.extraTrees * 20 && made < this.cfg.extraTrees; i++) {
         const p = sample();
@@ -219,7 +226,7 @@ export class Trees {
 }
 
 // 把树干网格按连通块分开：每块返回底部中心和高度
-function trunkComponents(mesh) {
+export function landscapeComponents(mesh) {
   const g = mesh.geometry;
   const P = g.attributes.position;
   const n = P.count;
@@ -253,8 +260,8 @@ function trunkComponents(mesh) {
   const out = [];
   for (const c of comps.values()) {
     const height = c.max.y - c.min.y;
-    if (height < 0.8 || c.cnt < 6) continue;
-    out.push({ base: new THREE.Vector3(c.sx / c.cnt, c.min.y, c.sz / c.cnt), height });
+    if (c.cnt < 6) continue;
+    out.push({ base: new THREE.Vector3(c.sx / c.cnt, c.min.y, c.sz / c.cnt), width: Math.max(c.max.x-c.min.x,c.max.z-c.min.z), height });
   }
   return out;
 }

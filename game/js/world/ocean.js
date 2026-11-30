@@ -23,32 +23,81 @@ const spectrum=WAVES.map(([x,z,length,steep,speed],i)=>{
   return {x:x/n,z:z/n,k,amp:steep/k,omega:k*Math.sqrt(9.8/k)*speed,seed:i*1.73};
 });
 const SCALE = { storm: 1.05, dusk: 0.6, night: 0.45, daybreak: 0.38, dawn: 0.42 };
+const MAX_SHIFT=spectrum.reduce((sum,w)=>sum+w.amp,0)*Math.max(...Object.values(SCALE));
+
+function triangleHeight(x,z,a,b,c){
+  const bx=b.x-a.x,bz=b.z-a.z,cx=c.x-a.x,cz=c.z-a.z,px=x-a.x,pz=z-a.z;
+  const det=bx*cz-bz*cx;
+  if(Math.abs(det)<1e-8)return NaN;
+  const u=(px*cz-pz*cx)/det,v=(bx*pz-bz*px)/det;
+  return u>=-1e-6&&v>=-1e-6&&u+v<=1.000001 ? a.y+u*(b.y-a.y)+v*(c.y-a.y) : NaN;
+}
+
+// Periodic wind-ripple slopes (RG), foam islands (B) and wind patches (A).
+// Mip filtering averages opposing slopes once their crests become subpixel.
+function rippleField() {
+  const size=128, height=new Float32Array(size*size), pixels=new Uint8Array(size*size*4);
+  const index=(x,y)=>(y&(size-1))*size+(x&(size-1));
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const u=x/size*2*Math.PI, v=y/size*2*Math.PI, i=index(x,y);
+    const fold=.73*Math.sin(2*u-v)+.51*Math.sin(u+3*v);
+    const patch=.5+.23*Math.cos(2*u+v)+.16*Math.sin(3*v-u)+.11*Math.cos(3*u-2*v);
+    const long=Math.sin(4*u+9*v+fold);
+    const short=Math.sin(-8*u+11*v-1.3*fold);
+    height[i]=(.54+.27*patch)*long+.52*(1-patch)*short+.24*Math.sin(17*u+7*v+2*fold);
+    const filaments=1-Math.abs(.60*long+.40*short);
+    pixels[i*4+2]=255*filaments;
+    pixels[i*4+3]=255*patch;
+  }
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=index(x,y)*4;
+    pixels[i]=128+110*(height[index(x+1,y)]-height[index(x-1,y)]);
+    pixels[i+1]=128+110*(height[index(x,y+1)]-height[index(x,y-1)]);
+  }
+  const tex=new THREE.DataTexture(pixels,size,size);
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
+  tex.needsUpdate=true;
+  return tex;
+}
 
 export class Ocean {
-  constructor({ world, sea, walkables }) {
+  constructor({ world, sea, walkables, tideProfile }) {
     this.world = world;
     this.level = sea.getWorldPosition(new THREE.Vector3()).y;
     const low = world.qualityName === 'low';
     const NEAR = 120;                      // 近处网格边长（米）
     const SEG = low ? 80 : world.qualityName === 'medium' ? 128 : 192; // 手机（中画质）用粗一点的网格
     this.step = NEAR / SEG;
+    this.waveGrid=new Map();
+    this.wavePoints=[];
+    this.waveNeighbors=[];
+    // Most queries hit their nominal cell; check farther neighbours only when
+    // horizontal displacement has carried another triangle over this X/Z.
+    const extent=Math.ceil(MAX_SHIFT/this.step);
+    for(let x=-extent;x<=extent;x++)for(let z=-extent;z<=extent;z++)this.waveNeighbors.push([x,z]);
+    this.waveNeighbors.sort(([ax,az],[bx,bz])=>ax*ax+az*az-bx*bx-bz*bz);
 
     this.uniforms = {
       uTime: { value: 0 },
+      uTideLine:{value:tideProfile?.texture??null},
+      uTideBounds:{value:tideProfile?.bounds??new THREE.Vector4(0,0,0,0)},
       uWave: { value: 0.4 },
+      uHull:{value:new THREE.Vector4(1e5,1e5,0,1)},
+      uWakeOn:{value:0}, uWakeMap:{value:null}, uWakeBounds:{value:new THREE.Vector3()},
       uCenter: { value: new THREE.Vector2() },
       uLevel: { value: this.level },
       uHeight: { value: null },
-      uHBox: { value: new THREE.Vector4(0, 0, 1, 1) }, // 高度图覆盖范围：minX, minZ, sizeX, sizeZ
+      uHBox: { value: new THREE.Vector4(0, 0, 0, 0) }, // 高度图覆盖范围：minX, minZ, sizeX, sizeZ
       uHRange: { value: new THREE.Vector2(this.level - 6, 10) }, // 高度编码：最低高度、范围
-      uDeep: { value: new THREE.Color(0x2c5a72) },
+      uRipples: {value:rippleField()},
       uDetail: { value: low ? 0 : 1 }
     };
     this.bakeHeight(walkables);
 
     const mat = new THREE.MeshStandardMaterial({ color: 0x2c5a72, roughness: 0.26, metalness: 0.0, envMapIntensity: 0.39 });
     mat.onBeforeCompile = (shader) => this.patch(shader);
-    mat.customProgramCacheKey = () => 'coastal-water-v2';
+    mat.customProgramCacheKey = () => 'coastal-water-v3';
     this.material = mat;
 
     // 近处的细网格
@@ -134,7 +183,14 @@ export class Ocean {
     chamfer(d, W, H);
     const mPerPx = sx / W;
     // 岸的起点退到了陆地里 1.5 米处，减回来
-    for (let i = 0; i < W * H; i++) px[i * 4 + 1] = Math.min(255, Math.round(Math.max(0, d[i] * mPerPx - 1.5) / 25 * 255));
+    for (let i = 0; i < W * H; i++) {
+      const offshore = Math.max(0, d[i] * mPerPx - 1.5);
+      px[i * 4 + 1] = Math.min(255, Math.round(offshore / 25 * 255));
+      // The water shader reads RGB. A keeps the existing distance transforms
+      // on both sides of the waterline for the listener on land or afloat.
+      const distance = land[i] > 0 ? land[i] * mPerPx : offshore;
+      px[i * 4 + 3] = Math.min(255, Math.round(distance / 64 * 255));
+    }
     const tex = new THREE.DataTexture(px, W, H, THREE.RGBAFormat);
     tex.minFilter = tex.magFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
@@ -143,6 +199,15 @@ export class Ocean {
     this.shore = { px, W, H, minX, minZ, sx, sz, lo, range, level: this.level };
     this.uniforms.uHeight.value = tex;
     this.uniforms.uHBox.value.set(minX, minZ, sx, sz);
+  }
+
+  shoreDistance(x,z) {
+    const s=this.shore;
+    if(!s)return null;
+    const u=(x-s.minX)/s.sx, v=1-(z-s.minZ)/s.sz;
+    if(u<0||v<0||u>=1||v>=1)return 64;
+    const i=Math.floor(v*s.H)*s.W+Math.floor(u*s.W);
+    return s.px[i*4+3]*64/255;
   }
 
   markRockEdges(spots) {
@@ -169,11 +234,12 @@ export class Ocean {
     const common=`
       uniform float uTime,uWave,uLevel,uDetail;
       uniform vec2 uCenter,uHRange;
-      uniform vec4 uHBox;
+      uniform vec4 uHBox,uTideBounds;
       uniform sampler2D uHeight;
       varying vec3 vOceanW,vWaveNormal;
       varying float vCrest;
       vec2 coastSample(vec2 xz){
+        if(uHBox.z<=0.)return vec2(50.,0.);
         vec2 uv=(xz-uHBox.xy)/uHBox.zw;
         if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return vec2(50.,0.);
         vec3 t=texture2D(uHeight,vec2(uv.x,1.-uv.y)).rgb;
@@ -183,7 +249,8 @@ export class Ocean {
     shader.vertexShader=common+shader.vertexShader.replace('#include <begin_vertex>',`
       vec4 ow=modelMatrix*vec4(position,1.);
       float fade=1.-smoothstep(35.,58.,length(ow.xz-uCenter));
-      float amplitude=uWave*fade*mix(.25,1.,smoothstep(0.,3.,coastSample(ow.xz).x));
+      float lee=uTideBounds.y>0.? (1.-smoothstep(29.,52.,abs(ow.x+31.)))*smoothstep(28.,38.,ow.z)*(1.-smoothstep(53.,75.,ow.z)) : 0.;
+      float amplitude=uWave*fade*mix(.25,1.,smoothstep(0.,3.,coastSample(ow.xz).x))*(1.-.38*lee);
       vec3 disp=vec3(0.), tangent=vec3(1.,0.,0.), bitangent=vec3(0.,0.,1.);
       float crest=0.;
       ${spectrum.map(w=>`{
@@ -202,37 +269,93 @@ export class Ocean {
       vWaveNormal=normalize(cross(bitangent,tangent));vCrest=crest;
       vOceanW=(modelMatrix*vec4(transformed,1.)).xyz;
     `);
-    shader.fragmentShader=common+shader.fragmentShader
+    shader.fragmentShader='uniform sampler2D uTideLine,uRipples; uniform vec4 uHull; uniform sampler2D uWakeMap; uniform vec3 uWakeBounds; uniform float uWakeOn;\n'+common+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         vec2 coast=coastSample(vOceanW.xz);
         float depthHere=coast.x,offshore=smoothstep(10.,90.,length(cameraPosition-vOceanW));
+        vec2 shoreP=vOceanW.xz;
+        float tx=(shoreP.x-uTideBounds.x)/max(.01,uTideBounds.y);
+        float swash=0.,shelfWeight=0.;
+        if(uTideBounds.y>0. && tx>0. && tx<1. && shoreP.y>30. && shoreP.y<58.){
+          vec2 profile=texture2D(uTideLine,vec2(tx,.5)).rg;
+          float line=uTideBounds.z+profile.x*uTideBounds.w;
+          float run=profile.y*8.;
+          swash=shoreP.y-line+(vOceanW.y-uLevel)*run;
+          // Bathymetry ends at the edge of the exported mesh. Interpolating
+          // that last vertex height against the zero/no-data texel invents
+          // a deep polygonal trench. Continue the surveyed cross-shore slope
+          // for the optical depth only, fading offshore and before the quay.
+          shelfWeight=smoothstep(0.,.06,min(tx,1.-tx))*smoothstep(1.8,4.6,abs(shoreP.x+10.));
+          float depthWeight=shelfWeight*(1.-smoothstep(8.,14.,swash))*(1.-smoothstep(54.,58.,shoreP.y));
+          depthHere=mix(depthHere,max(0.,swash/max(.5,run)),depthWeight);
+        }
         float shallow=1.-smoothstep(0.,3.2,depthHere);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.57+vec3(.035,.108,.084),shallow*.8);
-        vec2 shoreP=vOceanW.xz;
+        // Two scales travelling across one another. Low quality only reads the
+        // first field. Keep the far horizon free of unresolved normal detail.
+        vec2 capSlope=vec2(0.);
+        float islands=.45, windPatch=.5;
+        if(offshore<.995){
+          vec2 wind=shoreP*.145+vec2(-.043,.027)*uTime;
+          vec4 rip=texture2D(uRipples,wind);
+          capSlope=rip.rg*2.-1.;
+          islands=rip.b;windPatch=rip.a;
+          if(uDetail>.5){
+            mat2 crossWind=mat2(.80,.60,-.60,.80);
+            vec4 fine=texture2D(uRipples,crossWind*(shoreP*.31)+vec2(.067,-.039)*uTime);
+            capSlope+=.53*(fine.rg*2.-1.)*crossWind;
+            islands=.64*islands+.36*fine.b;
+          }
+        }
+        float foamBits=smoothstep(.47,.84,islands);
         float band=sin(depthHere*9.+uTime*1.75+.9*sin(shoreP.x*.69)+.45*sin(shoreP.y*1.9));
         float breakup=.5+.5*sin(shoreP.x*2.3+sin(shoreP.y*1.9+uTime*.6)*2.)*sin(shoreP.y*2.7-uTime*.6);
         float lace=smoothstep(.36,.85,breakup);
         float shoreFoam=(1.-smoothstep(.02,1.15,depthHere))*smoothstep(.27,.94,band)*(.22+.72*lace);
+        if(shelfWeight>0.){
+          // The front follows the current wave/slope intersection. Larger sets
+          // leave a fading second fringe in the retreating sheet of water.
+          float setPhase=.95*uTime+.31*shoreP.x+.52*sin(.19*shoreP.x);
+          float surge=.5+.5*sin(setPhase);
+          float runup=.14+.24*surge+.14*(islands-.5);
+          float lip=1.-smoothstep(.035,.31+.12*surge,abs(swash-runup));
+          float retreat=.5-.5*cos(setPhase);
+          float wash=smoothstep(.17,.44,swash)*(1.-smoothstep(.60,1.57,swash));
+          float fringe=lip*(.13+.59*foamBits)*(.61+.39*surge)+wash*foamBits*lace*(.08+.35*retreat);
+          shoreFoam=mix(shoreFoam,fringe,shelfWeight);
+          float shoal=(1.-smoothstep(.2,4.7,swash))*shelfWeight;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.125,.188,.151),shoal*.72);
+        }
         shoreFoam=max(shoreFoam,coast.y*smoothstep(-.4,.80,band)*(.23+.70*lace));
         float crestFoam=smoothstep(.31,.60,vCrest)*smoothstep(.50,1.,uWave)*lace*.8;
-        float foam=clamp(shoreFoam+crestFoam,0.,1.);
+        float trail=0., disturbed=0.;
+        if(uWakeOn>.5){
+          vec2 local=(vOceanW.xz-uWakeBounds.xy)*uWakeBounds.z;
+          if(all(greaterThan(local,vec2(0.)))&&all(lessThan(local,vec2(1.)))){
+            vec4 wake=texture2D(uWakeMap,vec2(local.x,1.-local.y));
+            trail=wake.r*wake.a;
+            disturbed=wake.g*wake.a;
+          }
+        }
+        float foam=clamp(shoreFoam+crestFoam+trail*(.36+.64*foamBits),0.,1.);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.77),foam);
+        // A soft contact shadow anchors the boat while the crests pass beneath it.
+        vec2 hullOffset=vOceanW.xz-uHull.xy;
+        if(dot(hullOffset,hullOffset)<7.){
+          vec2 local=vec2(dot(hullOffset,uHull.zw),dot(hullOffset,vec2(-uHull.w,uHull.z)));
+          float contact=1.-smoothstep(.56,1.15,length(local/vec2(2.10,.93)));
+          diffuseColor.rgb*=1.-.40*contact*(1.-foam);
+        }
       `)
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor+.10*offshore,.85,foam);`)
+        float windRough=mix(.025,.105,windPatch);
+        roughnessFactor=mix(roughnessFactor+windRough+.052*offshore+.085*disturbed,.85,foam);`)
       .replace('#include <normal_fragment_begin>',`
         vec3 nW=normalize(mix(vWaveNormal,vec3(0.,1.,0.),.10+.55*offshore));
-        if(uDetail>.5){
-          vec2 p=vOceanW.xz;
-          float warp=sin(dot(p,vec2(.41,.26))-.36*uTime);
-          float chop=sin(dot(p,vec2(2.9,5.1))-.97*uTime+2.*warp);
-          float ripple=sin(dot(p,vec2(-4.8,8.2))+1.51*uTime+1.9*warp);
-          float capillary=sin(dot(p,vec2(11.4,14.3))-2.21*uTime+1.4*chop);
-          vec2 detail=vec2(.46,.83)*chop+vec2(-.48,.79)*ripple*.58+vec2(.67,.72)*capillary*.33;
-          nW=normalize(nW+vec3(detail.x,0.,detail.y)*(.065+.019*warp)*(1.-offshore));
-        }
+        float windStrength=(.123+.086*windPatch+.072*disturbed)*(.76+.39*uWave);
+        nW=normalize(nW+vec3(capSlope.x,0.,capSlope.y)*windStrength*(1.-offshore));
         float faceDirection=gl_FrontFacing?1.:-1.;
         vec3 normal=normalize((viewMatrix*vec4(nW,0.)).xyz);
         vec3 nonPerturbedNormal=normal;`);
@@ -240,26 +363,58 @@ export class Ocean {
 
   setTime(name) { this.waveTarget = SCALE[name] ?? 0.4; }
 
-  // Rowboats and surfacing animals use the same travelling waves as the sea mesh.
-  surfaceY(x,z) {
+  // Match the height texture's linear filtering, including its half-texel offset.
+  waterDepth(x,z) {
     const s=this.shore, u=this.uniforms;
-    let depth=50;
-    if (s) {
-      const ix=Math.floor((x-s.minX)/s.sx*s.W), iz=Math.floor((1-(z-s.minZ)/s.sz)*s.H);
-      if (ix>=0 && ix<s.W && iz>=0 && iz<s.H) {
-        const i=4*(iz*s.W+ix), dist=s.px[i+1]/255*7;
-        const ground=this.level-s.lo-s.px[i]/255*s.range;
-        depth=s.px[i]===0?dist:Math.max(dist,ground>0?ground:.8);
-      }
-    }
+    if(!s)return 50;
+    const tx=(x-s.minX)/s.sx,tz=1-(z-s.minZ)/s.sz;
+    if(tx<0||tz<0||tx>1||tz>1)return 50;
+    const fx=THREE.MathUtils.clamp(tx*s.W-.5,0,s.W-1),fz=THREE.MathUtils.clamp(tz*s.H-.5,0,s.H-1);
+    const ix=Math.floor(fx),iz=Math.floor(fz),dx=fx-ix,dz=fz-iz;
+    const a=4*(iz*s.W+ix),b=ix+1<s.W?a+4:a,c=iz+1<s.H?a+4*s.W:a,d=c+b-a;
+    const px=s.px, ab=(1-dx)*(1-dz), bb=dx*(1-dz), cb=(1-dx)*dz, db=dx*dz;
+    const height=(px[a]*ab+px[b]*bb+px[c]*cb+px[d]*db)/255;
+    const dist=(px[a+1]*ab+px[b+1]*bb+px[c+1]*cb+px[d+1]*db)*7/255;
+    const depth=this.level-(u.uHRange.value.x+height*u.uHRange.value.y);
+    return height<=.001 ? dist : Math.max(dist,depth>0?depth:.8);
+  }
+
+  // Sample each rendered mesh corner once per frame, even when multiple feet,
+  // oars and fish query the same patch. The plane grid is snapped to this step.
+  wavePoint(ix,iz) {
+    const key=ix*65536+iz;
+    let point=this.waveGrid.get(key);
+    if(point)return point;
+    const slot=this.waveGrid.size;
+    point=this.wavePoints[slot]??(this.wavePoints[slot]=new THREE.Vector3());
+    this.waveGrid.set(key,point);
+    const x=ix*this.step,z=iz*this.step,u=this.uniforms;
+    point.set(x,this.level,z);
     const fade=1-THREE.MathUtils.smoothstep(Math.hypot(x-u.uCenter.value.x,z-u.uCenter.value.y),35,58);
-    const amp=u.uWave.value*fade*(.25+.75*THREE.MathUtils.smoothstep(depth,0,3));
-    let y=this.level;
+    if(!fade)return point;
+    const lee=u.uTideBounds.value.y>0 ? (1-THREE.MathUtils.smoothstep(Math.abs(x+31),29,52))*
+      THREE.MathUtils.smoothstep(z,28,38)*(1-THREE.MathUtils.smoothstep(z,53,75)) : 0;
+    const amp=u.uWave.value*fade*(.25+.75*THREE.MathUtils.smoothstep(this.waterDepth(x,z),0,3))*(1-.38*lee);
     for (const w of spectrum) {
       const phase=w.k*(w.x*x+w.z*z)-w.omega*u.uTime.value+.69*Math.sin(x*.064-z*.037+w.seed);
-      y+=amp*w.amp*Math.sin(phase);
+      const a=amp*w.amp,shift=a*Math.cos(phase);
+      point.x+=w.x*shift;point.y+=a*Math.sin(phase);point.z+=w.z*shift;
     }
-    return y;
+    return point;
+  }
+
+  surfaceY(x,z) {
+    const center=this.uniforms.uCenter.value;
+    if(Math.abs(center.x-x)>60||Math.abs(center.y-z)>60)return this.level;
+    const ix=Math.floor(x/this.step),iz=Math.floor(z/this.step);
+    for(const [dx,dz] of this.waveNeighbors){
+      const i=ix+dx,j=iz+dz,b=this.wavePoint(i,j+1),d=this.wavePoint(i+1,j);
+      const h=triangleHeight(x,z,this.wavePoint(i,j),b,d);
+      if(Number.isFinite(h))return h;
+      const upper=triangleHeight(x,z,this.wavePoint(i+1,j+1),b,d);
+      if(Number.isFinite(upper))return upper;
+    }
+    return this.level;
   }
 
   update(dt, camera) {
@@ -272,6 +427,7 @@ export class Ocean {
     this.near.position.x = this.far.position.x = x;
     this.near.position.z = this.far.position.z = z;
     this.uniforms.uCenter.value.set(camera.position.x, camera.position.z);
+    this.waveGrid.clear();
   }
 }
 

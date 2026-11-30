@@ -91,6 +91,7 @@ export function harbourWood(scene) {
   if(grain)for(const c of [wood,0x8f7656]) {
     const m=mat(c);m.map=grain;m.color.setHex(0xe6c49b);m.needsUpdate=true;
   }
+  return grain;
 }
 
 export function bicycle() {
@@ -121,42 +122,160 @@ export function bicycle() {
   oval(root,[0,.91,.16],[.125,.048,.19],0x593d2e);
   rod(root,seat,[0,.91,.16],.021,steel,.68);
   const pedals=new T.Group();pedals.position.set(...crank);root.add(pedals);
-  for(const s of [-1,1]) {rod(pedals,[s*.06,0,0],[s*.12,s*.148,0],.014,steel,.45);box(pedals,[s*.16,s*.148,0],[.115,.038,.085],dark);}
+  for(const s of [-1,1])rod(pedals,[s*.06,0,0],[s*.12,s*.148,0],.014,steel,.45);
   batch(pedals);
+  // The crank rotates; each pedal has its own spindle beneath the shoe.
+  const footboards=[-1,1].map(s=>box(pedals,[s*.16,s*.148,0],[.115,.038,.085],dark));
   const rack=box(root,[0,.70,.52],[.19,.025,.39],steel);
   for(const s of [-1,1]) rod(root,[s*.08,rack.position.y,.65],[s*.065,.34,.55],.01,steel);
-  batch(root); return {root,wheels,pedals,fork,grips};
+  batch(root); return {root,wheels,pedals,footboards,fork,grips};
 }
 
-export function rowboat() {
-  const root=new T.Group(), pts=[],colors=[],ids=[];
-  const layers=[[-1,.44],[-.98,.32],[-.76,.12],[-.32,-.06],[.32,-.06],[.76,.12],[.98,.32],[1,.44]];
-  for(let i=0;i<=20;i++) {
-    const u=i/20, z=(u-.5)*3.7, w=.07+.67*Math.pow(Math.sin(u*Math.PI),.74);
-    for(let j=0;j<layers.length;j++) {
-      const [s,h]=layers[j];pts.push(s*w,h+.13*(2*u-1)**4,z);
-      new T.Color(j===0||j===7?cream:j===1||j===6?teal:0x644d3a).toArray(colors,colors.length);
-      if(i&&j){const a=i*8+j;ids.push(a-9,a-8,a,a-9,a,a-1);}
-    }
-    if(i%2===0&&i>0){
-      const v=(i-2)/20, oldW=.07+.67*Math.sin(v*Math.PI)**.74;
-      for(const s of [-1,1]) rod(root,[s*oldW,.44+.13*(2*v-1)**4,(v-.5)*3.7],[s*w,.44+.13*(2*u-1)**4,z],.025,wood);
+export function rowboat(grain) {
+  const root=new T.Group(), positions=[],uv=[],colours=[],indices=[];
+  const segments=24;
+  // Stations run from the fine bow to a short transom. The inner lining and
+  // outer laps have independent normals and grain running fore and aft.
+  const breadth=u=>.055+.65*Math.sin(Math.PI*u)**.78+.21*u**7;
+  const sheer=u=>.13*(2*u-1)**4;
+  const shape=[[.18,-.18],[.51,-.081],[.77,.092],[.91,.213],[.98,.327],[1,.437]];
+  const paint=[0x515752,0x53655e,0x718b80,0x879e90,0xc7c0a0];
+  const lining=[0x777364,0x95907a,0xa3977f,0xb0a68f,0xbab39a];
+  function strip(side,j,inner){
+    const start=positions.length/3, stride=inner?2:3;
+    for(let i=0;i<=segments;i++){
+      const u=i/segments,w=breadth(u);
+      for(let k=0;k<stride;k++){
+        const [fraction,y]=shape[j+Math.min(k,1)];
+        const lap=inner?-.027:(k===1?.014:0);
+        positions.push(side*(w*fraction+lap),y+sheer(u),3.7*(u-.5));
+        uv.push(u*1.77+.25*j,(j*.19+.031*k+(inner?.51:0))%1);
+        const c=new T.Color((inner?lining:paint)[j]);
+        c.multiplyScalar(k===1?1:k===2?.57:.77);c.toArray(colours,colours.length);
+      }
+      if(i)for(let k=0;k<stride-1;k++){
+        const a=start+stride*i+k, prev=a-stride;
+        if((side>0)!==inner)indices.push(prev,prev+1,a+1,prev,a+1,a);
+        else indices.push(prev,a+1,prev+1,prev,a,a+1);
+      }
     }
   }
-  for(const end of [0,20]) for(let j=1;j<7;j++)ids.push(end*8,end*8+j,end*8+j+1);
-  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(ids);geo.computeVertexNormals();
-  for(const z of [-1.84,1.84])rod(root,[0,.08,z],[0,.578,z],.074,wood);
-  for(const z of [-.9,.03,.98]) box(root,[0,.31,z],[z===.03?1.26:.96,.066,.23],wood);
-  for(let i=-2;i<=2;i++) box(root,[i*.13,.082,0],[.118,.036,2.12],0x8f7656);
-  const oars=[];
+  for(const side of [-1,1])for(let j=0;j<shape.length-1;j++){
+    strip(side,j,false);strip(side,j,true);
+  }
+  const keelStart=positions.length/3;
+  for(let i=0;i<=segments;i++){
+    const u=i/segments,w=.18*breadth(u);
+    for(const side of [-1,1]){
+      positions.push(side*w,shape[0][1]+sheer(u),3.7*(u-.5));uv.push(u*1.77,side*.05);
+      new T.Color(paint[0]).toArray(colours,colours.length);
+    }
+    const a=keelStart+2*i;
+    if(i)indices.push(a-2,a-1,a+1,a-2,a+1,a);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const hullMaterial=new T.MeshStandardMaterial({map:grain||null,vertexColors:true,roughness:.86});
+  hullMaterial.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      #ifdef USE_MAP
+      float oak=dot(texture2D(map,vMapUv).rgb,vec3(.34,.54,.12));
+      diffuseColor.rgb*=.62+.90*smoothstep(.035,.46,oak);
+      #endif`);
+  };
+  function boatTimber(colour){
+    const m=new T.MeshStandardMaterial({color:colour,map:grain||null,roughness:.87,side:T.DoubleSide});
+    m.onBeforeCompile=hullMaterial.onBeforeCompile;
+    return m;
+  }
+  const thwarts=boatTimber(0xa59a80),floorboards=boatTimber(0x817c69),ash=boatTimber(0xb1a185);
+  const rail=0x756951,frame=0x90816a;
+  for(let i=1;i<=segments;i++){
+    const a=(i-1)/segments,b=i/segments;
+    for(const sign of [-1,1])rod(root,[sign*breadth(a),.443+sheer(a),(a-.5)*3.7],
+      [sign*breadth(b),.443+sheer(b),(b-.5)*3.7],.028,rail);
+  }
+  // Keep the end boards inside the sheer and close the keel below the floor.
+  function endBoard(u){
+    const verts=[],tex=[],faces=[],w=breadth(u),z=(u-.5)*3.7;
+    for(const [f,y] of shape){verts.push(-w*f,y+sheer(u),z,w*f,y+sheer(u),z);tex.push(0,y,1,y); }
+    for(let j=1;j<shape.length;j++){const n=2*j;faces.push(n-2,n-1,n+1,n-2,n+1,n);}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(tex,2));
+    g.setIndex(faces);g.computeVertexNormals();const m=new T.Mesh(g,thwarts);root.add(m);
+    rod(root,[-w,.44+sheer(u),z],[w,.44+sheer(u),z],.026,rail);
+  }
+  endBoard(0);endBoard(1);
+  rod(root,[0,-.175,-1.47],[0,-.175,1.47],.042,rail);
+  for(const z of [-1.2,-.62,.59,1.22]){
+    const u=z/3.7+.5,w=breadth(u);
+    for(const side of [-1,1])for(let j=1;j<shape.length;j++){
+      const [a,y0]=shape[j-1],[b,y1]=shape[j];
+      rod(root,[side*(a*w-.047),y0+sheer(u),z],[side*(b*w-.047),y1+sheer(u),z],.023,frame);
+    }
+  }
+  for(const z of [-.9,.03,.98]){
+    const half=Math.min(breadth((z-.12)/3.7+.5),breadth((z+.12)/3.7+.5))*.95-.030;
+    box(root,[0,.31,z],[half*2,.066,.24],wood).material=thwarts;
+    for(const side of [-1,1])box(root,[side*(half-.074),.252,z],[.10,.058,.24],rail);
+  }
+  for(let i=-2;i<=2;i++)box(root,[i*.13,.082,0],[.118,.036,2.12],wood).material=floorboards;
+  // The stretcher's top surface is also the frame used to plant the rower's shoes.
+  const stretcher=box(root,[0,.143,.64],[.57,.034,.39],wood);
+  stretcher.material=floorboards;stretcher.rotation.x=-.21;
+  const shoeRest=new T.Object3D();
+  shoeRest.quaternion.copy(stretcher.quaternion);
+  shoeRest.position.set(0,.017,0).applyQuaternion(shoeRest.quaternion).add(stretcher.position);
+  root.add(shoeRest);
+  const toeRail=box(root,[0,0,0],[.56,.032,.032],rail);
+  toeRail.quaternion.copy(shoeRest.quaternion);
+  toeRail.position.set(0,.016,.184).applyQuaternion(shoeRest.quaternion).add(shoeRest.position);
+
+  const line=[];
+  for(let i=0;i<=84;i++){
+    const turn=i/84*5.7*Math.PI,r=.075+i*.00059;
+    line.push(new T.Vector3(-.22+r*Math.cos(turn),.353+.004*i/84,-.9+.68*r*Math.sin(turn)));
+  }
+  line.push(new T.Vector3(-.30,.354,-1.02),new T.Vector3(-.31,.22,-1.08),new T.Vector3(-.25,.14,-1.16));
+  root.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(line),94,.011,5,false),mat(0x877959)));
+  for(const side of [-1,1]){
+    rod(root,[side*.61,.35,.26],[side*.63,.48,.26],.023,0x585c53,.48);
+    ring(root,[side*.63,.48,.26],.044,.009,0x585c53).rotation.y=Math.PI/2;
+  }
+  const oars=[],grips=[],sleeves=[],shaftAxes=[];
   for(const s of [-1,1]) {
     const o=new T.Group();o.position.set(s*.63,.45,.26);root.add(o);oars.push(o);
-    rod(o,[-s*.52,.13,0],[s*.95,-.17,.07],.026,wood);
-    oval(o,[s*1.11,-.21,.08],[.29,.045,.10],0xbd9b69);batch(o);
+    const handle=new T.Vector3(-s*.52,.13,0), tip=new T.Vector3(s*.95,-.17,.07);
+    rod(o,handle.toArray(),tip.toArray(),.026,wood).material=ash;
+    // Grip centre lies halfway across the palm from the inboard end of the shaft.
+    grips.push(handle.clone().lerp(tip,.075/handle.distanceTo(tip)));
+    // Tapered spoon blades have a central spine, a thin rim and a squared tip.
+    const bp=[],bi=[],bt=[];
+    for(const [dist,r,thick] of [[.82,.026,.024],[.93,.062,.023],[1.13,.096,.018],[1.34,.087,.012],[1.40,.061,.008]]){
+      const y=-.143-(dist-.82)*.28;
+      bp.push(s*dist,y,.07-r,s*dist,y+thick,.07,s*dist,y,.07+r,s*dist,y-.009,.07);
+      for(let j=0;j<4;j++)bt.push(dist,j*.04);
+      const n=bp.length/3-4;
+      if(n)for(let j=0;j<4;j++)bi.push(n-4+j,n-4+(j+1)%4,n+j,n-4+(j+1)%4,n+(j+1)%4,n+j);
+    }
+    bi.push(16,17,18,16,18,19);
+    const blade=new T.BufferGeometry();blade.setAttribute('position',new T.Float32BufferAttribute(bp,3));
+    blade.setAttribute('uv',new T.Float32BufferAttribute(bt,2));blade.setIndex(bi);blade.computeVertexNormals();
+    o.add(new T.Mesh(blade,ash));
+    batch(o);
+    // Feather about the sloping shaft through the grip, not about the oarlock.
+    const sleeve=new T.Group();sleeve.position.copy(grips.at(-1));
+    for(const mesh of [...o.children]){
+      mesh.position.sub(sleeve.position);sleeve.add(mesh);
+    }
+    o.add(sleeve);sleeves.push(sleeve);
+    shaftAxes.push(tip.clone().sub(handle).normalize());
   }
   batch(root);
-  const hull=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.69}));
-  hull.castShadow=true;root.add(hull);return {root,oars};
+  const hull=new T.Mesh(geo,hullMaterial);
+  hull.castShadow=true;hull.receiveShadow=true;root.add(hull);return {root,oars,grips,shoeRest,sleeves,shaftAxes,bladeRoll:[0,0]};
 }
 
 export function balloon() {

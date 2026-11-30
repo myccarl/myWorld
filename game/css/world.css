@@ -52,6 +52,12 @@ html, body {
   pointer-events: none;
 }
 .stick-base.active { opacity: 1; }
+.stick-base.active::before {
+  content:""; position:absolute; left:50%; top:-8px; width:13px; height:13px;
+  border:solid #ffdc94; border-width:2px 0 0 2px; opacity:calc(.48 + .52 * var(--boost,0));
+  transform:translate(-50%,calc(-10px * var(--boost,0))) rotate(45deg);
+}
+.stick-base.active .stick-knob { box-shadow:0 0 0 3px rgb(255 212 128 / var(--boost,0)); }
 .stick-knob {
   position: absolute;
   left: 50%;
@@ -86,7 +92,6 @@ html, body {
   touch-action: none;
 }
 .hud-btn.interact { width: 76px; height: 76px; order: 2; }
-.hud-btn.run { width: 60px; height: 60px; margin-bottom: 70px; }
 .hud-btn.on, .hud-btn:active { background: rgba(255, 207, 138, 0.55); }
 
 .hint {

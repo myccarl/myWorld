@@ -36,6 +36,15 @@ function walk(x,z){
 }
 function route(name,start,points){at(...start);for(const point of points)if(!walk(...point))throw new Error(name+' stopped '+p.position.toArray()+' going to '+point);console.log(name,'PASS',p.position.toArray().map(x=>x.toFixed(2)).join(','));}
 const region=process.argv[3]||'street';
+if(region==='chart'){
+ const {routes,pointOf}=await import(file('game/js/world/chart_routes.js'));
+ for(const [a,b] of routes)for(const [from,to] of [[a,b],[b,a]]){
+  at(...pointOf(from));
+  if(!walk(...pointOf(to)))throw Error('Chart route blocked: '+from+' to '+to+' at '+p.position.toArray());
+ }
+ console.log(routes.length*2,'directed chart segments walkable');
+ process.exit(0);
+}
 const extents=new Map(w.walkables.map(o=>[o,new THREE.Box3().setFromObject(o)]));
 function focus(bounds){
  const [x0,z0,x1,z1]=bounds;
@@ -72,6 +81,15 @@ if(g.parser.json.nodes.some(n=>n.name==='col_r2b_grocer_trestle'))for(const [nam
  }
 }else if(region==='harbour'){
  focus([-48,-1,-6,82]);
+ const {BicycleContact}=await import(file('game/js/world/bicycle_contact.js'));
+ const wheels=new BicycleContact(), forward=new THREE.Vector3(0,0,1), right=new THREE.Vector3(-1,0,0);
+ at(-10,35);
+ while(p.position.z<53){
+  const step=.08, z=p.position.z;
+  if(wheels.sweep(p.ground,w.anchors.colliders,p.position,forward,right,step) ||
+     !p.tryMove(0,step,1/30,w.anchors.colliders) || p.position.z<z+step*.9)throw Error('Bicycle blocked at pier approach '+p.position.toArray());
+ }
+ console.log('Bicycle over pier ramp to rowboat PASS',p.position.toArray());
  route('Street to pier steps',[-14,0],[[-14,16],[-13,25],[-10,36]]);
  route('Pier shore to dawn and hero',[-10,36],[[-10,40.4],[-10,68],[-10,76],[-10,68],[-10,38]]);
  route('Beach seat approach',[-35,26],[[-35,31.95]]);near('sit_bench_beach');

@@ -28,8 +28,8 @@ export const TIMES = {
     hemiSky: 0xe8e2d6, hemiGround: 0x8a7458, hemiI: 1.05, fogNear: 28, fogFar: 1, sea: 0x224f63, stars: 0
   },
   dusk: {
-    label: '傍晚', cloudLit: 0xffb07a, cloudShade: 0x6a5470, cloudCover: 0.4, gi: 0.55, skyTop: 0x5a5a86, skyHorizon: 0xf0a070, sun: 0xff9a55, sunI: 1.2, dir: [32, 7, -12],
-    hemiSky: 0xc88aa0, hemiGround: 0x5a4050, hemiI: 0.8, fogNear: 20, fogFar: 0.85, sea: 0x26324a, stars: 0
+    label: '傍晚', cloudLit: 0xffbd8b, cloudShade: 0x74788c, cloudCover: 0.4, gi: 0.55, skyTop: 0x788db0, skyHorizon: 0xedb18a, sun: 0xffad76, sunI: 1.18, dir: [32, 7, -12],
+    hemiSky: 0xb9d1ed, hemiGround: 0x827b76, hemiI: 1.48, fogNear: 27, fogFar: 1.00, haze: 0xc9b4ae, bloom: 0, sea: 0x314459, stars: 0
   },
   storm: {
     // 风暴：参考 GTA 5 的雨天——阴沉的灰蓝，但看得清街道和房子（不是一片黑雾）
@@ -49,14 +49,14 @@ export const TIME_ORDER = ['dawn', 'day', 'noon', 'afternoon', 'dusk', 'storm', 
 const DURATION = 3;
 
 // cloudLit / cloudShade：云的受光面和背光面颜色；cloudCover：云量（0 晴到 1 满天阴云，风暴用阴天照片）
-const COLOR_KEYS = ['skyTop', 'skyHorizon', 'sun', 'hemiSky', 'hemiGround', 'sea', 'cloudLit', 'cloudShade'];
+const COLOR_KEYS = ['skyTop', 'skyHorizon', 'haze', 'sun', 'hemiSky', 'hemiGround', 'sea', 'cloudLit', 'cloudShade'];
 // gi：烘焙的反弹光（白天烘的）在这个时段用几成——深夜几乎没有，风暴、傍晚减弱
-const NUM_KEYS = ['sunI', 'hemiI', 'fogNear', 'fogFar', 'stars', 'gi', 'cloudCover'];
+const NUM_KEYS = ['sunI', 'hemiI', 'fogNear', 'fogFar', 'stars', 'gi', 'cloudCover', 'bloom'];
 
 function snapshot(t) {
   const s = { dir: new THREE.Vector3(...t.dir).normalize() };
-  COLOR_KEYS.forEach((k) => { s[k] = new THREE.Color(t[k]); });
-  NUM_KEYS.forEach((k) => { s[k] = t[k]; });
+  COLOR_KEYS.forEach((k) => { s[k] = new THREE.Color(t[k] ?? t.skyHorizon); });
+  NUM_KEYS.forEach((k) => { s[k] = t[k] ?? 1; });
   return s;
 }
 function copySnap(dst, src) {
@@ -243,7 +243,7 @@ export class Lighting {
     u.cloudLit.value.copy(c.cloudLit);
     u.cloudShade.value.copy(c.cloudShade);
     u.cover.value = c.cloudCover;
-    scene.fog.color.copy(c.skyHorizon);
+    scene.fog.color.copy(c.haze);
     scene.fog.near = c.fogNear;
     scene.fog.far = this.world.q.far * 0.9 * c.fogFar;
     this.sun.color.copy(c.sun);
@@ -251,6 +251,12 @@ export class Lighting {
     this.hemi.color.copy(c.hemiSky);
     this.hemi.groundColor.copy(c.hemiGround);
     this.hemi.intensity = c.hemiI * this.hemiScale();
+    // At dusk the window and lamp sprites already supply their local glow.
+    // Fade the full-screen blur out across the normal time-of-day transition.
+    if(this.world.qualityName==='medium' && this.world.bloom){
+      this.world.bloom.strength=.55*c.bloom;
+      this.world.bloom.enabled=c.bloom>.001;
+    }
     this.stars.material.opacity = c.stars;
     if (this.onGI) this.onGI(c.gi); // 烘焙反弹光的强弱跟着时段（boot3d 接到 lights 上）
     // 写实模式：天空环境贴图跟着时段变（过渡中每 1 秒更新一次，手机上不卡）

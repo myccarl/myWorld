@@ -1,5 +1,5 @@
 // 玩家角色控制器（胶囊体占位，D5 换成角色模型和动画）。
-// 按镜头方向移动；走 3 m/s、跑 6 m/s，摇杆推得浅就走得慢；转身平滑。
+// 按镜头方向移动；轻推行走，继续向前推可逐渐加速到 6 m/s；转身平滑。
 //
 // 碰撞：
 //   - 碰撞盒（Box3）：圆形对矩形，被推出去；只挡和身体高度重叠、又跨不上去的盒子。
@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { Humanoid, SPEEDS } from './character.js';
 
 // 移动手感参考 GTA 5（R3）：
-//   摇杆推一点 = 慢走（最快 1.4 m/s），推到底 = 小跑（2.6 m/s），按住"跑" = 快跑（6 m/s，和以前的跑一样快，风暴段节奏不变）。
+//   摇杆推一点 = 慢走（最快 1.4 m/s），推到外圈 = 小跑（2.6 m/s），向前越过外圈 = 渐进快跑（6 m/s，和以前的跑一样快，风暴段节奏不变）。
 //   三档速度都约是动作录制速度（Mixamo：走 1.09、慢跑 1.94、跑 4.47 m/s）的 1.3 倍，步频看起来一致，不会某一档腿转得特别快。
 //   跑着猛掉头时插播 Mixamo 的 Running Turn 180。
 //   起步、停下有惯性；人沿着自己面朝的方向走，转身是一段弧线；跑得越快转得越慢、身体往弯里倾得越多；
@@ -45,6 +45,7 @@ export class Player {
     this.speed = 0;
     this.vy = 0;
     this.grounded = true;
+    this.supportMaterial = '';
     this.bounds = null; // { minX, maxX, minZ, maxZ }
     this.ground = null; // Ground 实例；为 null 时地面恒为 y=0
     this.respawnAt = new THREE.Vector3();
@@ -71,12 +72,13 @@ export class Player {
     this.vy = 0;
     if (this.ground) {
       const g = this.ground.probe(v.x, v.z, v.y + 2);
+      this.supportMaterial = g?.material || '';
       if (g) this.object.position.y = g.y;
     }
   }
 
   // move: {x, y}，cameraYaw：镜头水平角，colliders：THREE.Box3[]
-  update(dt, move, run, cameraYaw, colliders, paceLimit = Infinity) {
+  update(dt, move, runAmount, cameraYaw, colliders, paceLimit = Infinity) {
     if (this.frozen) { // 坐着：位置固定，只播动作
       this.ch.heading = this.heading;
       this.ch.play(this.forcedAnim || 'idle');
@@ -101,10 +103,8 @@ export class Player {
       dx /= len;
       dz /= len;
 
-      if (this.carry) run = false; // 扛着东西跑不起来
-      // 目标速度：推一点慢走，推到底小跑，按住跑键快跑
-      let target = run ? RUN : mag < WALK_ZONE ? WALK * Math.max(0.35, mag / WALK_ZONE) : WALK + (JOG - WALK) * Math.min(1, (mag - WALK_ZONE) / 0.3);
-      if (this.carry) target = Math.min(target, WALK);
+      const basePace = mag < WALK_ZONE ? WALK * Math.max(0.35, mag / WALK_ZONE) : WALK + (JOG - WALK) * Math.min(1, (mag - WALK_ZONE) / 0.3);
+      let target = this.carry ? Math.min(basePace, WALK) : THREE.MathUtils.lerp(basePace, RUN, Number(runAmount || 0));
       target = Math.min(target * (this.speedMul || 1), paceLimit);
 
       const want = Math.atan2(-dx, -dz);
@@ -214,6 +214,7 @@ export class Player {
       if (c.y <= g.y) { c.y = g.y; this.vy = 0; this.grounded = true; }
       else this.grounded = false;
     }
+    this.supportMaterial=this.grounded ? g.material : '';
     p.copy(c);
     return true;
   }

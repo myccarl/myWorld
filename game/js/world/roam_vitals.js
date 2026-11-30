@@ -7,6 +7,7 @@ const night = DAY_PHASES.indexOf('night');
 
 export class RoamVitals {
   constructor(saved) {
+    this.checkpoint = saved?.checkpoint ?? null;
     this.food = restore(saved?.food, 85);
     this.clean = restore(saved?.clean, 90);
     this.health = restore(saved?.health, 100);
@@ -17,6 +18,7 @@ export class RoamVitals {
     this.elapsed = Number.isFinite(saved?.elapsed) && saved.elapsed >= 0 && saved.elapsed < PERIOD ? saved.elapsed : 0;
     this.nightSleep = this.phase === night ? Math.min(this.elapsed, restore(saved?.nightSleep, 0)) : 0;
     this.day = Number.isSafeInteger(saved?.day) && saved.day >= 0 ? saved.day : 0;
+    this.coastTrip = ['harbour','home','visit','done'].includes(saved?.coastTrip) ? saved.coastTrip : 'street';
     this.netHelpedAt = Number.isFinite(saved?.netHelpedAt) && saved.netHelpedAt >= 0 ? saved.netHelpedAt : null;
     this.letterDeliveredDay = Number.isSafeInteger(saved?.letterDeliveredDay) && saved.letterDeliveredDay >= 0 ? saved.letterDeliveredDay : null;
     this.carryingLetter = this.letterDeliveredDay === null && saved?.carryingLetter === true;

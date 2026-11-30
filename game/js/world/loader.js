@@ -68,18 +68,20 @@ function toLambert(m, cache) {
   return l;
 }
 
-export async function loadWorld(url, { onProgress, lambert = true, castShadow = false, receiveShadow = false, architectureShadows = false } = {}) {
+export async function loadWorld(url, { onProgress, lambert = true, castShadow = false, receiveShadow = false, architectureShadows = false, dress = null } = {}) {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [gltf,coastTextures]=await Promise.all([
     loader.loadAsync(url,e=>{if(onProgress&&e.total)onProgress(e.loaded/e.total);}),
     !lambert && /(?:^|\/)town\.glb(?:[?#]|$)/.test(url) ? loadCoastTextures() : null
   ]);
-  return processWorld(gltf.scene, {lambert,castShadow,receiveShadow,architectureShadows,coastTextures});
+  return processWorld(gltf.scene, {lambert,castShadow,receiveShadow,architectureShadows,coastTextures,dress});
 }
 
-export function processWorld(root, { lambert = true, castShadow = false, receiveShadow = false, architectureShadows = false, coastTextures = null } = {}) {
+export function processWorld(root, { lambert = true, castShadow = false, receiveShadow = false, architectureShadows = false, coastTextures = null, dress = null } = {}) {
   root.updateMatrixWorld(true);
   finishTownSurfaces(root,coastTextures,!lambert);
+  // 合并之前改动地图（风格化版：每栋房子的颜色、补窗户，见 house_dress.js）
+  if (dress) { try { dress(root); } catch (e) { console.warn('[地图] 装扮失败，跳过', e); } }
   const anchors = {
     hotspots: new Map(), zones: new Map(), spawns: new Map(), npcs: new Map(),
     colliders: [], windows: new Map(), sits: new Map(), cams: new Map(),

@@ -12,6 +12,8 @@
 // 所有角色的对外接口一样：object（放进场景的 Group）、play(name)、update(dt)、heading、speedScale。
 
 import * as THREE from 'three';
+import { stylizedOn } from './realism.js';
+import { stylizeCharacter } from './stylize.js';
 
 const FADE = 0.3;
 
@@ -286,6 +288,7 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   const model = gltf.scene;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = castShadow; o.frustumCulled = false; } });
+  if (stylizedOn()) stylizeCharacter(model);
   // 量身高：用网格的静止形状（骨骼还没摆姿势时，直接量蒙皮网格会得到错误的大小）
   model.updateMatrixWorld(true);
   const box = new THREE.Box3();

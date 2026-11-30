@@ -26,3 +26,7 @@ art/previews/
 # ---- Blender 自动备份 ----
 *.blend1
 *.blend2
+
+# ---- 配音：接口原始返回、试音（可重新生成） ----
+tools/voice/raw/
+tools/voice/audition/

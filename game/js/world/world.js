@@ -5,7 +5,7 @@
 // 画质分档：高 / 中 / 低，影响像素比、阴影、视距；首次进入按设备粗略判断，选择保存在本机。
 
 import * as THREE from 'three';
-import { realismOn, SkyEnvironment } from './realism.js';
+import { realismOn, stylizedOn, SkyEnvironment } from './realism.js';
 
 export const QUALITY = {
   // post：后期处理（泛光 + 色调映射 + 暗角）。full = 全分辨率泛光，half = 半分辨率泛光，none = 只做色调映射
@@ -40,7 +40,8 @@ export class World {
     this.q = QUALITY[qualityName];
     this.updaters = [];
     this.paused = false;
-    this.realism = realismOn(qualityName); // 写实画面（R1），见 realism.js
+    this.realism = realismOn(qualityName); // 写实管线（R1），见 realism.js
+    this.stylized = stylizedOn(); // 风格化画面（默认），见 stylize.js
 
     const r = (this.renderer = new THREE.WebGLRenderer({
       antialias: this.q.antialias,
@@ -50,7 +51,8 @@ export class World {
     r.outputColorSpace = THREE.SRGBColorSpace;
     // 胶片感的色调映射：亮处不发白、暗处有层次
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = this.realism ? 0.85 : 1.05;
+    // （试过 AgX：颜色被洗得发灰，风格化版也用 ACES）
+    r.toneMappingExposure = this.stylized ? 0.95 : this.realism ? 0.85 : 1.05;
     r.shadowMap.enabled = this.q.shadows !== 'none';
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     container.append(r.domElement);
@@ -108,14 +110,14 @@ export class World {
     c.addPass(new OutputPass());
     this.grade = new ShaderPass({
       uniforms: {
-        tDiffuse: { value: null }, vignette: { value: this.realism ? 0.29 : 0.32 }, saturation: { value: 0.96 }, lift: { value: new THREE.Vector3(0.012, 0.012, 0.02) },
+        tDiffuse: { value: null }, vignette: { value: this.stylized ? 0.22 : this.realism ? 0.29 : 0.32 }, saturation: { value: this.stylized ? 1.28 : 0.96 }, styl: { value: this.stylized ? 1 : 0 }, lift: { value: new THREE.Vector3(0.012, 0.012, 0.02) },
         // Display-space edge filtering and grading use the actual render resolution.
         real: { value: this.realism ? 1 : 0 }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform float vignette; uniform float saturation; uniform vec3 lift;
-        uniform float real; uniform float time; uniform vec2 res; varying vec2 vUv;
+        uniform float real; uniform float styl; uniform float time; uniform vec2 res; varying vec2 vUv;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main(){
           vec2 d = vUv - 0.5;
@@ -138,7 +140,12 @@ export class World {
           }
           float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
           c.rgb = mix(vec3(l), c.rgb, saturation) + lift * (1.0 - l);
-          if (real > 0.5) {
+          if (styl > 0.5) {
+            // 风格化：轻 S 曲线；暗部偏蓝紫、亮部偏暖（插画常见的冷暖对比），没有胶片颗粒
+            c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.18);
+            float L = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+            c.rgb += mix(vec3(-0.01, 0.0, 0.035), vec3(0.025, 0.012, -0.02), smoothstep(0.1, 0.7, L));
+          } else if (real > 0.5) {
             // S 形对比曲线
             c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.35);
             // 暗部偏冷、亮部偏暖

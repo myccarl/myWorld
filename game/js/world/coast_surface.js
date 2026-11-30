@@ -53,6 +53,8 @@ class TownSurface extends T.MeshStandardMaterial {
         diffuseColor.rgb=mix(diffuseColor.rgb,lime*(.65+.55*grain),.07+.25*coat);`;
       roughness = 'roughnessFactor=max(roughnessFactor,.75);';
     }
+    // 风格化版（stylize.js）：墙和石板路的颜色由配色决定，不再叠这层写实的石灰 / 磨损
+    if (this.userData.stylized && this.finish !== 'sand') { colour = ''; roughness = ''; }
     shader.fragmentShader = 'varying vec3 vTownPosition;\n' + shader.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\n'+colour)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n'+roughness);

@@ -142,11 +142,11 @@ export class Cast {
 
   // 说话：角色转向玩家，做说话的手势；返回角色的位置（给镜头用）
   // 离玩家太远（> 14 米）的不算：剧情里他在你身边说话，而世界里他可能还站在别处
-  speak(who, playerPos) {
+  speak(who, playerPos, seconds = null) {
     for (const a of this.actors.values()) {
       if (a.def.speaker !== who || !a.ch.object.visible) continue;
       if (a.ch.object.position.distanceTo(playerPos) > 14) return null;
-      a.talkUntil = this.time + 2.8;
+      a.talkUntil = this.time + (seconds ? seconds + 0.3 : 2.8);
       a.talkFace = playerPos.clone();
       return a.ch.object.position;
     }

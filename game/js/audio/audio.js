@@ -14,7 +14,7 @@
 
 import * as state from '../state.js';
 
-const VOL = { master: 0.85, music: 0.3, amb: 0.55, sfx: 0.7 };
+const VOL = { master: 0.85, music: 0.3, amb: 0.55, sfx: 0.7, voice: 1.0 };
 
 // ---------- 主旋律（原创，G 大调，8 小节）----------
 // [MIDI 音高 或 null（休止）, 拍数]
@@ -130,6 +130,66 @@ class AudioEngine {
 
     this.timer = setInterval(() => this.tick(0.1), 100);
     if (this.wantMusic) this.playMusic(this.wantMusic, true);
+  }
+
+  // ---------- 台词配音（js/voice.js）----------
+  // 解码好的语音缓存（url → Promise<AudioBuffer>）
+  preloadVoice(url) {
+    this.voiceCache = this.voiceCache || new Map();
+    if (!this.voiceCache.has(url)) {
+      this.voiceCache.set(url, fetch(url).then((r) => {
+        if (!r.ok) throw new Error(url + ' ' + r.status);
+        return r.arrayBuffer();
+      }).then((buf) => this.ctx ? this.ctx.decodeAudioData(buf) : Promise.reject(new Error('音频还没启动'))).catch((e) => {
+        this.voiceCache.delete(url);
+        throw e;
+      }));
+    }
+    return this.voiceCache.get(url);
+  }
+
+  // 播一句台词；说话时音乐压低一点。返回 stop()
+  speak(url, { radio = false } = {}) {
+    this.stopVoice();
+    if (!this.ctx || !this.enabled()) return () => {};
+    const c = this.ctx;
+    let src = null, stopped = false;
+    const handle = { stop: () => { stopped = true; if (src) { try { src.stop(); } catch { /* 已停 */ } } this.duck(false); } };
+    this.voiceHandle = handle;
+    this.preloadVoice(url).then((buffer) => {
+      if (stopped || this.voiceHandle !== handle) return;
+      if (!this.voiceBus) {
+        this.voiceBus = c.createGain();
+        this.voiceBus.gain.value = VOL.voice ?? 1.0;
+        this.voiceBus.connect(this.master);
+      }
+      src = c.createBufferSource();
+      src.buffer = buffer;
+      let node = src;
+      if (radio) {
+        // 小喇叭：只留中频，再稍微削一点顶
+        const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000;
+        const shaper = c.createWaveShaper();
+        const curve = new Float32Array(256);
+        for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }
+        shaper.curve = curve;
+        node.connect(hp); hp.connect(lp); lp.connect(shaper); node = shaper;
+      }
+      node.connect(this.voiceBus);
+      src.onended = () => { if (this.voiceHandle === handle) this.duck(false); };
+      this.duck(true);
+      src.start();
+    }).catch((e) => console.warn('[配音] 播放失败', e.message));
+    return handle.stop;
+  }
+
+  stopVoice() { if (this.voiceHandle) { this.voiceHandle.stop(); this.voiceHandle = null; } }
+
+  // 说话时音乐降到 45%
+  duck(on) {
+    if (!this.music) return;
+    this.music.gain.setTargetAtTime(VOL.music * (on ? 0.45 : 1), this.ctx.currentTime, on ? 0.08 : 0.4);
   }
 
   noiseBuffer(sec) {

@@ -2,6 +2,8 @@
 
 import * as state from './state.js';
 import { fill, speakerName } from './config.js';
+import { voiceOf, playVoice } from './voice.js';
+import { audio } from './audio/audio.js';
 
 const $ = (sel) => document.querySelector(sel);
 const SPEEDS = { slow: 60, normal: 32, fast: 14, instant: 0 };
@@ -93,6 +95,7 @@ export function setMood(mood) {
 // ---------- 文本 ----------
 export function hideText() {
   $('#textbox').hidden = true;
+  audio.stopVoice();
 }
 
 // 有人说话时通知（3D 模式：镜头转向说话的人）
@@ -100,7 +103,10 @@ const sayHooks = [];
 export function onSay(fn) { sayHooks.push(fn); }
 
 export function say(who, rawText, { waitTap = true } = {}) {
-  sayHooks.forEach((fn) => fn(who));
+  // 配音（js/voice.js）：有就播；文字打字的速度跟着语音走
+  const voice = voiceOf(who, rawText);
+  if (voice) playVoice(voice, who); else audio.stopVoice();
+  sayHooks.forEach((fn) => fn(who, voice ? voice.ms / 1000 : null));
   const text = fill(rawText);
   const name = speakerName(who);
   const box = $('#textbox');
@@ -116,8 +122,10 @@ export function say(who, rawText, { waitTap = true } = {}) {
   box.classList.remove('done');
 
   return new Promise((resolve) => {
-    const delay = SPEEDS[state.getSetting('textSpeed')] ?? SPEEDS.normal;
     const chars = [...text];
+    let delay = SPEEDS[state.getSetting('textSpeed')] ?? SPEEDS.normal;
+    // 有配音时：字大约在语音说完前出完（"瞬间"设置不变）
+    if (voice && delay > 0 && chars.length) delay = Math.max(14, Math.min(110, (voice.ms * 0.85) / chars.length));
     let i = 0;
     let timer = null;
 

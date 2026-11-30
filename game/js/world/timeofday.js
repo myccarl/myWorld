@@ -225,10 +225,11 @@ export class Lighting {
   get transitioning() { return this.t < DURATION; }
 
   // 写实模式下环境光一部分来自天空环境贴图，半球光调弱，不然整体发灰发平
-  hemiScale() { return this.world.realism ? 0.32 : 1; }
+  // 风格化：环境光多一些（阴影里也看得清颜色，不发黑），太阳不那么刺眼，雾近一点（远处淡进天色，有层次）
+  hemiScale() { return this.world.stylized ? 0.62 : this.world.realism ? 0.32 : 1; }
   // 写实模式：太阳更强（明暗对比更大），远处的雾往后推（不那么发白）
-  sunScale() { return this.world.realism ? 1.4 : 1; }
-  fogMul() { return this.world.realism ? 1.4 : 1; }
+  sunScale() { return this.world.stylized ? 1.15 : this.world.realism ? 1.4 : 1; }
+  fogMul() { return this.world.stylized ? 1.0 : this.world.realism ? 1.4 : 1; }
 
   apply() {
     const c = this.cur;

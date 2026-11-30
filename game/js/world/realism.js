@@ -10,15 +10,20 @@
 
 import * as THREE from 'three';
 
-let forced = null;
+// 画面风格：stylized（默认，2026-11-28 起）/ real（写实版）/ classic（最早的样子）
+let look = 'stylized';
 try {
   const v = new URLSearchParams(location.search).get('look');
-  if (v === 'classic') forced = false;
-  if (v === 'real') forced = true;
+  if (v === 'classic' || v === 'real' || v === 'stylized') look = v;
 } catch { /* 忽略 */ }
 
+export function lookName() { return look; }
+export function stylizedOn() { return look === 'stylized'; }
+
+// 写实管线（物理材质、天空反射、暗部、景深）：写实版和风格化版都用；画质"低"关掉
 export function realismOn(qualityName) {
-  if (forced != null) return forced;
+  if (look === 'classic') return false;
+  if (new URLSearchParams(location.search).get('look') === 'real') return true;
   return qualityName !== 'low';
 }
 

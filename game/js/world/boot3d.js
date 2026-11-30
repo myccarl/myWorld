@@ -26,6 +26,8 @@ import { Trees } from './trees.js';
 import { addRocks } from './rocks.js';
 import { audio } from '../audio/audio.js';
 import { FreeRoam } from './free_roam.js';
+import { stylizeMap, stylizeVegetation } from './stylize.js';
+import { dressHouses } from './house_dress.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -51,7 +53,8 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     lambert: !world.realism, // 写实模式保留物理材质
     castShadow: world.castsShadow('building'),
     architectureShadows: world.realism && world.qualityName === 'medium',
-    receiveShadow: world.q.shadows !== 'none'
+    receiveShadow: world.q.shadows !== 'none',
+    dress: world.stylized ? dressHouses : null
   });
   world.scene.add(res.root);
   if (world.qualityName === 'medium') {
@@ -132,20 +135,27 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   sw.stopFreeRoam = () => leisure?.stop();
   Object.defineProperty(sw, 'leisure', { get: () => leisure });
   // 烘焙光照（美术样片）：有就挂上，没有就跳过
+  // 风格化（默认）：配色要在烘焙光照挂完以后上（挂光照时会复制材质）
+  const stylizeNow = () => { if (world.stylized) stylizeMap(res.root); };
   if (res.lightmapped && res.lightmapped.size) applyLightmaps(res.lightmapped).then((lm) => {
     lights.setLightmaps(lm);
     // 烘焙反弹光跟着时段变强变弱（timeofday 每次更新颜色时调用）
     lighting.onGI = (k) => { for (const g of Object.values(lm)) if (g.setDay) g.setDay(k); };
     lighting.onGI(lighting.cur.gi);
+    stylizeNow();
   });
+  else stylizeNow();
+  if (world.stylized) rocksReady.then(() => stylizeVegetation(world.scene));
   // 玩家的真模型（有的话）
   // 按朋友分男女版（配置里的 player: 'm' | 'f'），男版加载不到就退回默认那个
   const variant = playerVariants[(getConfig() || {}).player] || null;
   const loadPlayer = (def) => loadGltfCharacter(`assets/${def.model}`, { height: def.height, faceFix: def.faceFix ?? Math.PI, castShadow: world.castsShadow('player') });
   if (playerDef.model) {
+    // 真模型加载完之前不显示代码拼的占位小人（不然进游戏头几秒是个方块人）
+    player.ch.object.visible = false;
     (variant ? loadPlayer(variant).catch(() => { console.warn('[角色] 没有 ' + variant.model + '，用默认玩家模型'); return loadPlayer(playerDef); }) : loadPlayer(playerDef))
       .then((ch) => player.setCharacter(ch))
-      .catch((e) => console.warn('[角色] 玩家模型加载失败，继续用占位小人', e));
+      .catch((e) => { player.ch.object.visible = true; console.warn('[角色] 玩家模型加载失败，继续用占位小人', e); });
   }
   const night = new Night3D({ player, follow, cast });
   const props = new Props({ root: res.root, scene: world.scene });
@@ -156,7 +166,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   try { grass = new Grass({ world, walkables: res.walkables, props, isGrass }); } catch (e) { console.warn('[草] 没能启用', e); }
   // 树和灌木（R4，EZ-Tree）
   let trees = null;
-  try { trees = new Trees({ world, map, walkables: res.walkables, props, isGrass }); trees.ready.catch((e) => console.warn('[树] 加载失败', e)); } catch (e) { console.warn('[树] 没能启用', e); }
+  try { trees = new Trees({ world, map, walkables: res.walkables, props, isGrass }); trees.ready.then(() => { if (world.stylized) stylizeVegetation(world.scene); }).catch((e) => console.warn('[树] 加载失败', e)); } catch (e) { console.warn('[树] 没能启用', e); }
   lights.onWindows = (state) => props.setStreetLamps(state === 'some' || state === 'all');
   engine.setSystemOverride('silence', (node, ctx, fallback) => night.run(node, ctx, fallback));
 

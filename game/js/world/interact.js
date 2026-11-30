@@ -59,11 +59,11 @@ export class StoryWorld {
     world.onUpdate((dt, t) => this.update(dt, t));
 
     // 有人说话：剧情可能刚改了 flag（角色出场 / 离场），先刷新角色；再让镜头转向说话的人
-    ui.onSay((who) => {
+    ui.onSay((who, seconds) => {
       if (!this.cast) return;
       this.cast.refresh();
       if (this.roam || who === 'narr' || who === 'me') return;
-      const p = this.cast.speak(who, this.player.position);
+      const p = this.cast.speak(who, this.player.position, seconds); // 有配音：说多久，说话动作就做多久
       if (p) this.follow.turnToward(p);
     });
   }

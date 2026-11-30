@@ -7,6 +7,7 @@
 //   - 走过去不会挡路（不参与碰撞）；投不投影：不投（省性能），但接受阴影。
 
 import * as THREE from 'three';
+import { GRASS_COLORS } from './stylize.js';
 
 const CELL = 16;
 
@@ -108,6 +109,9 @@ export class Grass {
     this.farDiv = world.qualityName === 'high' ? 3 : 4; // 远处画几分之一
     this.uniforms = { uTime: { value: 0 }, uWind: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRange: { value: cfg.range } };
     this.uniforms.uClearPatch = { value: new THREE.Vector4(0,0,-1,-1) };
+    // 根部 / 叶尖颜色（线性）：写实版偏暗的橄榄绿；风格化版是明快的黄绿
+    this.uniforms.uRoot = { value: world.stylized ? GRASS_COLORS.root.clone() : new THREE.Color(0.045, 0.075, 0.025) };
+    this.uniforms.uTip = { value: world.stylized ? GRASS_COLORS.tip.clone() : new THREE.Color(0.26, 0.31, 0.12) };
 
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide, vertexColors: false });
     mat.onBeforeCompile = (shader) => {
@@ -138,10 +142,10 @@ export class Grass {
           vTint = instanceColor;
         `)
         .replace('#include <color_vertex>', '#include <color_vertex>');
-      shader.fragmentShader = /* glsl */ `varying float vTip; varying vec3 vTint;\n` + shader.fragmentShader
+      shader.fragmentShader = /* glsl */ `uniform vec3 uRoot; uniform vec3 uTip; varying float vTip; varying vec3 vTint;\n` + shader.fragmentShader
         .replace('#include <color_fragment>', /* glsl */ `
           #include <color_fragment>
-          vec3 root = vec3(0.045, 0.075, 0.025), tip = vec3(0.26, 0.31, 0.12);
+          vec3 root = uRoot, tip = uTip;
           diffuseColor.rgb = mix(root, tip, smoothstep(0.0, 1.0, vTip)) * vTint;
         `)
         .replace('#include <normal_fragment_begin>', /* glsl */ `
@@ -149,7 +153,7 @@ export class Grass {
           normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.6)); // 草的法线偏向朝上：整片草地受光更柔和
         `);
     };
-    mat.customProgramCacheKey = () => 'grass-v1';
+    mat.customProgramCacheKey = () => 'grass-v2';
     this.material = mat;
     this.geometry = tuftGeometry();
     this.cells = [];

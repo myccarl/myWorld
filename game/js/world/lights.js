@@ -173,6 +173,11 @@ export class TownLights {
 
   // 场景开始时：按场景设置或时段
   applyScene(scene, mood) {
+    this.duskGlows=mood==='dusk';
+    for(const w of this.windows){
+      w.glow.scale.setScalar(this.duskGlows?1.70:3.2);
+      w.dirty=true;
+    }
     const byMood = {
       night: ['hut', true], dusk: ['some', true], storm: ['off', true]
     }[mood] || ['off', false];
@@ -213,7 +218,7 @@ export class TownLights {
       const lv = w.hidden ? 0 : w.level;
       w.mat.color.copy(w.mat.name==='Sash glass'?SASH_GLASS:GLASS).lerp(LIT_GLASS, lv);
       if (w.mat.emissive) w.mat.emissive.copy(ON).multiplyScalar(lv * 0.9);
-      w.glow.material.opacity = lv * 0.85;
+      w.glow.material.opacity = lv * (this.duskGlows ? .46 : .85);
       w.glow.visible = lv > 0.01;
     }
     const k = Math.min(1, dt * 2);

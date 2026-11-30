@@ -150,7 +150,8 @@ async function boot() {
       showTitle();
     },
     onModeChange,
-    onSound: (on) => audio.setEnabled(on)
+    onSound: (on) => audio.setEnabled(on),
+    onVolume: (bus, percent) => audio.setChannelVolume(bus, percent)
   });
 
   // 声音（D11）：第一次点击后开始出声

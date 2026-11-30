@@ -44,7 +44,7 @@ export class Props {
     this.windTarget = 0.3;
   }
 
-  setTime(name) { this.windTarget = WIND[name] ?? 0.3; }
+  setTime(name) { this.atDusk=name==='dusk';this.windTarget = WIND[name] ?? 0.3; }
   setStreetLamps(on) { this.lampsOn = on; }
   setLid(open) { this.lidTarget = open ? 1 : 0; }
 
@@ -60,7 +60,8 @@ export class Props {
       const target = this.lampsOn ? 1 : 0;
       l.level += (target - l.level) * Math.min(1, dt * 1.5);
       if (l.mesh.material.emissive) l.mesh.material.emissive.setRGB(1, 0.78, 0.45).multiplyScalar(l.level * 1.4);
-      l.glow.material.opacity = l.level * 0.8;
+      l.glow.scale.setScalar(this.atDusk ? 1.10 : 2.4);
+      l.glow.material.opacity = l.level * (this.atDusk ? .37 : .8);
       l.glow.visible = l.level > 0.01;
     }
     if (this.relay && this.relay.material.emissive) {

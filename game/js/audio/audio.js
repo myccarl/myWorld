@@ -1,18 +1,22 @@
 // 声音（D11）：全部用 Web Audio 现场合成，不需要下载任何音频文件，文字模式和 3D 模式都生效。
 //
 //   环境声：海浪（一起一伏）、风（风暴时大）、雨（风暴）、白天偶尔的鸟叫；在屋里时外面的声音变闷。
-//   音效：脚步、信号箱的"滴"、收音机的"嗡——"、冰柜的"咔哒"、断断续续的广播、浪拍上来、雷声、风铃、敲键盘。
+//   音效：材质与步相驱动的足音、自行车链传动 / 棘轮 / 制动、信号箱的"滴"、收音机的"嗡——"、冰柜的"咔哒"、断断续续的广播、浪拍上来、雷声、风铃、敲键盘。
 //   主旋律（原创）三个版本：light 轻快（上午的旧街）、night 钢琴慢版（深夜）、full 完整版（读信和片尾）。
+//
+// 自由漫游单独使用《潮间》（coast），夜间收掉部分伴奏。
 //
 // 剧情里怎么用：
 //   场景：music: 'light' | 'night' | 'full'（不写 = 停）；indoor: true（文字模式下当作在屋里）
 //   节点：sfx: 'beep' | 'hum' | 'click' | 'static' | 'typing'；music: 同上（进入节点时换音乐）
 // 浏览器规定：要等玩家第一次点击 / 按键之后才能出声（iOS 尤其严格）。切到后台时自动暂停。
-// 暂停菜单里可以关掉声音（设置 sound）。
+// 暂停菜单保留总开关，并可独立调音乐、环境和动作音效。
 //
 // 以后想换成录好的声音：放到 assets/audio/ 下，用 loadFile() 加载（预留，暂未使用）。
 
 import * as state from '../state.js';
+import { coastArrangement } from './coast_music.js';
+import { bicycleFoley } from './cycle_foley.js';
 
 const VOL = { master: 0.85, music: 0.3, amb: 0.55, sfx: 0.7 };
 
@@ -43,6 +47,7 @@ class AudioEngine {
     this.typing = false;
     this.chime = 0;
     this.t = 0;
+    this.shorePresence = 1;
   }
 
   // ---------- 启动 ----------
@@ -64,6 +69,16 @@ class AudioEngine {
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(on ? VOL.master : 0, this.ctx.currentTime, 0.1);
     if (on) this.ctx.resume();
+  }
+
+  setChannelVolume(bus, percent) {
+    if (!['music','amb','sfx'].includes(bus) || !Number.isFinite(percent)) return;
+    state.setSetting(bus+'Volume', Math.round(Math.max(0,Math.min(100,percent))));
+    if (this.ctx) this[bus].gain.setTargetAtTime(this.channelGain(bus), this.ctx.currentTime, .028);
+  }
+
+  channelGain(bus) {
+    return VOL[bus] * (state.channelVolume(bus)/100)**2;
   }
 
   start() {
@@ -88,14 +103,14 @@ class AudioEngine {
     this.reverb.connect(this.reverbOut).connect(this.master);
 
     this.music = c.createGain();
-    this.music.gain.value = VOL.music;
+    this.music.gain.value = this.channelGain('music');
     this.music.connect(this.master);
     this.musicSend = c.createGain();
     this.musicSend.gain.value = 0.55;
     this.music.connect(this.musicSend).connect(this.reverb);
 
     this.sfx = c.createGain();
-    this.sfx.gain.value = VOL.sfx;
+    this.sfx.gain.value = this.channelGain('sfx');
     this.sfx.connect(this.master);
     const sfxSend = c.createGain();
     sfxSend.gain.value = 0.18;
@@ -106,7 +121,7 @@ class AudioEngine {
     this.ambFilter.type = 'lowpass';
     this.ambFilter.frequency.value = 16000;
     this.amb = c.createGain();
-    this.amb.gain.value = VOL.amb;
+    this.amb.gain.value = this.channelGain('amb');
     this.ambFilter.connect(this.amb).connect(this.master);
 
     this.noise = this.noiseBuffer(3);
@@ -162,6 +177,11 @@ class AudioEngine {
   setMood(m) { this.mood = m; }
   setIndoor3d(v) { this.indoor3d = v; }
   setChime(level) { this.chime = level; }
+  setShoreDistance(metres) {
+    if (metres == null) { this.shorePresence = 1; return; }
+    const d = Math.max(0, metres - 3) / 17;
+    this.shorePresence = 1 / (1 + d * d);
+  }
 
   onNode(node) {
     if (node.music !== undefined) this.playMusic(node.music);
@@ -183,8 +203,11 @@ class AudioEngine {
     // 海浪：大约 7 秒一个起伏，带点随机
     const wave = 0.5 + 0.5 * Math.sin(this.t * 0.9 + Math.sin(this.t * 0.23) * 1.5);
     const seaBase = storm ? 0.95 : m === 'night' ? 0.32 : 0.42;
-    this.sea.g.gain.setTargetAtTime(seaBase * (0.45 + 0.55 * wave), now, 0.4);
-    this.sea.f.frequency.setTargetAtTime(380 + 420 * wave + storm * 300, now, 0.4);
+    // Surf has a low distant bed, then gains presence and brightness near the
+    // beach. Smooth both values when riding, entering the cabin or travelling.
+    const shore = this.musicName === 'coast' ? this.shorePresence : 1;
+    this.sea.g.gain.setTargetAtTime(seaBase * (.29 + .71 * shore) * (.45 + .55 * wave), now, .4);
+    this.sea.f.frequency.setTargetAtTime((380 + 420 * wave + storm * 300) * (.70 + .30 * shore), now, .4);
 
     const windBase = storm ? 0.75 : m === 'dusk' ? 0.28 : 0.12;
     this.wind.g.gain.setTargetAtTime(windBase * (0.6 + 0.4 * Math.sin(this.t * 0.31)), now, 0.6);
@@ -300,9 +323,26 @@ class AudioEngine {
     g.gain.exponentialRampToValueAtTime(vel, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + attack + len);
     src.connect(f).connect(g).connect(dest);
+    src.onended=()=>{src.disconnect();f.disconnect();g.disconnect();};
     src.start(t, Math.random() * 2);
     src.stop(t + attack + len + 0.05);
     return f;
+  }
+
+  bicycleMotion(dt,travel,along,crank,crankDelta,brake) {
+    bicycleFoley(this,dt,travel,along,crank,crankDelta,brake);
+  }
+
+  oarStroke(effort) {
+    if (!this.enabled() || this.ctx?.state !== 'running' || effort < .12) return;
+    const load = Math.min(1, effort), t = this.ctx.currentTime + .01;
+    // Catch: a short, rounded low splash. The following higher swish carries
+    // the pull, with a shorter and softer sweep on a light steering stroke.
+    const catchSound = this.burst(t, {type:'lowpass', freq:680+460*load, q:.55,
+      attack:.009, len:.12+.10*load, vel:.12+.16*load});
+    catchSound.frequency.setValueAtTime(680+460*load,t);
+    catchSound.frequency.exponentialRampToValueAtTime(330,t+.14);
+    this.burst(t+.055,{freq:1330+440*load,q:.68,attack:.035,len:.11+.18*load,vel:.039+.095*load});
   }
 
   beepSfx() { // 信号箱"滴"
@@ -339,25 +379,41 @@ class AudioEngine {
     for (let i = 0; i < 9; i++) this.burst(t + i * 0.22 + Math.random() * 0.1, { len: 0.12 + Math.random() * 0.15, freq: 1400, q: 0.8, vel: 0.12 + Math.random() * 0.08 });
   }
 
-  // 脚步：地面（闷一点）/ 木头（空一点）
-  step(surface = 'ground') {
-    if (!this.ctx || this.ctx.state !== 'running') return;
-    const t = this.ctx.currentTime;
-    if (surface === 'wood') this.burst(t, { len: 0.07, freq: 520 + Math.random() * 120, q: 4, vel: 0.22 });
-    else this.burst(t, { len: 0.06, type: 'lowpass', freq: 380 + Math.random() * 120, vel: 0.2 });
+  step(material = '', effort = .3, landing = false) {
+    if (!this.enabled() || this.ctx?.state !== 'running') return;
+    const t=this.ctx.currentTime+.008;
+    const pressure=(.65+.48*effort)*(landing?1.3:1), variation=.94+Math.random()*.12;
+    // Thin grit, heel knock, soft soil and wooden hollows have distinct attacks.
+    if (/wood|timber|driftwood/i.test(material)) {
+      this.voice(this.sfx,t,155*variation,{vel:.20*pressure,attack:.003,decay:.18,partials:[[1,1],[2.7,.21]]});
+      this.burst(t+.012,{freq:780*variation,q:1.4,len:.075,vel:.18*pressure});
+    } else if (/sand|shingle/i.test(material)) {
+      this.burst(t,{type:'lowpass',freq:430,q:.5,len:.095,attack:.013,vel:.22*pressure});
+      this.burst(t+.023,{freq:1800*variation,q:.7,len:.145,attack:.024,vel:.16*pressure});
+    } else if (/grass|moss|field/i.test(material)) {
+      this.burst(t,{type:'lowpass',freq:310*variation,q:.62,len:.085,attack:.01,vel:.24*pressure});
+      this.burst(t+.034,{freq:2850*variation,q:1.1,len:.068,attack:.014,vel:.073*pressure});
+    } else if (/stone|pav(e|ing)|sett|brick|concrete|asphalt|plaster/i.test(material)) {
+      this.burst(t,{freq:1680*variation,q:1.2,len:.036,vel:.26*pressure});
+      this.voice(this.sfx,t+.004,105*variation,{vel:.23*pressure,attack:.003,decay:.081});
+      this.burst(t+.048,{freq:860,q:.95,len:.037,vel:.085*pressure});
+    } else {
+      this.burst(t,{type:'lowpass',freq:430*variation,q:.7,len:.09,vel:.25*pressure});
+      this.burst(t+.018,{freq:1090,q:.75,len:.08,vel:.080*pressure});
+    }
   }
 
   thunder() {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
-    this.burst(t, { len: 3.4, type: 'lowpass', freq: 160, q: 0.7, vel: 0.85, attack: 0.08 });
-    this.burst(t + 0.3, { len: 2.2, type: 'lowpass', freq: 90, q: 0.7, vel: 0.6, attack: 0.3 });
+    this.burst(t, { len: 3.4, type: 'lowpass', freq: 160, q: 0.7, vel: 0.85, attack: 0.08, dest:this.ambFilter });
+    this.burst(t + 0.3, { len: 2.2, type: 'lowpass', freq: 90, q: 0.7, vel: 0.6, attack: 0.3, dest:this.ambFilter });
   }
 
   crash() { // 浪拍上来
     if (!this.ctx || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
-    const f = this.burst(t, { len: 1.4, type: 'lowpass', freq: 3200, q: 0.6, vel: 0.7, attack: 0.06 });
+    const f = this.burst(t, { len: 1.4, type: 'lowpass', freq: 3200, q: 0.6, vel: 0.7, attack: 0.06, dest:this.ambFilter });
     f.frequency.setValueAtTime(3200, t);
     f.frequency.exponentialRampToValueAtTime(380, t + 1.3);
   }
@@ -388,7 +444,7 @@ class AudioEngine {
     const n = 1 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
       const m = notes[Math.floor(Math.random() * notes.length)];
-      this.voice(this.sfx, t + i * 0.09, hz(m), { vel: 0.05 * level, decay: 1.8, partials: [[1, 1], [2.76, 0.4], [5.4, 0.15]] });
+      this.voice(this.ambFilter, t + i * 0.09, hz(m), { vel: 0.05 * level, decay: 1.8, partials: [[1, 1], [2.76, 0.4], [5.4, 0.15]] });
     }
   }
 
@@ -399,6 +455,7 @@ class AudioEngine {
 
 // ---------- 音序器：按拍子提前安排音符，循环播放 ----------
 const ARRANGE = {
+  coast: coastArrangement,
   // 轻快：马林巴旋律 + 拨弦低音
   light: { bpm: 96, gain: 1, play(a, t, beat, bar, ev) {
     if (ev) a.marimba(t, ev[0], 0.3);
@@ -434,7 +491,7 @@ class Sequencer {
     this.events = [];
     let beat = 0;
     for (const [m, len] of THEME) { this.events.push({ beat, ev: m == null ? null : [m, len] }); beat += len; }
-    this.totalBeats = beat; // 32 拍 = 8 小节
+    this.totalBeats = this.arr.beats ?? beat;
     this.nextBeat = 0;
     this.startT = c.currentTime + 0.2;
     this.timer = setInterval(() => this.schedule(), 100);
@@ -452,7 +509,7 @@ class Sequencer {
       const inLoop = this.nextBeat % this.totalBeats;
       const bar = Math.floor(inLoop / 4);
       const hit = this.events.find((e) => e.beat === inLoop);
-      this.arr.play(a, t, inLoop, bar, hit ? hit.ev : null, this.spb);
+      this.arr.play(a, t, inLoop, bar, hit ? hit.ev : null, this.spb, Math.floor(this.nextBeat / this.totalBeats));
       this.nextBeat++;
     }
     a.music = saved;

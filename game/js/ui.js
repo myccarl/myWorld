@@ -256,6 +256,19 @@ function buildMenu() {
   const mode = $('#menuMode');
   const shake = $('#menuShake');
   const sound = $('#menuSound');
+  for (const slider of document.querySelectorAll('#menuMix [data-volume]')) {
+    const bus=slider.dataset.volume, output=slider.nextElementSibling;
+    slider.value=state.channelVolume(bus);
+    const display=()=>{
+      output.value=slider.value+'%';
+      slider.setAttribute('aria-valuetext',output.value);
+    };
+    display();
+    slider.oninput=()=>{
+      callbacks.onVolume?.(bus,slider.valueAsNumber);
+      display();
+    };
+  }
   const refresh = () => {
     speed.textContent = `文字速度：${SPEED_LABELS[state.getSetting('textSpeed')] || '中'}`;
     assist.textContent = `辅助模式：${state.getSetting('assist') ? '开' : '关'}`;

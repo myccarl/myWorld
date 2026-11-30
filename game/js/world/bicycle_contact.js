@@ -13,6 +13,28 @@ export class BicycleContact {
     this.clearance=Infinity;this.incidence=0;this.side=0;
     this.age=1;this.amplitude=0;this.sign=1;this.hitSide=0;this.rearm=0;
   }
+  roadGrade(ground,position,forward){
+    // Probe at the two tyre contacts. Use the face slopes as a cross-check:
+    // a kerb can raise the front wheel while both supporting faces are flat.
+    if(this.lastProbe && this.lastProbe.distanceToSquared(position)<.12**2 &&
+       this.lastForward.dot(forward)>.996)return this.grade;
+    (this.lastProbe??=V()).copy(position);
+    (this.lastForward??=V()).copy(forward);
+    this.grade=0;
+    const half=.55,from=position.y+.44;
+    let heights=0,slopes=0;
+    for(const sign of [-1,1]){
+      const g=ground.probe(position.x+sign*half*forward.x,position.z+sign*half*forward.z,from,1.1);
+      if(!g || g.ny<.73)return 0;
+      const n=ground.normal;
+      slopes-=(n.x*forward.x+n.z*forward.z)/n.y;
+      heights+=sign*g.y;
+    }
+    const chord=heights/(2*half),surface=slopes*.5;
+    if(Math.abs(chord-surface)<.10 && Math.abs(surface)>.012)
+      this.grade=clamp(surface,-.28,.28);
+    return this.grade;
+  }
   sweep(ground,colliders,position,forward,right,dist){
     const dir=this.ray.ray.direction.copy(forward).multiplyScalar(Math.sign(dist));
     const length=Math.abs(dist);

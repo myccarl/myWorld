@@ -79,11 +79,12 @@ export async function loadWorld(url, { onProgress, lambert = true, castShadow = 
 
 export function processWorld(root, { lambert = true, castShadow = false, receiveShadow = false, architectureShadows = false, coastTextures = null } = {}) {
   root.updateMatrixWorld(true);
-  finishTownSurfaces(root,coastTextures,!lambert);
+  const tideProfile=finishTownSurfaces(root,coastTextures,!lambert);
   const anchors = {
     hotspots: new Map(), zones: new Map(), spawns: new Map(), npcs: new Map(),
     colliders: [], windows: new Map(), sits: new Map(), cams: new Map(),
     waters: [], // water_ 网格：时段系统会按时段改它们的颜色
+    oldUndergrowth: [],
     oldTrees: [] // 原来的卡通树（"Northern windbreaks"）：不显示，trees.js 读它的树干位置换成 EZ-Tree 的树（R4）
   };
   const matCache = new Map();
@@ -119,10 +120,13 @@ export function processWorld(root, { lambert = true, castShadow = false, receive
     } else if (kind === 'water_') {
       anchors.waters.push(o);
       keepMeshes.push(o);
+    } else if (/undergrowth/i.test(o.name) || /undergrowth/i.test(o.parent?.name)) {
+      anchors.oldUndergrowth.push(o);
+      remove.push(o);
     } else if (/windbreak/i.test(o.name) || (o.parent && /windbreak/i.test(o.parent.name))) {
       anchors.oldTrees.push(o);
       remove.push(o);
-    } else if (kind === 'dyn_' || kind === 'hs_' || kind === 'npc_') {
+    } else if (o.userData.shorePebbles || kind === 'dyn_' || kind === 'hs_' || kind === 'npc_') {
       keepMeshes.push(o);
     } else if (propOf(o, root, 'lm')) {
       // 有烘焙光照：同一组（同一张 lightmap）、同一材质的也可以合并——第二套 UV 指向的是同一张图，合并后照样对得上
@@ -194,6 +198,7 @@ export function processWorld(root, { lambert = true, castShadow = false, receive
     root,
     anchors,
     walkables,
+    tideProfile,
     lightmapped: lmGroups,
     stats: { meshesBefore, meshesAfter }
   };

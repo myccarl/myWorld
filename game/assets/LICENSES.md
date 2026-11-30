@@ -252,6 +252,10 @@ SOFTWARE.
 ```
 | Female_Adult_09（奶奶 rb_granny.glb） | [Microsoft 官方原件](https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_09) | MIT；头发贴图改成花白（tools/rocketbox_variant.py），动作从项目 granny.glb 重定向并加驼背 |
 
+## 随身地图
+
+`shore/town_chart.webp` 是从本项目 `town.glb` 的岸线、地形、房屋和栈桥几何生成的俯视图。地图配色、等高线、导航路网与图例由本项目制作；地图几何与素材来源沿用本页已有登记。生成脚本为 `tools/previews/coast/build_chart.mjs`。
+
 ## 自由漫游 · 海湾生活
 
 自行车、手划艇与双桨、热气球、水瓶、咖啡杯、香烟、海鸥和鱼群均由项目内的 Three.js 几何在运行时生成。木质部件沿用本页已登记的地图橡木贴图。烟雾、桨花和入水声由项目程序生成。骑乘与饮用动作基于现有玩家模型和动作叠加手脚接触姿势。
@@ -271,3 +275,9 @@ SOFTWARE.
 ## 海岸与街景表面
 
 潮线、湿沙、船拖痕、窗帘图案、贝壳与流木几何由项目程序生成。流木的漂白木纹取自本页已登记的灰色旧木板扫描贴图（wood_planks_grey），使用现有项目源文件裁切、调色。生成脚本见 tools/previews/coast/build_strand.py。
+
+## 漫游配乐
+
+《潮间》的旋律、和声与编配为本项目原创。尼龙弦和毡钢琴音色由项目内代码合成，乐谱与音色参数位于 `game/js/audio/coast_music.js`。
+
+石板、沙地、草地和木板的足音，以及自行车的链节、棘轮和制动声均由项目内 Web Audio 代码合成。

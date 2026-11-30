@@ -834,6 +834,13 @@ button { font: inherit; cursor: pointer; }
   border-radius: 10px;
 }
 .menu-panel .danger { color: #e8a08f; }
+.menu-panel { max-height:100%; overflow:auto; overscroll-behavior:contain; }
+.menu-panel > * { flex-shrink:0; }
+#menuMix { border:1px solid #ffffff24; border-radius:10px; padding:0 12px; }
+#menuMix summary { cursor:pointer; line-height:44px; }
+#menuMix label { display:grid; grid-template-columns:5em minmax(60px,1fr) 4ch; gap:8px; align-items:center; min-height:44px; font-size:14px; }
+#menuMix input { width:100%; height:40px; margin:0; accent-color:#dbc18b; }
+#menuMix output { text-align:right; font-variant-numeric:tabular-nums; }
 
 /* ---------- 横屏矮屏 ---------- */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -919,6 +926,12 @@ body.mode-3d .title-screen { background: radial-gradient(ellipse at 50% 50%, rgb
   pointer-events: none;
 }
 .stick-base.active { opacity: 1; }
+.stick-base.active::before {
+  content:""; position:absolute; left:50%; top:-8px; width:13px; height:13px;
+  border:solid #ffdc94; border-width:2px 0 0 2px; opacity:calc(.48 + .52 * var(--boost,0));
+  transform:translate(-50%,calc(-10px * var(--boost,0))) rotate(45deg);
+}
+.stick-base.active .stick-knob { box-shadow:0 0 0 3px rgb(255 212 128 / var(--boost,0)); }
 .stick-knob {
   position: absolute;
   left: 50%;
@@ -956,8 +969,7 @@ body.roaming .hud3d-right { display: flex; }
 }
 .hud-btn.interact { width: 84px; height: 84px; order: 2; display: none; animation: rise 0.25s ease both; }
 body.near .hud-btn.interact { display: block; background: rgba(154, 91, 52, 0.75); border-color: #ffcf8a; }
-.hud-btn.run { width: 60px; height: 60px; margin-bottom: 70px; }
-.hud-btn.ride-brake { width:58px; height:58px; position:absolute; left:0; bottom:5px; }
+.hud-btn.ride-brake { width:58px; height:58px; }
 .hud-btn.on, .hud-btn:active { background: rgba(255, 207, 138, 0.55); }
 
 /* 自由行走时的提示和选项 */
@@ -1141,3 +1153,63 @@ body:has(#menu:not([hidden])) #leisure { visibility:hidden; }
 #leisureOptions legend { font-size:12px; color:#d0c6a4; margin-bottom:5px; }
 #leisureOptions button + button { margin-left:4px; }
 @media (pointer:coarse) { #leisure button { min-height:44px; } }
+
+/* On a phone the shoreline needs the upper half of the view. Healthy meters
+   live in the bag; a low-water or other needs warning stays on screen. */
+@media (pointer:coarse) {
+  #leisure {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:start;
+    gap:4px 6px;
+    width:max-content;
+    max-width:min(360px,calc(100vw - max(12px,env(safe-area-inset-left)) - max(66px,env(safe-area-inset-right))));
+    left:max(10px,env(safe-area-inset-left));
+    top:max(8px,env(safe-area-inset-top));
+  }
+  #leisure .leisure-caption { grid-area:1/1; padding:5px 9px; background:#202622d9; }
+  #leisure .leisure-caption strong { font-size:14px; line-height:1.25; }
+  #leisure .leisure-caption span { margin-top:2px; line-height:1.32; }
+  #leisure .leisure-actions { display:contents; }
+  #leisure [data-do="menu"] { grid-area:1/2; align-self:start; }
+  #mailNote, #mailOffer, #flightControls, #leisure .roam-vitals, #leisureOptions { grid-column:1/-1; }
+  #leisure #mailOffer { justify-self:start; }
+  #leisure .roam-vitals, #leisureOptions, #mailNote { margin-top:0; }
+  #leisure:has(#leisureOptions[hidden]) .roam-vitals label,
+  #leisure:has(#leisureOptions[hidden]) .roam-vitals:has(#roamNeedsHint[hidden]) { display:none; }
+  #leisure:has(#leisureOptions:not([hidden])) {
+    width:340px;
+    max-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)));
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    pointer-events:auto;
+  }
+  #leisureOptions { max-height:none; overflow:visible; }
+}
+
+@media (pointer:coarse) {
+  #hud3d.rowing-touch .hud3d-right {
+    right:max(16px,env(safe-area-inset-right));
+    bottom:max(16px,env(safe-area-inset-bottom));
+    display:grid;
+    grid-template-columns:58px;
+    gap:8px;
+    justify-items:end;
+  }
+  #hud3d.rowing-touch .ride-brake { grid-area:2/1; width:58px; height:58px; }
+  #hud3d.rowing-touch .interact { grid-area:1/1; width:54px; height:54px; }
+  #hud3d.rowing-touch .interact.offshore { visibility:hidden; }
+  #hud3d.rowing-touch .hud-btn { font-size:14px; letter-spacing:0; }
+}
+
+#pocketChart { box-sizing:border-box; width:min(840px,96vw); max-width:96vw; max-height:94dvh; margin:auto; padding:0; overflow:auto; color:#283b34; background:#f4ecd8; border:1px solid #b4b29c; border-radius:10px; box-shadow:0 16px 60px #10201c66; }
+#pocketChart::backdrop { background:#13202299; }
+#pocketChart header,#pocketChart footer { display:flex; align-items:center; gap:8px; padding:7px 12px; }
+#pocketChart h2 { margin:0 auto 0 0; font:600 19px Georgia,serif; }
+#pocketChart canvas { display:block; width:100%; height:min(51dvh,430px); background:#78a6a5; cursor:grab; touch-action:none; }
+#pocketChart canvas:active { cursor:grabbing; }
+#pocketChart button,#pocketChart select { padding:6px 10px; min-height:38px; font:inherit; font-size:14px; color:inherit; background:#f9f4e6; border:1px solid #a1a795; border-radius:6px; cursor:pointer; }
+#pocketChart [data-chart=guide] { background:#31594c; color:#fff9e9; }
+#pocketChart output { margin-right:auto; font-size:13px; }
+@media(pointer:coarse){ #pocketChart button,#pocketChart select { min-height:44px; } }
+@media(max-width:530px){ #pocketChart footer { flex-wrap:wrap; } #pocketChart header,#pocketChart footer { gap:5px; padding:6px; } #pocketChart h2 { font-size:16px; } }

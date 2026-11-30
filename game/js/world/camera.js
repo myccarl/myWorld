@@ -22,6 +22,7 @@ export class FollowCamera {
     this.shake = 0;       // 晃动幅度（米）：风暴里浪拍上来、扛电池时
     this.bumpAt=-1;
     this.bumpDirection=new THREE.Vector3();
+    this.frameTouchBoat = false;
     this.indoor = false;  // 在屋里：镜头拉近
     this.t = 0;
     this.occluders = [];
@@ -40,11 +41,14 @@ export class FollowCamera {
     if (on) { this.pitch = REAL.pitch; this.dist = REAL.dist; }
   }
 
-  lookH() { return this.real ? REAL.look : LOOK_HEIGHT; }
+  lookH() {
+    if(this.frameTouchBoat)return .84;
+    return this.real ? REAL.look : LOOK_HEIGHT;
+  }
 
   // 过肩：镜头和看的点一起往镜头右侧挪一点
   sideOffset(out) {
-    if (!this.real) return out.set(0, 0, 0);
+    if (!this.real || this.frameTouchBoat) return out.set(0, 0, 0);
     return out.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(REAL.side);
   }
 
@@ -121,7 +125,13 @@ export class FollowCamera {
     this.focus.lerp(goal, 1 - Math.exp(-dt * 12));
 
     // 遮挡检测：从焦点射向理想镜头位置
-    const want0 = this.baseDist || (this.real ? (this.indoor ? REAL.indoor : REAL.dist) : (this.indoor ? 3.4 : DIST)); // 室内拉近
+    let want0 = this.baseDist || (this.real ? (this.indoor ? REAL.indoor : REAL.dist) : (this.indoor ? 3.4 : DIST)); // 室内拉近
+    if(this.frameTouchBoat){
+      // Fit a 4.2 m oar span plus room for the near blade when orbiting.
+      // Horizontal field of view is narrower after rotating a phone upright.
+      const halfWidth=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*this.camera.aspect;
+      want0=Math.max(want0,2.25/halfWidth+.42);
+    }
     let allowed = want0;
     if (this.occluders.length) {
       const want = this.desired(want0, new THREE.Vector3());

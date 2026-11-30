@@ -1,3 +1,4 @@
+import { harbourVerge } from './harbour_verge.js';
 // 草地（R4）：山坡上成片的草，随风摆动。
 //
 //   - 只种在地图里材质叫 grass_ground / grass_distant_hills 的表面上（路、沙滩、石头上不会长草），太陡的坡不种。
@@ -70,7 +71,7 @@ function tuftGeometry() {
     const r = 0.03 + rnd() * 0.12;
     const ox = Math.cos(ang) * r, oz = Math.sin(ang) * r;
     const h = 0.22 + rnd() * 0.3;
-    const w = 0.008 + rnd() * 0.007;
+    const w = 0.012 + rnd() * 0.009;
     const lean = 0.08 + rnd() * 0.12;               // 叶子往外弯
     const dirx = Math.cos(ang), dirz = Math.sin(ang);
     const px = -dirz, pz = dirx;                    // 叶片宽度方向
@@ -109,7 +110,7 @@ export class Grass {
     this.uniforms = { uTime: { value: 0 }, uWind: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRange: { value: cfg.range } };
     this.uniforms.uClearPatch = { value: new THREE.Vector4(0,0,-1,-1) };
 
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide, vertexColors: false });
+    const mat = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .32, metalness: 0, side: THREE.DoubleSide, vertexColors: false });
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = /* glsl */ `
@@ -141,7 +142,7 @@ export class Grass {
       shader.fragmentShader = /* glsl */ `varying float vTip; varying vec3 vTint;\n` + shader.fragmentShader
         .replace('#include <color_fragment>', /* glsl */ `
           #include <color_fragment>
-          vec3 root = vec3(0.045, 0.075, 0.025), tip = vec3(0.26, 0.31, 0.12);
+          vec3 root = vec3(0.072, 0.092, 0.042), tip = vec3(0.21, 0.255, 0.115);
           diffuseColor.rgb = mix(root, tip, smoothstep(0.0, 1.0, vTip)) * vTint;
         `)
         .replace('#include <normal_fragment_begin>', /* glsl */ `
@@ -153,6 +154,7 @@ export class Grass {
     this.material = mat;
     this.geometry = tuftGeometry();
     this.cells = [];
+    this.verge=walkables.some(m=>m.material?.name==='grass_ground') ? harbourVerge() : null;
     this.scatter(walkables, cfg.density);
   }
 
@@ -206,15 +208,18 @@ export class Grass {
       if (u + v > 1) { u = 1 - u; v = 1 - v; }
       p.copy(t.a).addScaledVector(new THREE.Vector3().subVectors(t.b, t.a), u).addScaledVector(new THREE.Vector3().subVectors(t.c, t.a), v);
       if (this.isGrass && !this.isGrass(p)) continue;                // 上面盖着路面 / 房子：不长
+      const shelter=this.verge?.cover(p.x,p.z) ?? .5;
+      const patch=.5+.25*Math.sin(.41*p.x+.22*p.z)+.25*Math.sin(.18*p.x-.67*p.z+.85);
+      if(rnd()>Math.min(1,(.23+1.48*shelter)*(.53+.62*patch)))continue;
       const key = Math.floor(p.x / CELL) + ',' + Math.floor(p.z / CELL);
       if (!cells.has(key)) cells.set(key, []);
       q.setFromUnitVectors(up, t.n);
       qy.setFromAxisAngle(up, rnd() * Math.PI * 2);
       q.multiply(qy);
       const s = 0.7 + rnd() * 0.7;
-      sc.set(s, s * (0.8 + rnd() * 0.5), s);
+      sc.set(s*(1.08+.22*patch), s*(.43+.68*shelter+.36*patch+.26*rnd()), s);
       m4.compose(p, q, sc);
-      const tint = 0.7 + rnd() * 0.5;
+      const tint = .78 + .25*patch + rnd()*.16;
       cells.get(key).push({ m: m4.clone(), col: new THREE.Color(tint * (0.95 + rnd() * 0.1), tint, tint * (0.85 + rnd() * 0.15)) });
     }
     for (const [key, list] of cells) {
@@ -247,7 +252,10 @@ export class Grass {
       const d = Math.hypot(c.x - camera.position.x, c.y - camera.position.z);
       im.visible = d < r;
       // 草丛在格子里是随机顺序：只画前三分之一 = 随机少画三分之二
-      if (im.visible) im.count = d < this.nearR + CELL * 0.7 ? im.userData.full : Math.ceil(im.userData.full / (this.farDiv || 3));
+      if (im.visible) {
+        const thin=THREE.MathUtils.smoothstep(d,this.nearR+CELL*.40,this.nearR+CELL*.94);
+        im.count=Math.ceil(im.userData.full*(1-thin*(1-1/this.farDiv)));
+      }
     }
   }
 }

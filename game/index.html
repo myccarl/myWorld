@@ -23,13 +23,12 @@
     <div id="stickBase3d" class="stick-base"><div id="stickKnob3d" class="stick-knob"></div></div>
     <div class="hud3d-right">
       <button id="interactBtn3d" class="hud-btn interact" type="button">交互</button>
-      <button id="runBtn3d" class="hud-btn run" type="button">跑</button>
       <button id="rideBrake" class="hud-btn ride-brake" type="button" hidden>刹车</button>
     </div>
   </div>
   <div id="loadBar3d" class="load-bar" hidden></div>
   <section id="leisure" aria-label="自由漫游" hidden>
-    <div class="leisure-caption"><strong id="leisureStatus"></strong><span id="leisureDetail"></span></div>
+    <div class="leisure-caption"><strong id="leisureStatus"></strong><span id="leisureDetail"></span><span id="coastTripHint" hidden></span></div>
     <span id="mailNote" hidden></span>
     <p id="netSpeech" role="status" hidden></p>
     <div class="roam-vitals" aria-label="身体状态">
@@ -46,6 +45,7 @@
       <div id="flightControls" hidden><button data-do="heightUp" type="button">升高</button><button data-do="heightDown" type="button">降低</button></div>
     </div>
     <div id="leisureOptions" hidden>
+      <button type="button" data-do="chart">打开小镇地图</button>
       <fieldset><legend>随身物品</legend>
         <button type="button" data-onfoot data-do="water">喝水</button><button type="button" data-onfoot data-do="coffee">喝咖啡</button><button type="button" data-onfoot data-do="smoke">抽烟</button>
       </fieldset>
@@ -56,11 +56,17 @@
         <button type="button" data-onfoot data-do="meal">去旧街杂货店</button><button type="button" data-onfoot data-do="shower">去小屋淋浴间</button>
         <button type="button" data-onfoot data-do="sleep">回屋睡觉</button>
       </fieldset>
+      <button type="button" data-onfoot data-do="daytrip">旧街骑车去渔港</button>
       <button type="button" data-do="wait">等到下一时段</button>
       <button type="button" data-do="return" hidden>返回停放点并下车</button>
     </div>
   </section>
 
+  <dialog id="pocketChart" aria-labelledby="chartTitle">
+    <header><h2 id="chartTitle">小镇地图</h2><button type="button" data-chart="zoom">全镇</button><button type="button" data-chart="locate">我的位置</button><button type="button" data-chart="close">收起</button></header>
+    <canvas aria-label="小镇地图，蓝色箭头为你的位置，可拖动查看"></canvas>
+    <footer><select aria-label="地图目的地"></select><output></output><button type="button" data-chart="cancel" hidden>取消引路</button><button type="button" data-chart="guide">设为目的地</button></footer>
+  </dialog>
   <div id="app" data-tone="dark">
     <div id="bgA" class="bg"></div>
     <div id="bgB" class="bg"></div>
@@ -104,6 +110,12 @@
         <button id="menuMode" type="button"></button>
         <button id="menuShake" type="button"></button>
         <button id="menuSound" type="button"></button>
+        <details id="menuMix">
+          <summary>分项音量</summary>
+          <label>音乐<input type="range" data-volume="music" min="0" max="100" step="1"><output></output></label>
+          <label>环境<input type="range" data-volume="amb" min="0" max="100" step="1"><output></output></label>
+          <label>动作与音效<input type="range" data-volume="sfx" min="0" max="100" step="1"><output></output></label>
+        </details>
         <button id="menuExplore" type="button" hidden>进入自由漫游</button>
         <button id="menuTitle" type="button">回到标题</button>
         <button id="menuClear" type="button" class="danger"></button>

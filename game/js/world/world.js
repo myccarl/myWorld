@@ -46,7 +46,10 @@ export class World {
       antialias: this.q.antialias,
       powerPreference: 'high-performance'
     }));
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.q.pixelRatio));
+    this.renderScale = 1;
+    this.frameSeconds = 0;
+    this.frameCount = 0;
+    this.fastWindows = 0;
     r.outputColorSpace = THREE.SRGBColorSpace;
     // 胶片感的色调映射：亮处不发白、暗处有层次
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -161,6 +164,12 @@ export class World {
   resize() {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
+    // Keep HUD/text at native resolution. Bound the 3D framebuffer separately
+    // on wide and high-DPI screens, where pixel ratio alone is insufficient.
+    const budget = {high:3686400, medium:2073600, low:1048576}[this.qualityName];
+    const native = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio, Math.sqrt(budget/(w*h)));
+    const ratio = native * this.renderScale;
+    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -197,7 +206,24 @@ export class World {
   stop() { this.renderer.setAnimationLoop(null); }
 
   tick() {
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const elapsed = this.clock.getDelta();
+    if (!this.paused && !document.hidden && elapsed > 0 && elapsed < .2) {
+      this.frameSeconds += elapsed;
+      this.frameCount++;
+      if (this.frameSeconds >= 2.5) {
+        const average = this.frameSeconds / this.frameCount;
+        this.fastWindows = average < .018 ? this.fastWindows + 1 : 0;
+        const next = average > .024 ? Math.max(.70, this.renderScale - .10)
+          : this.fastWindows >= 5 ? Math.min(1, this.renderScale + .05) : this.renderScale;
+        if (next !== this.renderScale) {
+          this.renderScale = next;
+          this.fastWindows = 0;
+          this.resize();
+        }
+        this.frameSeconds = this.frameCount = 0;
+      }
+    }
+    const dt = Math.min(elapsed, 0.05);
     if (!this.paused) for (const fn of this.updaters) fn(dt, this.clock.elapsedTime);
     if (this.grade) this.grade.uniforms.time.value = this.clock.elapsedTime;
     // 景深：有对焦距离时打开（对话、预设镜头），否则关掉省性能

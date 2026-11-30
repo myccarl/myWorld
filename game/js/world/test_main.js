@@ -133,7 +133,6 @@ const input = new Input({
   surface: $('#hud'),
   stickBase: $('#stickBase'),
   stickKnob: $('#stickKnob'),
-  runBtn: $('#runBtn'),
   interactBtn: $('#interactBtn'),
   onInteract: () => toast(currentZone ? `（在 ${currentZone} 里按了交互：D3 接入剧情）` : '（交互键：D3 接入剧情后生效）')
 });
@@ -144,7 +143,7 @@ world.onUpdate((dt) => {
   input.update();
   const look = input.takeLook();
   if (look.dx || look.dy) follow.addLook(look.dx, look.dy);
-  player.update(dt, input.move, input.run, follow.yaw, map.colliders);
+  player.update(dt, input.move, input.runAmount, follow.yaw, map.colliders);
   follow.update(dt);
   lighting.update(dt, player.position);
 

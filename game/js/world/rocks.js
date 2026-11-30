@@ -1,11 +1,10 @@
-// 礁石（R4）：Poly Haven 的扫描石头（CC0，tools/make_rocks.mjs 简化过）沿海岸线摆一圈。
-//   - 位置：海里离岸 0.3–5 米的浅水（ocean.js 算好的离岸距离），一部分没在水里；
-//     离码头、出生点、交互点、剧情区域（风暴路线的浪区）远一点。
-//   - 大小、朝向随机；同一种石头一个 InstancedMesh。只是看的，不挡人（都在水里）。
-
+// Scanned coastal rocks. The field uses the old scrub footprints; offshore
+// rocks follow the shoreline and supply the rowboat's obstacle bounds.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+import { landscapeComponents } from './trees.js';
 
 const FILES = ['rock_09', 'rock_moss_set_01', 'rock_moss_set_02'];
 const COUNT = { high: 70, medium: 45, low: 20 };
@@ -14,25 +13,22 @@ export async function addRocks({ world, map, ocean }) {
   if (!ocean || !ocean.shore) return null;
   const S = ocean.shore;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const models = await Promise.all(FILES.map(async (f) => {
-    const g = await loader.loadAsync(`assets/veg/${f}.glb`);
-    g.scene.updateMatrixWorld(true);
-    const parts = [];
-    g.scene.traverse((o) => { if (o.isMesh) parts.push(o); });
-    const box = new THREE.Box3().setFromObject(g.scene);
-    const size = box.getSize(new THREE.Vector3());
-    return {
-      size: Math.max(size.x, size.z),
-      parts: parts.map((m) => {
-        const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
-        geo.translate(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
-        const mat = m.material.clone();
-        mat.roughness = 0.85;
-        mat.color.multiplyScalar(0.85); // 湿一点、暗一点
-        return { geo, mat };
-      })
-    };
-  }));
+  const libraries = await Promise.all(FILES.map(f => loader.loadAsync(`assets/veg/${f}.glb`)));
+  // Each node in the moss libraries is one scan. Their scene transforms lay
+  // them out in a catalogue grid, which should never appear in the landscape.
+  const models = [];
+  for (const library of libraries) {
+    library.scene.updateMatrixWorld(true);
+    library.scene.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+      geo.computeBoundingBox();
+      const box = geo.boundingBox, centre = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      geo.translate(-centre.x, -box.min.y, -centre.z);
+      models.push({geo, mat:mesh.material, width:Math.max(size.x,size.z), height:size.y});
+    });
+  }
 
   // 候选点：海里（没有地面）且离岸 0.3–5 米
   const avoid = [];
@@ -58,28 +54,55 @@ export async function addRocks({ world, map, ocean }) {
     spots.push({ p, model: Math.floor(rnd() * models.length), size: 1.5 + rnd() * rnd() * 4.0, rot: rnd() * Math.PI * 2, sink: 0.08 + rnd() * 0.25 });
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const meshes = [];
-  models.forEach((model, mi) => {
-    const list = spots.filter((s) => s.model === mi);
-    if (!list.length) return;
-    for (const part of model.parts) {
-      const im = new THREE.InstancedMesh(part.geo, part.mat, list.length);
-      list.forEach((s, i) => {
-        const k = s.size / model.size;
-        q.setFromAxisAngle(up, s.rot);
-        sc.set(k, k * (0.7 + (i % 3) * 0.15), k);
-        m4.compose(new THREE.Vector3(s.p.x, S.level - s.sink * s.size * 0.5, s.p.z), q, sc);
-        im.setMatrixAt(i, m4);
-      });
-      im.instanceMatrix.needsUpdate = true;
-      im.computeBoundingSphere();
-      im.receiveShadow = true;
-      im.castShadow = false;
-      im.name = 'rocks_' + FILES[mi];
-      world.scene.add(im);
-      meshes.push(im);
-    }
+  // A boat needs a clear run between open water and the net-mending beach,
+  // including the rotated bounding radius of each scan and the oar clearance.
+  const reefs=spots.filter(({p,size})=>{
+    const nearestZ=THREE.MathUtils.clamp(p.z,40,53);
+    return Math.hypot(p.x+26.7,p.z-nearestZ)>2.15+.72*size;
   });
-  ocean.markRockEdges(spots);
-  return { count: spots.length, meshes };
+  ocean.markRockEdges(reefs);
+  seed = 13781; // Field silhouettes and collisions stay identical at every quality.
+  const land = [];
+  for (const mesh of map.anchors.oldUndergrowth) {
+    for (const c of landscapeComponents(mesh)) {
+      if (c.height < .48 || c.width < .82) continue;
+      const scale = .58 + rnd() * .35;
+      land.push({p:c.base, size:c.width * scale, rot:rnd()*Math.PI*2,
+        model:land.length%4===0 ? 0 : 1+Math.floor(rnd()*(models.length-1)), sink:.10+rnd()*.20});
+    }
+  }
+  const meshes = [];
+  for (const [mi, model] of models.entries()) {
+    for (const [field, placements] of [[false,reefs],[true,land]]) {
+      const list = placements.filter(s => s.model === mi);
+      if (!list.length) continue;
+      const im = new THREE.InstancedMesh(model.geo, model.mat, list.length);
+      list.forEach((s,i) => {
+        const k=s.size/model.width;
+        sc.set(k,k*(field ? .72 : .91),k);
+        const pos=s.p.clone();
+        // Old fishing bay: broad reef shoulders mostly under the water. Keep
+        // the mesh base below the trough so the cut underside never shows.
+        if(!field&&pos.x>-82&&pos.x<24&&pos.z>36&&pos.z<60){
+          sc.y*=.73;
+          pos.y-=.23+model.height*sc.y*.30;
+        }
+        pos.y-=model.height*sc.y*s.sink;
+        q.setFromAxisAngle(up,s.rot);
+        im.setMatrixAt(i,m4.compose(pos,q,sc));
+        if (field && model.height*sc.y*(1-s.sink)>.28) {
+          const box=model.geo.boundingBox.clone().applyMatrix4(m4);
+          const centre=box.getCenter(new THREE.Vector3());
+          const size=box.getSize(new THREE.Vector3()).multiply(new THREE.Vector3(.61,.94,.61));
+          map.anchors.colliders.push(new THREE.Box3().setFromCenterAndSize(centre,size));
+        }
+      });
+      im.computeBoundingSphere();
+      im.receiveShadow=true;
+      im.name=(field?'field_rocks_':'rocks_')+mi;
+      world.scene.add(im);
+      if (!field) meshes.push(im); // Only offshore scans obstruct the hull.
+    }
+  }
+  return {count:reefs.length, landCount:land.length, meshes};
 }

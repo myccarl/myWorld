@@ -3,7 +3,7 @@
 
 const VERSION = 1;
 const SETTINGS_KEY = 'fengting:settings';
-const DEFAULT_SETTINGS = { textSpeed: 'normal', assist: false, shake: true, sound: true };
+const DEFAULT_SETTINGS = { textSpeed: 'normal', assist: false, shake: true, sound: true, musicVolume:100, ambVolume:100, sfxVolume:100 };
 
 const memory = {};
 let prefix = 'fengting:default';
@@ -67,9 +67,13 @@ export function savePosition(scene, node, stack, mood) {
   saveProgress();
 }
 export function hasSave() { return !!(progress.scene && progress.node); }
-export function loadRoamVitals() { return read(prefix + ':vitals'); }
-export function saveRoamVitals(vitals) { write(prefix + ':vitals', { ...vitals }); }
-export function clearRoamVitals() { remove(prefix + ':vitals'); }
+// Direct playtests use a fresh local day, independent of the player's saved town.
+const outing=typeof location==='undefined' ? null : new URLSearchParams(location.search).get('outing');
+const previewPhase=({duskride:3,harbourview:3,streetwalk:0})[outing];
+const transientDay=Number.isInteger(previewPhase);
+export function loadRoamVitals() { return transientDay ? {phase:previewPhase} : read(prefix + ':vitals'); }
+export function saveRoamVitals(vitals) { if(!transientDay)write(prefix + ':vitals', { ...vitals }); }
+export function clearRoamVitals() { if(!transientDay)remove(prefix + ':vitals'); }
 export function getPosition() {
   return { scene: progress.scene, node: progress.node, stack: [...(progress.stack || [])], mood: progress.mood || null };
 }
@@ -101,6 +105,10 @@ export function setCompleted() {
 
 // ---- 设置（所有链接共用） ----
 export function getSetting(name) { return settings[name]; }
+export function channelVolume(bus) {
+  const value=settings[bus+'Volume'];
+  return Number.isFinite(value) ? Math.max(0,Math.min(100,value)) : 100;
+}
 export function setSetting(name, value) {
   settings[name] = value;
   write(SETTINGS_KEY, settings);

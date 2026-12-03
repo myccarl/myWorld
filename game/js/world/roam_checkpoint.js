@@ -1,4 +1,3 @@
-import { destinations } from './chart_routes.js';
 
 const pose=(p,heading)=>[p.x,p.y,p.z,heading];
 const valid=p=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite)
@@ -8,7 +7,7 @@ export function captureRoam(l){
   const vehicles={};
   for(const [k,{root}] of Object.entries(l.rides))vehicles[k]=pose(root.position,root.rotation.y);
   return {version:1,map:l.map.name,player:pose(l.player.position,l.player.heading),vehicles,ride:l.ride,landed:l.landed,
-    yaw:l.follow.yaw,pitch:l.follow.pitch,dayTrip:l.dayTrip,destination:l.chart.active,
+    yaw:l.follow.yaw,pitch:l.follow.pitch,dayTrip:l.dayTrip,destination:l.chart.active,pin:l.chart.activePin,
     service:l.action==='shower'||l.action==='sleep'?l.action:null};
 }
 
@@ -53,7 +52,7 @@ export function restoreRoam(l,saved){
     l.player.placeAt(destination);l.player.speed=0;l.player.grounded=true;
   }
   l.dayTrip=saved.dayTrip===true;
-  l.chart.active=Object.hasOwn(destinations,saved.destination)?saved.destination:null;
+  l.chart.restoreGuide(saved.destination,saved.pin);
   l.player.heading=saved.player[3];l.follow.yaw=Number.isFinite(saved.yaw)?saved.yaw:l.player.heading;
   l.follow.pitch=Number.isFinite(saved.pitch)?Math.max(.07,Math.min(1.05,saved.pitch)):.23;
   l.follow.yawTarget=null;l.follow.snap();l.draw();

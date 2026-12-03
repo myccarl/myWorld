@@ -1,6 +1,5 @@
 import * as T from 'three';
 import { ContactPose } from './leisure_pose.js';
-import { saveRoamVitals } from '../state.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -17,12 +16,12 @@ function printTexture(kind){
     if(kind==='open'){g.fillStyle='#755c40';g.fillRect(7,9,754,24);}
   }else if(kind==='front'){
     g.fillStyle='#9f4936';g.fillRect(593,34,120,122);g.strokeStyle='#efdda8';g.lineWidth=3;g.strokeRect(601,42,104,106);
-    g.fillStyle='#edd4a4';g.font='42px serif';g.fillText('海',626,112);
+    g.fillStyle='#edd4a4';g.font='42px serif';g.fillText('GR',612,112);
     g.strokeStyle='#795941';g.beginPath();g.ellipse(585,126,66,36,-.19,0,2*Math.PI);g.stroke();
-    g.fillStyle='#403736';g.font='58px KaiTi, serif';g.fillText('旧街杂货店',66,237);g.font='74px KaiTi, serif';g.fillText('奶奶 亲收',216,359);
+    g.fillStyle='#403736';g.font='50px KaiTi, serif';g.fillText("MARTHA'S STORES",66,237);g.font='74px KaiTi, serif';g.fillText('For Martha',166,359);
   }else{
-    g.fillStyle='#504438';g.font='46px KaiTi, serif';g.fillText('奶奶：',63,92);
-    g.font='52px KaiTi, serif';['我这边都好，','就是想吃您做的鱼丸。','过年我一定回来。'].forEach((s,i)=>g.fillText(s,80,184+i*96));
+    g.fillStyle='#504438';g.font='46px KaiTi, serif';g.fillText('Dear Gran,',63,92);
+    g.font='40px Georgia, serif';['The potato cakes here','never burn on one side.','Home by Christmas.'].forEach((s,i)=>g.fillText(s,80,184+i*96));
     g.strokeStyle='#bfab88';g.lineWidth=2;g.beginPath();g.moveTo(4,260);g.lineTo(766,263);g.stroke();
   }
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;return tex;
@@ -47,7 +46,7 @@ function dialFace(){
   g.fillStyle='#dac798';g.font='20px sans-serif';g.fillText('AM    54     90     160',490,75);
   for(let i=0;i<34;i++)g.fillRect(489+i*7.3,108,2,i%4?7:16);
   g.fillStyle='#d77a45';g.fillRect(591,48,3,87);
-  g.fillStyle='#655541';g.font='24px serif';g.fillText('海 湾',580,189);
+  g.fillStyle='#655541';g.font='24px serif';g.fillText('WIRELESS',540,189);
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
   return new T.Mesh(new T.PlaneGeometry(.452,.27),new T.MeshStandardMaterial({map:tex,roughness:.76}));
 }
@@ -87,7 +86,7 @@ export class StreetMail {
     const a=this.speaker(l.vitals),p=l.player.position;
     return a?.ch.object.visible&&Math.abs(a.ch.object.position.y-p.y)<1.6&&flat(a.ch.object.position,p)<=range;
   }
-  label(v){return {offer:'接过信',carrying:'交给奶奶',delivered:'和奶奶聊',opened:'看信'}[this.state(v)];}
+  label(v){return {offer:'接过信',carrying:'交给玛莎太太',delivered:'和玛莎太太聊',opened:'看信'}[this.state(v)];}
   say(who,line,time){this.line=who+'：「'+line+'」';this.lineUntil=time+5.5;}
   intro(l){
     const state=this.state(l.vitals);
@@ -108,9 +107,12 @@ export class StreetMail {
     const state=this.state(l.vitals),a=this.speaker(l.vitals);
     if(state==='delivered'||state==='opened'){
       this.cast.gesture('granny','talk',3,l.player.position);
-      if(state==='delivered'){this.say('奶奶','信我收好了。待会儿找出眼镜，再慢慢读。',l.time);return;}
+      if(state==='delivered'){this.say('玛莎太太','信我收好了。待会儿找出眼镜，再慢慢读。',l.time);return;}
       const when=l.vitals.day-l.vitals.letterDeliveredDay===1?'昨天':'上回';
-      this.say('奶奶',when+'是你骑车捎来的信呀。孩子说过年回来，还惦记着我的鱼丸。',l.time);
+      this.say('玛莎太太',when+'是你骑车捎来的信呀。孩子说圣诞前回来，在外头买的土豆饼，两面都不焦，他反倒吃不惯。',l.time);
+      const firstRead=l.vitals.remember('mailRead');
+      if(l.dayTrip && l.vitals.coastTrip==='visit')l.advanceTrip('done');
+      else if(firstRead)l.save();
       l.action='readMail';l.actionTime=0;l.player.speed=0;l.previousYaw=l.follow.yaw;l.actionCameraMoved=false;
       l.follow.setShot(V(10.28,1.92,6.26),V(10.51,1.345,7.025));
       l.follow.shotLook.copy(l.follow.shot.look);l.follow.camera.position.copy(l.follow.shot.from);return;
@@ -126,7 +128,7 @@ export class StreetMail {
     a.homeHeading=Math.atan2(this.dir.x,this.dir.z);
     this.exchange=state==='offer'?'takeMail':'giveMail';this.committed=false;
     l.action=this.exchange;l.actionTime=0;p.speed=0;l.previousYaw=l.follow.yaw;l.actionCameraMoved=false;
-    this.say(state==='offer'?'邮递员':'奶奶',state==='offer'?'你去旧街东头吗？这封是杂货店奶奶的，帮我捎一下。':'给我的？来，让我瞧瞧信封上的字。',l.time);
+    this.say(state==='offer'?'邮递员':'玛莎太太',state==='offer'?'你去旧街东头吗？这封是玛莎太太的，帮我捎一下。':'给我的？来，让我瞧瞧信封上的字。',l.time);
   }
   cancel(l){
     if(l.action==='readMail'){l.follow.clearShot();return;}
@@ -198,10 +200,11 @@ export class StreetMail {
     this.letter.rotation.set(-.10+inspect*.25,Math.atan2(-flow.z,flow.x)+flip,0,'YXZ');this.letter.visible=true;
     if(t>=EXCHANGE&&!this.committed){
       this.committed=true;
+      l.vitals.remember(taking?'mailTake':'mailGive');
       l.vitals.carryingLetter=taking;
       if(!taking)l.vitals.letterDeliveredDay=l.vitals.day;
-      saveRoamVitals(l.vitals);
-      this.say(taking?'邮递员':'奶奶',taking?'谢了！顺着旧街走，条纹雨棚底下就是她的店。':'这字一笔一画的……是那孩子。谢谢你给我送来。',l.time);
+      l.save();
+      this.say(taking?'邮递员':'玛莎太太',taking?'谢了！顺着旧街走，条纹雨棚底下就是她的店。':'这字一笔一画的……是那孩子。谢谢你给我送来。',l.time);
     }
     if(t>=END)l.cancelAction();
   }

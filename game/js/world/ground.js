@@ -5,6 +5,20 @@
 import * as THREE from 'three';
 import { WalkableGrid } from './walkable_grid.js';
 
+// Hundreds of shoreline fittings are projected onto the same rigid meshes
+// during loading. Index those triangles once and keep the full vertical span.
+export function staticFloorHeight(meshes, top, fallback) {
+  const grid=new WalkableGrid(meshes);
+  const bounds=new THREE.Box3();
+  for(const mesh of meshes)bounds.expandByObject(mesh);
+  const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),
+    0,Math.max(1,top-bounds.min.y+1));
+  return (x,z)=>{
+    ray.ray.origin.set(x,top,z);
+    return grid.firstHit(ray)?.point.y??fallback;
+  };
+}
+
 export class Ground {
   constructor(meshes, { staticMap = false } = {}) {
     this.meshes = meshes;
@@ -18,7 +32,7 @@ export class Ground {
   }
 
   firstHit(ray) {
-    let hit=ray.intersectObjects(this.grid ? this.grid.candidates(ray) : this.meshes, false)[0];
+    let hit=this.grid ? this.grid.firstHit(ray) : ray.intersectObjects(this.meshes,false)[0];
     for(const obj of this.extraMeshes){
       const extra=ray.intersectObject(obj,false)[0];
       if(extra&&(!hit||extra.distance<hit.distance))hit=extra;

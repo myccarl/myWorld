@@ -12,9 +12,10 @@
 // 浏览器规定：要等玩家第一次点击 / 按键之后才能出声（iOS 尤其严格）。切到后台时自动暂停。
 // 暂停菜单保留总开关，并可独立调音乐、环境和动作音效。
 //
-// 以后想换成录好的声音：放到 assets/audio/ 下，用 loadFile() 加载（预留，暂未使用）。
+// 配置中的 backgroundMusic 可指定配乐录音的相对路径；长曲目通过媒体元素流式播放。
 
 import * as state from '../state.js';
+import { getConfig } from '../config.js';
 import { coastArrangement } from './coast_music.js';
 import { bicycleFoley } from './cycle_foley.js';
 
@@ -38,6 +39,7 @@ const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 class AudioEngine {
   constructor() {
     this.ctx = null;
+    this.unlocked = false;
     this.mood = 'day';
     this.indoorScene = false;
     this.indoor3d = null; // 3D 模式下由世界告诉我们在不在屋里
@@ -55,9 +57,8 @@ class AudioEngine {
     const unlock = () => this.start();
     ['pointerdown', 'keydown', 'touchend'].forEach((ev) => window.addEventListener(ev, unlock, { passive: true }));
     document.addEventListener('visibilitychange', () => {
-      if (!this.ctx) return;
-      if (document.hidden) this.ctx.suspend();
-      else if (this.enabled()) this.ctx.resume();
+      if(!document.hidden&&this.unlocked&&this.enabled())this.start();
+      else this.syncPlayback();
     });
     window.addEventListener('fengting:silence', (e) => { if (e.detail === 'pause') this.typing = false; });
   }
@@ -66,15 +67,24 @@ class AudioEngine {
 
   setEnabled(on) {
     state.setSetting('sound', on);
-    if (!this.ctx) return;
-    this.master.gain.setTargetAtTime(on ? VOL.master : 0, this.ctx.currentTime, 0.1);
-    if (on) this.ctx.resume();
+    if(on){this.start();return;}
+    // Disconnect this mix permanently: a delayed radio burst, held musical
+    // note or reverb tail must not play when the audio clock starts up again.
+    if(this.master){
+      this.master.disconnect();
+      this.stopVoice();this.voiceBus=null;
+      this.seq?.stop(0);this.seq=null;this.musicName=null;
+      this.recordingNode?.disconnect();
+      for(const bed of [this.sea,this.wind,this.rain])bed.src.stop();
+      this.master=null;
+    }
+    this.syncPlayback();
   }
 
   setChannelVolume(bus, percent) {
     if (!['music','amb','sfx'].includes(bus) || !Number.isFinite(percent)) return;
     state.setSetting(bus+'Volume', Math.round(Math.max(0,Math.min(100,percent))));
-    if (this.ctx) this[bus].gain.setTargetAtTime(this.channelGain(bus), this.ctx.currentTime, .028);
+    if (this.master) this[bus].gain.setTargetAtTime(this.channelGain(bus), this.ctx.currentTime, .028);
   }
 
   channelGain(bus) {
@@ -82,22 +92,51 @@ class AudioEngine {
   }
 
   start() {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended' && this.enabled() && !document.hidden) this.ctx.resume();
-      return;
+    if(!this.enabled()||document.hidden)return;
+    const first=!this.master||!this.unlocked;
+    this.prepare(false);
+    if (!this.master) return;
+    this.unlocked=true;
+    if(first)this.master.gain.value=VOL.master;
+    this.syncPlayback();
+  }
+
+  syncPlayback(){
+    const c=this.ctx;
+    if(!c)return;
+    const run=!!this.master&&this.unlocked&&this.enabled()&&!document.hidden;
+    const changed=this.active!==run;
+    this.active=run;
+    if(run){
+      if(changed||c.state==='suspended'||c.state==='interrupted')c.resume().catch(()=>{ /* retry on gesture */ });
+      if(!this.timer)this.timer=setInterval(()=>this.tick(.1),100);
+    }else{
+      if(changed||c.state==='running')c.suspend().catch(()=>{ /* visibility can race activation */ });
+      clearInterval(this.timer);this.timer=null;
     }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    try { this.ctx = new AC(); } catch { return; }
+    if(run&&this.wantMusic!==this.musicName)this.playMusic(this.wantMusic);
+    this.seq?.setActive(run);
+    this.syncRecording();
+  }
+
+  // Allocate the mixer and convolution buffers during the yard's loading
+  // phase. Playback and media-element activation still require a real gesture.
+  prepare(silent=true) {
+    if(this.master||!this.enabled())return;
+    if(!this.ctx){
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return;
+      try{this.ctx=new AC();}catch{return;}
+    }
     const c = this.ctx;
 
     this.master = c.createGain();
-    this.master.gain.value = this.enabled() ? VOL.master : 0;
+    this.master.gain.value = 0;
     this.master.connect(c.destination);
 
     // 混响：用衰减的噪声做一个约 2.8 秒的房间
     this.reverb = c.createConvolver();
-    this.reverb.buffer = this.impulse(2.8);
+    this.reverb.buffer = this.roomImpulse??=this.impulse(2.8);
     this.reverbOut = c.createGain();
     this.reverbOut.gain.value = 0.5;
     this.reverb.connect(this.reverbOut).connect(this.master);
@@ -105,6 +144,7 @@ class AudioEngine {
     this.music = c.createGain();
     this.music.gain.value = this.channelGain('music');
     this.music.connect(this.master);
+    this.recordingNode?.connect(this.music);
     this.musicSend = c.createGain();
     this.musicSend.gain.value = 0.55;
     this.music.connect(this.musicSend).connect(this.reverb);
@@ -124,7 +164,7 @@ class AudioEngine {
     this.amb.gain.value = this.channelGain('amb');
     this.ambFilter.connect(this.amb).connect(this.master);
 
-    this.noise = this.noiseBuffer(3);
+    this.noise ??= this.noiseBuffer(3);
     const branch = (type, freq, q) => {
       const src = c.createBufferSource();
       src.buffer = this.noise;
@@ -137,25 +177,28 @@ class AudioEngine {
       const g = c.createGain();
       g.gain.value = 0;
       src.connect(f).connect(g).connect(this.ambFilter);
-      return { f, g };
+      return { src, f, g };
     };
     this.sea = branch('lowpass', 520, 0.7);
     this.wind = branch('bandpass', 600, 0.8);
     this.rain = branch('highpass', 2200, 0.5);
 
-    this.timer = setInterval(() => this.tick(0.1), 100);
-    if (this.wantMusic) this.playMusic(this.wantMusic, true);
+    if(silent)this.syncPlayback();
   }
 
   // ---------- 台词配音（js/voice.js）----------
   // 解码好的语音缓存（url → Promise<AudioBuffer>）
   preloadVoice(url) {
+    if(!this.ctx||!this.enabled())return Promise.resolve(null);
     this.voiceCache = this.voiceCache || new Map();
     if (!this.voiceCache.has(url)) {
       this.voiceCache.set(url, fetch(url).then((r) => {
         if (!r.ok) throw new Error(url + ' ' + r.status);
         return r.arrayBuffer();
-      }).then((buf) => this.ctx ? this.ctx.decodeAudioData(buf) : Promise.reject(new Error('音频还没启动'))).catch((e) => {
+      }).then((buf) => {
+        if(this.enabled())return this.ctx.decodeAudioData(buf);
+        this.voiceCache.delete(url);return null;
+      }).catch((e) => {
         this.voiceCache.delete(url);
         throw e;
       }));
@@ -166,13 +209,17 @@ class AudioEngine {
   // 播一句台词；说话时音乐压低一点。返回 stop()
   speak(url, { radio = false } = {}) {
     this.stopVoice();
-    if (!this.ctx || !this.enabled()) return () => {};
+    if (!this.active) return () => {};
     const c = this.ctx;
     let src = null, stopped = false;
-    const handle = { stop: () => { stopped = true; if (src) { try { src.stop(); } catch { /* 已停 */ } } this.duck(false); } };
+    const handle = { stop: () => {
+      if(stopped)return;
+      stopped=true;if(src){try{src.stop();}catch{ /* source never started */ }}
+      if(this.voiceHandle===handle)this.duck(false);
+    } };
     this.voiceHandle = handle;
     this.preloadVoice(url).then((buffer) => {
-      if (stopped || this.voiceHandle !== handle) return;
+      if (!buffer || stopped || this.voiceHandle !== handle) return;
       if (!this.voiceBus) {
         this.voiceBus = c.createGain();
         this.voiceBus.gain.value = VOL.voice ?? 1.0;
@@ -204,7 +251,7 @@ class AudioEngine {
   // 说话时音乐降到 45%
   duck(on) {
     if (!this.music) return;
-    this.music.gain.setTargetAtTime(VOL.music * (on ? 0.45 : 1), this.ctx.currentTime, on ? 0.08 : 0.4);
+    this.music.gain.setTargetAtTime(this.channelGain('music') * (on ? 0.45 : 1), this.ctx.currentTime, on ? 0.08 : 0.4);
   }
 
   noiseBuffer(sec) {
@@ -245,6 +292,7 @@ class AudioEngine {
 
   onNode(node) {
     if (node.music !== undefined) this.playMusic(node.music);
+    if (node.sfx === 'pistolReport' && state.getFlag('facial_gunshot')) return;
     if (node.sfx) this.play(node.sfx);
   }
 
@@ -252,7 +300,7 @@ class AudioEngine {
 
   // ---------- 每 0.1 秒：环境声的起伏 ----------
   tick(dt) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.active || this.ctx.state !== 'running') return;
     const c = this.ctx;
     const now = c.currentTime;
     this.t += dt;
@@ -287,9 +335,55 @@ class AudioEngine {
   }
 
   // ---------- 音乐 ----------
+  syncRecording() {
+    const track=this.recording;
+    if (!track) return;
+    if (!this.wantMusic || !this.active) {
+      if (!track.paused||this.pendingPlay)track.pause();
+      this.pendingPlay=null;
+      return;
+    }
+    if (track.paused && !this.pendingPlay) {
+      const pending=track.play().catch(error=>{
+        // Mobile browsers may require the next tap after returning from another app.
+        if (error.name!=='NotAllowedError' && error.name!=='AbortError') this.recordingFailed(track);
+      }).finally(()=>{if(this.pendingPlay===pending)this.pendingPlay=null;});
+      this.pendingPlay=pending;
+    }
+  }
+
+  recordingFailed(track) {
+    if (this.recording!==track) return;
+    this.unavailableRecording=track.src;
+    this.recording=null;
+    this.musicName=null;
+    this.recordingNode.disconnect();
+    this.recordingNode=null;
+    track.pause();track.removeAttribute('src');track.load();
+    this.playMusic(this.wantMusic,true);
+  }
+
   playMusic(name, force) {
     this.wantMusic = name;
-    if (!this.ctx) return;
+    if (!this.active) return;
+    const path=getConfig().backgroundMusic;
+    if (name && path && !this.recording) {
+      const url=new URL(path,document.baseURI).href;
+      if (url!==this.unavailableRecording) {
+        const track=new Audio();
+        track.loop=true;track.preload='none';track.src=url;
+        this.recording=track;
+        this.recordingNode=this.ctx.createMediaElementSource(track);
+        this.recordingNode.connect(this.music);
+        track.addEventListener('error',()=>this.recordingFailed(track),{once:true});
+      }
+    }
+    if (this.recording) {
+      if (this.seq) { this.seq.stop(.2);this.seq=null; }
+      this.musicName=name;
+      this.syncRecording();
+      return;
+    }
     if (name === this.musicName && !force) return;
     this.musicName = name;
     const old = this.seq;
@@ -365,7 +459,7 @@ class AudioEngine {
   play(name) {
     if (name === 'typing') { this.typing = true; return; }
     if (name === 'typing_off') { this.typing = false; return; }
-    if (!this.ctx) return;
+    if (!this.active) return;
     const fn = this[name + 'Sfx'];
     if (fn) fn.call(this);
   }
@@ -390,11 +484,11 @@ class AudioEngine {
   }
 
   bicycleMotion(dt,travel,along,crank,crankDelta,brake) {
-    bicycleFoley(this,dt,travel,along,crank,crankDelta,brake);
+    if(this.active)bicycleFoley(this,dt,travel,along,crank,crankDelta,brake);
   }
 
   oarStroke(effort) {
-    if (!this.enabled() || this.ctx?.state !== 'running' || effort < .12) return;
+    if (!this.active || this.ctx.state !== 'running' || effort < .12) return;
     const load = Math.min(1, effort), t = this.ctx.currentTime + .01;
     // Catch: a short, rounded low splash. The following higher swish carries
     // the pull, with a shorter and softer sweep on a light steering stroke.
@@ -434,13 +528,21 @@ class AudioEngine {
 
   clickSfx() { this.burst(this.ctx.currentTime + 0.01, { len: 0.03, freq: 2400, q: 2, vel: 0.25 }); }
 
+  pistolReportSfx() {
+    if (!this.enabled() || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime + .012;
+    this.burst(t, { type:'lowpass', freq:2400, len:.075, vel:.34 });
+    this.voice(this.sfx, t, 94, { attack:.003, decay:.16, vel:.19 });
+    this.burst(t + .08, { type:'lowpass', freq:760, len:.23, vel:.069 });
+  }
+
   staticSfx() { // 断断续续的广播
     const t = this.ctx.currentTime + 0.02;
     for (let i = 0; i < 9; i++) this.burst(t + i * 0.22 + Math.random() * 0.1, { len: 0.12 + Math.random() * 0.15, freq: 1400, q: 0.8, vel: 0.12 + Math.random() * 0.08 });
   }
 
   step(material = '', effort = .3, landing = false) {
-    if (!this.enabled() || this.ctx?.state !== 'running') return;
+    if (!this.active || this.ctx.state !== 'running') return;
     const t=this.ctx.currentTime+.008;
     const pressure=(.65+.48*effort)*(landing?1.3:1), variation=.94+Math.random()*.12;
     // Thin grit, heel knock, soft soil and wooden hollows have distinct attacks.
@@ -464,14 +566,14 @@ class AudioEngine {
   }
 
   thunder() {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.active || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
     this.burst(t, { len: 3.4, type: 'lowpass', freq: 160, q: 0.7, vel: 0.85, attack: 0.08, dest:this.ambFilter });
     this.burst(t + 0.3, { len: 2.2, type: 'lowpass', freq: 90, q: 0.7, vel: 0.6, attack: 0.3, dest:this.ambFilter });
   }
 
   crash() { // 浪拍上来
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.active || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
     const f = this.burst(t, { len: 1.4, type: 'lowpass', freq: 3200, q: 0.6, vel: 0.7, attack: 0.06, dest:this.ambFilter });
     f.frequency.setValueAtTime(3200, t);
@@ -554,14 +656,25 @@ class Sequencer {
     this.totalBeats = this.arr.beats ?? beat;
     this.nextBeat = 0;
     this.startT = c.currentTime + 0.2;
-    this.timer = setInterval(() => this.schedule(), 100);
-    this.schedule();
+    this.setActive(true);
+  }
+
+  setActive(on){
+    if(on && !this.timer){
+      this.timer=setInterval(()=>this.schedule(),100);
+      this.schedule();
+    }else if(!on && this.timer){
+      clearInterval(this.timer);this.timer=null;
+    }
   }
 
   schedule() {
     const a = this.a;
     const c = a.ctx;
     const ahead = c.currentTime + 0.4;
+    // OS interruption can leave the scheduler behind the audio clock.
+    // Resume on the next beat rather than playing the missed notes at once.
+    this.nextBeat=Math.max(this.nextBeat,Math.ceil((c.currentTime-this.startT-.03)/this.spb));
     const saved = a.music;
     a.music = this.dest; // 临时把乐器的输出指向本序列
     while (this.startT + this.nextBeat * this.spb < ahead) {
@@ -577,7 +690,8 @@ class Sequencer {
 
   stop(fade) {
     const c = this.a.ctx;
-    clearInterval(this.timer);
+    this.setActive(false);
+    if(!fade){this.out.disconnect();return;}
     this.out.gain.cancelScheduledValues(c.currentTime);
     this.out.gain.setValueAtTime(this.out.gain.value, c.currentTime);
     this.out.gain.linearRampToValueAtTime(0.0001, c.currentTime + fade);

@@ -12,7 +12,8 @@
 // 所有角色的对外接口一样：object（放进场景的 Group）、play(name)、update(dt)、heading、speedScale。
 
 import * as THREE from 'three';
-import { stylizedOn } from './realism.js';
+import { fightStains } from './fight_blood.js';
+import { lookName, stylizedOn } from './realism.js';
 import { stylizeCharacter } from './stylize.js';
 
 const FADE = 0.3;
@@ -283,12 +284,30 @@ export const GAIT = { walk: 1.09, jog: 1.94, run: 4.47 };
 export const SPEEDS = { walk: 1.4, jog: 2.6, run: 6.0 };
 const W_FADE = 0.25;
 
-export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, castShadow = false } = {}) {
+export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, castShadow = false, fightWear=false } = {}) {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   const model = gltf.scene;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = castShadow; o.frustumCulled = false; } });
   if (stylizedOn()) stylizeCharacter(model);
+  if(lookName()==='foundry'){
+    const heads=new Set();
+    model.traverse(o=>{if(o.isMesh && / head$/i.test(o.material?.name))heads.add(o.material);});
+    for(const mat of heads){
+      // Under a cap, let diffuse sky bounce soften the shaded cheek. Use
+      // the existing hemisphere so this dies away with the light at night.
+      mat.metalness=0;
+      mat.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_maps>',`
+          #include <lights_fragment_maps>
+          #if NUM_HEMI_LIGHTS > 0 && defined(RE_IndirectDiffuse)
+            float nearFace=1.-smoothstep(3.,12.,length(vViewPosition));
+            float lane=min(min(cameraPosition.x+75.,32.-cameraPosition.x),12.-abs(cameraPosition.z));
+            irradiance+=hemisphereLights[0].skyColor*(.40*nearFace*smoothstep(0.,8.,lane));
+          #endif`);
+      };
+    }
+  }
   // 量身高：用网格的静止形状（骨骼还没摆姿势时，直接量蒙皮网格会得到错误的大小）
   model.updateMatrixWorld(true);
   const box = new THREE.Box3();
@@ -297,9 +316,38 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
     o.geometry.computeBoundingBox();
     box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
   });
-  const h = box.max.y - box.min.y || 1;
+  const h = model.userData.greyLockHeight || box.max.y - box.min.y || 1;
   model.scale.setScalar(height / h);
   model.position.y = -box.min.y * (height / h);
+  let headwear=null,eyeDressing=null;
+  model.traverse(mesh=>{
+    if(!mesh.isMesh || !mesh.material?.name.startsWith('Grey Lock '))return;
+    mesh.userData.tailoring=true;
+    if(mesh.material.name==='Grey Lock headwear')headwear=mesh;
+    if(mesh.material.name==='Grey Lock left eye dressing'){eyeDressing=mesh;mesh.visible=false;}
+  });
+  // A few original coiffures rise through the sewn crown while walking.
+  // Clip just the concealed scalp in bind space. Removing the hat for bed or
+  // the washhouse restores the original hair, including its alpha-cut strands.
+  const hatBand=model.userData.greyLockHatBand;
+  const scalpLimit={value:hatBand};
+  if(headwear&&Number.isFinite(hatBand))
+    model.traverse(mesh=>{
+      const mat=mesh.material;
+      if(!mesh.isMesh||mesh.userData.tailoring||!/(?: head| opacity)$/.test(mat.name)||mat.userData.fittedCap)return;
+      mat.userData.fittedCap=true;
+      const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+      mat.onBeforeCompile=(shader,renderer)=>{
+        compile.call(mat,shader,renderer);
+        shader.uniforms.capHairline=scalpLimit;
+        shader.vertexShader='varying float vCapHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nvCapHeight=position.y;');
+        shader.fragmentShader='varying float vCapHeight;uniform float capHairline;\n'+shader.fragmentShader.replace(
+          '#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vCapHeight>capHairline)discard;');
+      };
+      mat.customProgramCacheKey=()=>key+'|fitted-cloth-cap';
+      mat.needsUpdate=true;
+    });
   const inner = new THREE.Group();
   inner.rotation.y = faceFix; // 多数模型面朝 +Z，我们的约定是面朝 -Z
   inner.add(model);
@@ -356,6 +404,9 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
   const ch = {
     object,
     standingFeet,
+    fightMarks:fightWear?fightStains(model):null,
+    setLeftEyeCovered(on){if(eyeDressing)eyeDressing.visible=!!on;},
+    setCapVisible(on){if(headwear){headwear.visible=!!on;scalpLimit.value=on?hatBand:1e4;}},
     heading: 0,
     lean: 0,
     pitch: 0,
@@ -378,12 +429,16 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
       this.shot = { a, t: 0, d: a.getClip().duration };
       return this.shot.d;
     },
-    play(name) {
+    play(name, immediate = false) {
       this.mode = 'other';
-      if (name === this.cur) return;
+      if (name === this.cur && !immediate) return;
       this.cur = name;
       const next = find(name) || idle;
-      for (const a of actions.values()) target.set(a, a === next ? 1 : 0);
+      for (const a of actions.values()) {
+        const weight = a === next ? 1 : 0;
+        target.set(a, weight);
+        if (immediate) a.setEffectiveWeight(weight);
+      }
       // 其他人的走 / 跑各自错开起步的位置
       if (next && (name === 'walk' || name === 'run' || name === 'carrywalk')) next.time = this.phase * next.getClip().duration;
     },
@@ -432,7 +487,10 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
       for (const a of actions.values()) {
         const t = target.get(a) ?? 0;
         const w = a.getEffectiveWeight();
-        a.setEffectiveWeight(w + (t - w) * k);
+        if (w !== t) {
+          // Let fully faded actions stop sampling their bone tracks.
+          a.setEffectiveWeight(Math.abs(t - w) < .0001 ? t : w + (t - w) * k);
+        }
       }
       mixer.update(dt);
       object.rotation.y = this.heading;
@@ -442,7 +500,6 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
       // 看向某处：上身转三成、头转七成，最多各 ±60°（绕竖直轴，在动画之后叠加）
       let want = 0;
       if (this.look && headBone) {
-        object.updateMatrixWorld(true);
         const hp = headBone.getWorldPosition(tmpV);
         const d = tmpV2.copy(this.look).sub(hp).setY(0);
         if (d.lengthSq() > 0.04 && d.lengthSq() < 64) {
@@ -457,11 +514,10 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
       if (Math.abs(this.lookYaw) > 0.002) {
         const turn = (bone, amount) => {
           if (!bone || !bone.parent) return;
-          bone.parent.updateMatrixWorld(true);
           const worldQ = bone.getWorldQuaternion(tmpQ);
           const delta = tmpQ2.setFromAxisAngle(UP, amount);
           worldQ.premultiply(delta);
-          const parentQ = bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+          const parentQ = bone.parent.getWorldQuaternion(delta).invert();
           bone.quaternion.copy(parentQ.multiply(worldQ));
         };
         turn(chestBone, this.lookYaw * 0.3);
@@ -469,6 +525,7 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
       }
     }
   };
-  ch.play('idle');
+  ch.play('idle', true);
+  ch.update(0);
   return ch;
 }

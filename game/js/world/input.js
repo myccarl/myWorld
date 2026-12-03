@@ -1,7 +1,7 @@
 // 输入：手机虚拟摇杆 + 按钮 + 拖动转镜头；电脑 WASD / 方向键 + Shift 跑 + E 交互 + 鼠标拖动转镜头。
 //
 // 触屏：左半屏按下 = 摇杆（跟手出现）；右半屏拖动 = 转镜头；两只手可以同时操作（按 pointerId 区分）。
-// 离屏幕左、右、下边缘 24px 以内开始的触摸会被忽略，避开系统手势区。
+// 屏幕边缘的系统手势区和刘海安全区不启动摇杆或转镜头。
 //
 // 对外：input.move = {x, y}（-1..1，y 向前为正）、input.runAmount（0–1）、input.takeLook() → {dx, dy}
 
@@ -20,6 +20,24 @@ function driveAxis(pixels) {
   const travel = Math.abs(pixels) - 4;
   if (travel <= 0) return 0;
   return Math.sign(pixels) * Math.min(1, travel / (STICK_RADIUS - 4));
+}
+
+// A held brake (or lamp support) remains engaged while any captured
+// pointer is still down. An OS cancellation releases only its own finger.
+export function bindHoldButton(button,begin,end){
+  const pointers=new Set();
+  button.addEventListener('pointerdown',e=>{
+    e.preventDefault();e.stopPropagation();
+    if(!pointers.size && begin()===false)return;
+    pointers.add(e.pointerId);button.setPointerCapture(e.pointerId);
+  });
+  const release=e=>{
+    if(pointers.delete(e.pointerId) && !pointers.size)end();
+  };
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,release);
+  return ()=>{
+    if(pointers.size){pointers.clear();end();}
+  };
 }
 
 export class Input {
@@ -45,26 +63,25 @@ export class Input {
     surface.addEventListener('lostpointercapture', (e) => this.up(e));
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // Browsers may omit click for the second finger while the first is on
-    // the stick. Accept its release over the button once, including on iOS.
-    this.secondaryActionId = null;
-    let handledRelease = false;
+    // All touch activations belong to one finger from press to release. An
+    // implicit capture may send a compatibility click after a cancelled grip.
+    this.actionTouchId = null;
+    let touchClick = false;
     interactBtn.addEventListener('pointerdown', e => {
       e.preventDefault();
       e.stopPropagation();
-      handledRelease = false;
-      if (this.enabled && e.pointerType === 'touch' && !e.isPrimary) this.secondaryActionId = e.pointerId;
+      touchClick = e.pointerType === 'touch';
+      if (this.enabled && touchClick && this.actionTouchId === null) this.actionTouchId = e.pointerId;
     });
     interactBtn.addEventListener('pointerup', e => {
-      if (this.secondaryActionId !== e.pointerId) return;
-      this.secondaryActionId = null;
+      if (this.actionTouchId !== e.pointerId) return;
+      this.actionTouchId = null;
       if (!this.enabled || !interactBtn.contains(document.elementFromPoint(e.clientX,e.clientY))) return;
-      handledRelease = true;
       this.onInteract();
     });
     interactBtn.addEventListener('click', e => {
       e.stopPropagation();
-      if (this.enabled && !(handledRelease && e.detail > 0)) this.onInteract();
+      if(this.enabled && (!e.detail || !(touchClick || e.pointerType==='touch')))this.onInteract();
     });
 
     window.addEventListener('keydown', (e) => {
@@ -73,7 +90,8 @@ export class Input {
       if (e.code === 'KeyE' && this.enabled) this.onInteract();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    const interrupt = () => { this.keys.clear(); this.reset(); };
+    window.addEventListener('resize',()=>{this.edgeInsets=null;});
+    const interrupt = () => { this.keys.clear();this.edgeInsets=null;this.reset(); };
     window.addEventListener('blur', interrupt);
     window.addEventListener('pagehide', interrupt);
     window.addEventListener('orientationchange', interrupt);
@@ -84,7 +102,7 @@ export class Input {
   get run() { return this.runAmount > 0; }
 
   reset() {
-    this.secondaryActionId = null;
+    this.actionTouchId = null;
     this.stick.id = null;
     this.stick.dx = this.stick.dy = this.stick.effort = 0;
     this.lookId = null;
@@ -108,7 +126,14 @@ export class Input {
       this.lookLast = { x: e.clientX, y: e.clientY };
       return;
     }
-    if (e.clientX < EDGE || e.clientX > w - EDGE || e.clientY > h - EDGE) return;
+    if(!this.edgeInsets){
+      const css=window.getComputedStyle(this.el.surface);
+      const inset=value=>Math.max(EDGE,parseFloat(value)||0);
+      this.edgeInsets={left:inset(css.paddingLeft),right:inset(css.paddingRight),
+        top:inset(css.paddingTop),bottom:inset(css.paddingBottom)};
+    }
+    const edge=this.edgeInsets;
+    if(e.clientX<edge.left || e.clientX>w-edge.right || e.clientY<edge.top || e.clientY>h-edge.bottom)return;
     e.preventDefault();
     if (e.clientX < w / 2) {
       if (this.stick.id !== null) return;
@@ -153,13 +178,14 @@ export class Input {
   }
 
   up(e) {
-    if (this.secondaryActionId === e.pointerId) this.secondaryActionId = null;
+    if (this.actionTouchId === e.pointerId) this.actionTouchId = null;
     if (e.pointerId === this.stick.id) {
       this.stick.id = null;
       this.stick.dx = this.stick.dy = this.stick.effort = this.stick.boost = 0;
       this.el.stickBase.style.removeProperty('--boost');
       this.el.stickBase.classList.remove('active');
     } else if (e.pointerId === this.lookId) {
+      if(e.type==='pointercancel'||e.type==='lostpointercapture')this.look.dx=this.look.dy=0;
       this.lookId = null;
     }
   }

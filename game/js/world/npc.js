@@ -34,8 +34,12 @@ const turn = (cur, want, k) => {
 };
 
 export class Cast {
-  constructor({ scene, ground, anchors, defs, check, castShadow = false }) {
-    Object.assign(this, { scene, ground, anchors, check });
+  constructor({ scene, ground, anchors, defs, check, castShadow = false, mobile = false, prepareResident = null }) {
+    Object.assign(this, { scene, ground, anchors, check, castShadow, mobile, prepareResident });
+    this.loading = 0;
+    this.frustum = new THREE.Frustum();
+    this.projection = new THREE.Matrix4();
+    this.bounds = new THREE.Sphere();
     this.actors = new Map();
     this.sceneCast = {};
     this.time = 0;
@@ -47,26 +51,103 @@ export class Cast {
       ch.object.name = 'actor_' + id;
       scene.add(ch.object);
       const actor = { id, def, ch, entry: null, mode: 'static', target: null, waitLeft: 0, pathIdx: 0, box: new THREE.Box3(), talkUntil: 0, home: new THREE.Vector3(), homeHeading: 0 };
+      actor.modelState = def.model ? 'waiting' : 'fallback';
+      actor.poseDebt = 0;
+      actor.poseDue = 0;
+      actor.poseOffset = (this.actors.size * .61803398875) % 1;
       this.actors.set(id, actor);
-      if (def.model) this.loadModel(actor, castShadow);
+      if (def.model && !mobile) this.loadModel(actor);
     }
   }
 
   // 有真正的模型就换上（加载失败则继续用占位角色）
-  async loadModel(actor, castShadow) {
+  loadModel(actor) {
+    return actor.modelRequest??=this.fetchModel(actor);
+  }
+  anticipate(actor){
+    if(this.mobile && this.loading===0 && actor?.modelState==='waiting')this.loadModel(actor);
+  }
+  async prepareResidents(playerPos,frusta){
+    const selected=[],sphere=new THREE.Sphere();
+    for(const a of this.actors.values()){
+      if(!a.entry||!a.def.model||!a.ch.object.visible)continue;
+      sphere.center.copy(a.ch.object.position);sphere.radius=(a.def.height||1.7)+2;
+      const gap=sphere.center.distanceTo(playerPos);
+      if(gap<32||frusta.some(f=>f.intersectsSphere(sphere)))selected.push(a);
+    }
+    const queue=selected.slice();
+    const worker=async()=>{while(queue.length)await this.loadModel(queue.shift());};
+    await Promise.all([worker(),worker()]);
+    return selected.map(a=>a.ch.object);
+  }
+  async fetchModel(actor) {
+    actor.modelState = 'loading';
+    this.loading++;
     try {
-      const real = await loadGltfCharacter(`assets/${actor.def.model}`, { height: actor.def.height || 1.7, faceFix: actor.def.faceFix ?? Math.PI, castShadow });
+      const real = await loadGltfCharacter(`assets/${actor.def.model}`, { height: actor.def.height || 1.7, faceFix: actor.def.faceFix ?? Math.PI, castShadow: this.castShadow });
+      if (this.mobile) {
+        // A shared conservative bound covers the complete NPC, including
+        // outstretched arms. Three tests it against each render/shadow camera.
+        const height = actor.def.height || 1.7;
+        const bounds = new THREE.Sphere(new THREE.Vector3(0, height * .5, 0), height * 1.35 + .4);
+        const inverse = new THREE.Matrix4();
+        real.object.updateMatrixWorld(true);
+        real.object.traverse(mesh => {
+          if (!mesh.isSkinnedMesh) return;
+          mesh.boundingSphere = bounds.clone().applyMatrix4(inverse.copy(mesh.matrixWorld).invert());
+          mesh.frustumCulled = true;
+        });
+      }
+      if(this.mobile&&this.prepareResident){
+        try{await this.prepareResident(real.object);}
+        catch(e){console.warn('[角色] 预热不可用，直接显示已载入模型',e);}
+      }
       const old = actor.ch;
       real.object.position.copy(old.object.position);
       real.heading = old.heading;
       real.object.visible = old.object.visible;
-      real.play(old.cur || 'idle');
+      real.object.name = old.object.name;
+      real.speedScale = old.speedScale || 1;
+      real.play(old.cur || 'idle', true);
+      real.update(0);
       old.object.removeFromParent();
       this.scene.add(real.object);
       actor.ch = real;
+      actor.modelState = 'ready';
+      actor.poseDebt = 0;
+      actor.poseDue = 0;
     } catch (e) {
+      actor.modelState = 'fallback';
       console.warn(`[角色] ${actor.id} 的模型 ${actor.def.model} 加载失败，继续用占位角色`, e);
+    } finally {
+      this.loading--;
     }
+  }
+
+  // Reserve bandwidth for the player and residents actually needed by the
+  // current scene. The second slot stays available for a nearby interaction.
+  scheduleModels(playerPos, camera, inShot) {
+    if (camera) {
+      camera.updateWorldMatrix(true, false);
+      this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
+    let next = null, best = Infinity;
+    for (const a of this.actors.values()) {
+      const root = a.ch.object;
+      if (!a.entry || !root.visible) continue;
+      const p = root.position;
+      a.viewDistance = Math.sqrt(Math.min(playerPos ? p.distanceToSquared(playerPos) : Infinity,
+        camera ? p.distanceToSquared(camera.position) : Infinity));
+      this.bounds.center.copy(p).y += (a.def.height || 1.7) * .5;
+      this.bounds.radius = (a.def.height || 1.7) + 2;
+      a.inView = !camera || this.frustum.intersectsSphere(this.bounds);
+      if (a.modelState !== 'waiting' || this.loading >= 2) continue;
+      const needed = a.viewDistance <= 20 || this.time < a.talkUntil || this.time < a.gestureUntil || (inShot && a.inView);
+      if (!needed && (this.loading || (a.viewDistance > 32 && !a.inView))) continue;
+      const score = a.viewDistance - (needed ? 200 : 0);
+      if (score < best) { best = score; next = a; }
+    }
+    if (next) this.loadModel(next);
   }
 
   applyScene(scene) {
@@ -98,6 +179,7 @@ export class Cast {
     a.entry = e;
     a.anchorAnim = null;
     a.gesture = null;
+    a.poseDebt = a.poseDue = 0;
     const obj = a.ch.object;
     if (!e) { obj.visible = false; return; }
     const start = this.anchorPos(e.at || (e.path && e.path[0]));
@@ -203,8 +285,9 @@ export class Cast {
     return out;
   }
 
-  update(dt, playerPos) {
+  update(dt, playerPos, camera = null, inShot = false) {
     this.time += dt;
+    if (this.mobile) this.scheduleModels(playerPos, camera, inShot);
     for (const a of this.actors.values()) {
       const obj = a.ch.object;
       if (!obj.visible || !a.entry) continue;
@@ -281,13 +364,29 @@ export class Cast {
       let anim = moving ? (a.mode === 'goto' && a.moveAnim) || e.moveAnim || 'walk' : base;
       if (!moving && talking && !isCat && (base === 'idle' || base === 'lean')) anim = 'talk';
       if (!moving && a.gesture && this.time < a.gestureUntil) anim = a.gesture;
+      const changed = a.ch.cur !== anim;
+      if (changed && a.poseDebt > 0) {
+        a.ch.update(a.poseDebt);
+        a.poseDebt = 0;
+      }
       a.ch.play(anim);
       // 动作播放速度跟着实际走的速度（动画按走 1.6 m/s、跑 5 m/s 做的），脚不打滑
       if (moving && !isCat) {
         const v = a.mode === 'goto' ? a.gotoSpeed || WALK_SPEED * 1.2 : WALK_SPEED * (e.speed || 1);
         a.ch.speedScale = Math.min(1.6, Math.max(0.5, v / (anim.includes('run') ? GAIT.run : GAIT.walk)));
       }
-      a.ch.update(dt);
+      // Movement, heading, collision and schedules above always run at game
+      // rate. Only bone sampling is coarser for small or off-screen figures.
+      const full = !this.mobile || inShot || talking || this.time < a.gestureUntil || a.viewDistance <= 16;
+      const hz = !a.inView || a.viewDistance > 60 ? 8 : a.viewDistance > 32 ? 15 : 30;
+      a.poseDebt += dt;
+      if (full || changed || this.time + 1e-8 >= a.poseDue) {
+        a.ch.update(a.poseDebt);
+        a.poseDebt = 0;
+        a.poseDue = full ? this.time : (Math.floor(this.time * hz - a.poseOffset + 1e-7) + 1 + a.poseOffset) / hz;
+      } else {
+        obj.rotation.y = a.ch.heading;
+      }
 
       const r = isCat ? 0.2 : 0.3;
       const h = isCat ? 0.35 : (a.def.height || 1.7);

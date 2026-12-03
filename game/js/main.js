@@ -28,6 +28,7 @@ async function explore() {
     ui.hideTitle();
     ui.setNotebookVisible(false);
     world3d.startFreeRoam();
+    await presentWorld();
   } finally {
     buttons.forEach(b => b.disabled = false);
   }
@@ -40,6 +41,10 @@ function exploreMenu() {
     continueGame();
     world3d.player.placeAt(last.position);world3d.player.heading=last.heading;
     world3d.follow.yaw=last.yaw;world3d.follow.snap();
+  }};
+  if(exploring&&!storyReturn)return {label:state.hasSave()?'继续追查旧账':'追查七年前的旧账',run(){
+    world3d.stopFreeRoam();exploring=false;
+    if(state.hasSave())continueGame();else{state.newGame();ui.hideTitle();engine.startScene(engine.firstSceneId());}
   }};
   if (!exploring && world3d?.roam && !world3d.sitting) return { label:'进入自由漫游', run() {
     storyReturn={position:world3d.player.position.clone(),heading:world3d.player.heading,yaw:world3d.follow.yaw};
@@ -99,9 +104,17 @@ function onModeChange() {
   location.reload();
 }
 
+async function presentWorld(){
+  if(!world3d)return;
+  const status=document.getElementById('entryStatus');
+  status.hidden=false;status.textContent='正在准备街区画面…';
+  try{await world3d.present();}finally{status.hidden=true;}
+}
+
 async function start3d() {
   const bar = document.querySelector('#loadBar3d');
   bar.hidden = false;
+  const status=document.getElementById('entryStatus');status.hidden=false;status.textContent='正在载入灰闸街区…';
   try {
     const { boot3d } = await import('./world/boot3d.js');
     world3d = await boot3d({
@@ -115,7 +128,7 @@ async function start3d() {
     console.error('[3D] 启动失败，改用文字模式', e);
     document.body.classList.remove('mode-3d');
     state.setSetting('mode', 'text');
-    world3d = null;
+    world3d = null;status.hidden=true;
     setTimeout(() => ui.toast('3D 模式没能启动，已改用文字模式'), 300);
   } finally {
     bar.hidden = true;
@@ -124,7 +137,10 @@ async function start3d() {
 
 async function boot() {
   await loadConfig();
-  state.init(getConfigKey());
+  const params = new URLSearchParams(location.search);
+  const excerpt = !RELEASE && params.get('excerpt') === 'greylock';
+  const configKey = getConfigKey() || 'default';
+  state.init(excerpt ? configKey + ':greylock-excerpt' : configKey);
   document.title = meta.title;
 
   // 网址参数（测试用）：
@@ -132,7 +148,6 @@ async function boot() {
   //   ?quality=high / medium / low 指定画质（会记住）
   //   ?jump=s08_night 或 ?jump=s08_night/night   直接从某一场（某个节点）开始
   //   ?debug                        3D 模式下在左下角显示帧率
-  const params = new URLSearchParams(location.search);
   try {
     const m = params.get('mode');
     if (m === '3d' || m === 'text') state.setSetting('mode', m);
@@ -143,6 +158,11 @@ async function boot() {
   ui.init({
     onTitle: showTitle,
     exploreMenu,
+    onMenu(open){
+      if(!world3d)return;
+      world3d.input.reset();world3d.input.keys.clear();
+      world3d.world.setSuspended('menu',open);
+    },
     onClear() {
       world3d?.stopFreeRoam();
       state.clearRoamVitals();
@@ -163,12 +183,21 @@ async function boot() {
 
   if (state.getSetting('mode') === '3d') await start3d();
 
-  showTitle();
-
-  if (params.has('explore')) {
+  if (params.has('explore') && world3d) {
     await explore();
     return;
   }
+  if(excerpt){
+    state.newGame();ui.hideTitle();engine.startScene('s05_warning','n1');return;
+  }
+  if(params.get('play')==='greylock'){
+    if(state.hasSave())continueGame();
+    else if(state.isCompleted())showTitle();
+    else {ui.hideTitle();engine.startScene(engine.firstSceneId());}
+    return;
+  }
+  showTitle();
+  if(params.has('explore')){await explore();return;}
   const jump = RELEASE ? null : params.get('jump'); // 发布版不让跳场景（朋友不会误点进结尾）
   if (jump) {
     const [sceneId, nodeId] = jump.split('/');
@@ -183,7 +212,8 @@ async function boot() {
   if (auto && state.hasSave()) continueGame();
 }
 
-boot().catch((e) => {
+boot().then(presentWorld).catch((e) => {
+  document.getElementById('entryStatus').hidden=true;
   console.error(e);
   document.body.innerHTML = '<p style="color:#eee;padding:24px;font-size:18px">加载失败，请刷新重试。</p>';
 });

@@ -1,10 +1,15 @@
+import { makeSandwich } from './home_routines.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const materials = new Map();
+const solidPalette=new WeakSet(),batchedPalette=new Map();
 function mat(color, metal = 0) {
   const key = color + '/' + metal;
-  if (!materials.has(key)) materials.set(key, new T.MeshStandardMaterial({ color, metalness: metal, roughness: metal ? .44 : .79, side: T.DoubleSide }));
+  if (!materials.has(key)){
+    const m=new T.MeshStandardMaterial({color,metalness:metal,roughness:metal?.44:.79,side:T.DoubleSide});
+    materials.set(key,m);solidPalette.add(m);
+  }
   return materials.get(key);
 }
 function add(group, geo, color, xyz, metal = 0) {
@@ -29,10 +34,23 @@ function batch(g) {
   for(const m of [...g.children]) {
     if(!m.isMesh) continue;
     m.updateMatrix();
-    const geo=m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    const geo=m.geometry.clone();
+    if(!geo.index)geo.setIndex(Array.from({length:geo.attributes.position.count},(_,i)=>i));
     geo.applyMatrix4(m.matrix);
-    if(!sets.has(m.material)) sets.set(m.material,[]);
-    sets.get(m.material).push(geo); m.removeFromParent(); m.geometry.dispose();
+    let material=m.material;
+    if(solidPalette.has(material)){
+      const colour=material.color,metal=material.metalness;
+      const rgb=new Float32Array(geo.attributes.position.count*3);
+      for(let i=0;i<rgb.length;i+=3)colour.toArray(rgb,i);
+      geo.setAttribute('color',new T.BufferAttribute(rgb,3));
+      if(!batchedPalette.has(metal)){
+        const shared=material.clone();shared.color.setHex(0xffffff);shared.vertexColors=true;
+        batchedPalette.set(metal,shared);
+      }
+      material=batchedPalette.get(metal);
+    }
+    if(!sets.has(material))sets.set(material,[]);
+    sets.get(material).push(geo);m.removeFromParent();m.geometry.dispose();
   }
   for(const [material,parts] of sets) {
     const mesh=new T.Mesh(mergeGeometries(parts),material); mesh.castShadow=true; mesh.receiveShadow=true;
@@ -309,8 +327,59 @@ export function balloon() {
   }
   rod(root,[-.5,2.11,0],[.5,2.11,0],.034,dark);rod(root,[0,2.02,0],[0,2.25,0],.15,steel,.55);batch(root);
   const envelope=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94}));envelope.castShadow=true;root.add(envelope);
-  const flame=add(root,new T.ConeGeometry(.102,.54,10),0xffa447,[0,2.48,0]);flame.material=new T.MeshBasicMaterial({color:0xffb95d});
-  return {root,flame};
+  const flame=new T.Group();flame.position.set(0,2.24,0);root.add(flame);
+  function jet(x,z,radius,height,color){
+    const g=new T.ConeGeometry(radius,height,8);g.translate(0,height/2,0);
+    const m=new T.Mesh(g,new T.MeshBasicMaterial({color,toneMapped:false}));
+    m.position.set(x,0,z);flame.add(m);
+  }
+  jet(-.062,.015,.076,.65,0xffac3e);jet(.056,-.026,.079,.78,0xffd081);
+  jet(.015,.072,.052,.35,0xd6ebff);
+  const heat={value:0};
+  envelope.material.onBeforeCompile=shader=>{
+    shader.uniforms.uBurn=heat;
+    shader.vertexShader='varying float ventHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nventHeight=position.y;');
+    shader.fragmentShader='varying float ventHeight; uniform float uBurn;\n'+shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.69,.21,.025)*uBurn*(1.-smoothstep(2.7,4.8,ventHeight));');
+  };
+  function setBurn(level,time){
+    const flicker=.96+.04*Math.sin(time*22.1)+.025*Math.sin(time*35.3);
+    flame.visible=level>.04;
+    flame.scale.set(.64+.55*level,(.18+1.45*level)*flicker,.64+.55*level);
+    heat.value=level*flicker;
+  }
+  // A weighted guide line hangs from the outside rim. On the last metre
+  // it trails over the surface instead of disappearing through the ground.
+  const rings=10,sides=5;
+  const lineGeometry=new T.BufferGeometry(), coords=new T.Float32BufferAttribute(new Float32Array(rings*sides*3),3);
+  const faces=[];
+  for(let j=1;j<rings;j++)for(let k=0;k<sides;k++){
+    const a=(j-1)*sides+k,b=(j-1)*sides+(k+1)%sides;
+    faces.push(a,a+sides,b,b,a+sides,b+sides);
+  }
+  lineGeometry.setAttribute('position',coords);lineGeometry.setIndex(faces);
+  const guideLine=new T.Mesh(lineGeometry,new T.MeshBasicMaterial({color:0x9e8359,side:T.DoubleSide}));
+  guideLine.frustumCulled=false;root.add(guideLine);
+  const tassel=oval(root,[.66,-.7,.37],[.042,.065,.042],0xaf6c3b);
+  function setLine(clearance,speed,time) {
+    const usable=Math.max(.02,clearance), len=1.62, rim=.795;
+    for(let j=0;j<rings;j++){
+      const d=len*j/(rings-1),rest=Math.max(0,d-rim-usable);
+      const y=Math.max(-usable+.018,rim-d);
+      const x=.665+.10*d+.095*Math.sin(d*4.1+time*.9)*d/len+rest*.28;
+      const z=.36+d*Math.min(.26,.035*Math.abs(speed))+rest*.91;
+      for(let k=0;k<sides;k++){
+        const a=k/sides*Math.PI*2;
+        coords.setXYZ(j*sides+k,x+.014*Math.cos(a),y,z+.014*Math.sin(a));
+      }
+      if(j===rings-1)tassel.position.set(x,Math.max(y,-usable+.051),z);
+    }
+    coords.needsUpdate=true;
+  }
+  setLine(0,0,0);
+  setBurn(0,0);
+  return {root,flame,setBurn,setLine};
 }
 
 // A made-up daybed fits over the cabin's existing sofa in free roam.
@@ -361,17 +430,49 @@ export function washStall() {
   const valve=ring(root,[.34,1.02,.553],.070,.009,teal);
   rod(root,[.27,1.02,valve.position.z],[.41,1.02,valve.position.z],.009,steel);
   batch(root);
-  const coords=new Float32Array(32*6);
+  // Falling droplets stop at the first shoulder/head volume they encounter.
+  // Each lane has a short contact spray; the clear lanes strike the floor.
+  const count=56,coords=new Float32Array(count*18);
   const geo=new T.BufferGeometry();
   const attr=new T.BufferAttribute(coords,3).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('position',attr);
-  const spray=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xb9e6ec,transparent:true,opacity:.73}));
+  const spray=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xc7e7ea,transparent:true,opacity:.67,depthWrite:false}));
   spray.visible=false;spray.frustumCulled=false;root.add(spray);
-  function flow(t) {
-    for(let i=0;i<32;i++){
-      const a=i*2.39996, depth=(t*1.7+i*.347)%1, r=.05+.38*depth, j=i*6;
-      coords[j]=.10+Math.cos(a)*r;coords[j+1]=1.97-1.82*depth;coords[j+2]=.06+Math.sin(a)*r;
-      coords[j+3]=coords[j]+Math.cos(a)*.017;coords[j+4]=coords[j+1]-.092;coords[j+5]=coords[j+2]+Math.sin(a)*.017;
+  const lanes=Array.from({length:count},(_,i)=>{
+    const angle=i*2.399963, radius=Math.sqrt((i+.5)/count);
+    const x=radius*Math.cos(angle),z=radius*Math.sin(angle);
+    return {x:.10+x*.075,z:.06+z*.075,dx:x*.31,dz:z*.31,phase:(i*.618034)%1};
+  });
+  function contact(lane,centre,rx,ry,rz){
+    const px=(lane.x-centre.x)/rx,py=(1.976-centre.y)/ry,pz=(lane.z-centre.z)/rz;
+    const dx=lane.dx/rx,dy=-1/ry,dz=lane.dz/rz;
+    const aa=dx*dx+dy*dy+dz*dz,bb=px*dx+py*dy+pz*dz;
+    const disc=bb*bb-aa*(px*px+py*py+pz*pz-1);
+    if(disc<0)return Infinity;
+    const depth=(-bb-Math.sqrt(disc))/aa;
+    return depth>0?depth:Infinity;
+  }
+  function flow(t,head,chest,pressure){
+    spray.visible=pressure>.01;if(!spray.visible)return;
+    const active=Math.ceil(count*pressure);
+    geo.setDrawRange(0,active*6);
+    for(let i=0;i<active;i++){
+      const lane=lanes[(i*23)%count],fall=1.976-.064;
+      const end=Math.min(fall,contact(lane,head,.119,.159,.129),contact(lane,chest,.218,.195,.141));
+      const hitX=lane.x+lane.dx*end,hitZ=lane.z+lane.dz*end,hitY=1.976-end;
+      const f=(t*(1.9+lane.phase*.40)+lane.phase)%1;
+      const depth=f*f*end, tail=Math.min(end,depth+.039+.066*f);
+      const k=i*6;
+      attr.setXYZ(k,lane.x+lane.dx*depth,1.976-depth,lane.z+lane.dz*depth);
+      attr.setXYZ(k+1,lane.x+lane.dx*tail,1.976-tail,lane.z+lane.dz*tail);
+      const splash=(t*3+lane.phase)%1,angle=lane.phase*6.28;
+      const vx=Math.cos(angle)*.113,vz=Math.sin(angle)*.113;
+      const drip=end<fall-.01 ? -.116 : .005;
+      for(let j=0;j<2;j++){
+        const a=(splash+j*.47)%1,b=Math.min(1,a+.105);
+        attr.setXYZ(k+2+j*2,hitX+vx*a,hitY+.094*a*(1-a)+drip*a*a,hitZ+vz*a);
+        attr.setXYZ(k+3+j*2,hitX+vx*b,hitY+.094*b*(1-b)+drip*b*b,hitZ+vz*b);
+      }
     }
     attr.needsUpdate=true;
   }
@@ -379,14 +480,9 @@ export function washStall() {
 }
 
 export function handProp(kind) {
+  if(kind==='meal')return makeSandwich();
   const g=new T.Group();
-  if(kind==='meal') {
-    oval(g,[0,.026,0],[.092,.043,.064],0xca8c4c);
-    oval(g,[0,-.005,0],[.094,.013,.066],0x638449);
-    oval(g,[0,-.021,0],[.094,.021,.061],0x99562d);
-    oval(g,[0,-.043,0],[.089,.022,.064],0xcb955c);
-    box(g,[.038,-.015,0],[.069,.088,.13],0xe6d7b7);
-  } else if(kind==='water') {
+  if(kind==='water') {
     add(g,new T.CylinderGeometry(.039,.038,.159,18),0x759ca1,[0,.003,0],.3);
     add(g,new T.CylinderGeometry(.024,.039,.034,18),0x759ca1,[0,.099,0],.3);
     add(g,new T.CylinderGeometry(.020,.020,.016,24,1,true),steel,[0,.120,0],.4);

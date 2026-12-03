@@ -9,9 +9,10 @@
 // 只处理没有旋转的 "House / xxx"（地图里大多数房子）；斜着放的那几栋（Bend …）不动。
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {stylizedOn} from './realism.js';
 
 const WALLS = ['#f3e8d2', '#f2dc9b', '#efc4b0', '#c9d8b6', '#a9cdd6', '#f7f4ee', '#e9b98f', '#d7c6e0'];
+const BRICKS = ['#ad755e','#a96655','#af7e60','#a36e56','#b17a61','#91695c','#b58569','#9d6757'];
 const ACCENTS = ['#3f7f8c', '#6d8f4e', '#b8583f', '#2f5878', '#d9a441', '#4f97a6'];
 const TRIM = new THREE.Color('#f4efe4');
 const GLASS = new THREE.Color('#34505b');
@@ -31,13 +32,7 @@ function rng(seed) {
 
 // 一个盒子（世界坐标、轴对齐），带顶点色
 function box(parts, color, cx, cy, cz, sx, sy, sz) {
-  const g = new THREE.BoxGeometry(sx, sy, sz);
-  g.translate(cx, cy, cz);
-  const n = g.attributes.position.count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { col[i * 3] = color.r; col[i * 3 + 1] = color.g; col[i * 3 + 2] = color.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  parts.push(g);
+  parts.push({color,cx,cy,cz,sx,sy,sz});
 }
 
 // 在一面墙上放一扇窗。墙的朝向：axis = 'x' 或 'z'，sign = ±1（朝外的方向），plane = 墙面坐标，u = 沿墙的位置
@@ -88,6 +83,7 @@ function solid(s, u, y, wallMeshes) {
 }
 
 export function dressHouses(root) {
+  const usePalette=stylizedOn();
   root.updateMatrixWorld(true);
   const houses = new Map(); // 组名 → 网格
   root.traverse((o) => {
@@ -101,14 +97,15 @@ export function dressHouses(root) {
   const windows = [];
   root.traverse((o) => { if (/^win_/.test(o.name)) windows.push(o.getWorldPosition(new THREE.Vector3())); });
 
-  const parts = [];
+  const parts = [],ranges=[];
   const v = new THREE.Vector3();
   const q = new THREE.Quaternion();
   let painted = 0, added = 0;
   for (const [group, meshes] of houses) {
     const seed = hash(group.name);
     const r = rng(seed);
-    const wall = new THREE.Color(WALLS[seed % WALLS.length]);
+    const palette=meshes.some(m=>m.material?.userData.greylockBrick)?BRICKS:WALLS;
+    const wall = new THREE.Color(palette[seed % palette.length]);
     const accent = new THREE.Color(ACCENTS[(seed >>> 8) % ACCENTS.length]);
 
     // 1. 颜色
@@ -119,12 +116,13 @@ export function dressHouses(root) {
       const next = mats.map((mat) => {
         if (!mat) return mat;
         if (/plaster_wall/.test(mat.name)) {
-          const c = mat.clone(); c.userData.paintColor = '#' + wall.getHexString(); painted++;
           wallBox = new THREE.Box3().setFromObject(m);
           wallMeshes.push(m);
+          if(!usePalette)return mat;
+          const c = mat.clone(); c.userData.paintColor = '#' + wall.getHexString(); painted++;
           return c;
         }
-        if (/wood_painted/.test(mat.name)) { const c = mat.clone(); c.userData.paintColor = '#' + accent.getHexString(); return c; }
+        if (usePalette&&/wood_painted/.test(mat.name)) { const c = mat.clone(); c.userData.paintColor = '#' + accent.getHexString(); return c; }
         return mat;
       });
       m.material = Array.isArray(m.material) ? next : next[0];
@@ -175,6 +173,7 @@ export function dressHouses(root) {
     for (const w of windows) mark(w);
 
     for (const s of sides) {
+      const start=parts.length;
       const len = s.b - s.a;
       const n = Math.floor((len - 0.8) / 2.3);
       if (n < 1) continue;
@@ -193,17 +192,35 @@ export function dressHouses(root) {
           added++;
         }
       });
+      if(parts.length>start){
+        const bounds=new THREE.Box3();
+        for(let i=start;i<parts.length;i++){
+          const {cx,cy,cz,sx,sy,sz}=parts[i];
+          bounds.expandByPoint(v.set(cx-sx*.5,cy-sy*.5,cz-sz*.5));
+          bounds.expandByPoint(v.set(cx+sx*.5,cy+sy*.5,cz+sz*.5));
+        }
+        ranges.push({start,end:parts.length,sphere:bounds.getBoundingSphere(new THREE.Sphere())});
+      }
     }
   }
 
+  console.log(`[房子装扮] ${houses.size} 栋：换色 ${painted} 处，补窗 ${added} 扇`);
   if (parts.length) {
-    const geo = mergeGeometries(parts, false);
-    parts.forEach((g) => g.dispose());
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: 'dress_trim', vertexColors: true, roughness: 0.9, metalness: 0, envMapIntensity: 0.3 }));
+    const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial({
+      name:'dress_trim',roughness:.9,metalness:0,envMapIntensity:.3
+    }),parts.length);
+    const matrix=new THREE.Matrix4();
+    for(let i=0;i<parts.length;i++){
+      const {cx,cy,cz,sx,sy,sz,color}=parts[i];
+      mesh.setMatrixAt(i,matrix.makeScale(sx,sy,sz).setPosition(cx,cy,cz));
+      mesh.setColorAt(i,color);
+    }
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    mesh.computeBoundingSphere();
     mesh.name = 'dyn_house_dress'; // dyn_：不合并、不当地面
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     root.add(mesh);
+    return {mesh,ranges};
   }
-  console.log(`[房子装扮] ${houses.size} 栋：换色 ${painted} 处，补窗 ${added} 扇`);
 }

@@ -105,14 +105,14 @@ export class FishingNet {
     return a?.ch.object.visible && Math.abs(p.y-a.ch.object.position.y)<1.7 &&
       (flat(p,a.ch.object.position)<2.8||(this.stage==='mend'&&flat(p,this.loose)<2.1));
   }
-  say(text,time){this.line='老周：「'+text+'」';this.lineUntil=time+6;}
+  say(text,time){this.line='老乔：「'+text+'」';this.lineUntil=time+6;}
   talk(v,time){
     if(this.stage==='remember'){
       const yesterday=v.day-Math.floor(v.netHelpedAt/DAY)===1;
-      this.say((yesterday?'昨天':'上回')+'你拉的那头够平。今早我一撒，网一下就打开了。',time);
-    }else if(this.stage==='dry')this.say('行了，就这么摊着。等潮气散了，我把它收上船。',time);
+      this.say((yesterday?'昨天':'上回')+'你拉的那头够平。今早吊袋子，它没再往一边滑。',time);
+    }else if(this.stage==='dry')this.say('行了，就这么摊着。等水汽散了，我把它收上船。',time);
     else if(this.stage==='carry')this.say('借过一下，这捆网放上船头就妥了。',time);
-    else this.say('网在船头，浮子朝外。下回出海一提就开。',time);
+    else this.say('吊货网在船头，绳头盘在外侧。装煤时一提就开。',time);
   }
   canPin(player){return flat(this.pullEnd,this.pin)<.83 && flat(player.position,this.pin)<1.38;}
   pull(dt,l){
@@ -130,7 +130,7 @@ export class FishingNet {
     }
     if(flat(p.position,this.work)>6.6){l.cancelAction();this.say('慢点，这头放下就行。',l.time);}
   }
-  update(l){
+  update(l,updateDetail=true){
     const v=l.vitals,t=l.time;
     this.sync(v);
     const stage=this.stage,pulling=l.action==='net',a=this.cast.actors.get('fisherman');
@@ -139,6 +139,7 @@ export class FishingNet {
       a.ch.object.position.lerpVectors(this.work,this.boatSide,T.MathUtils.smoothstep(progress,.12,.87));
       a.box.setFromCenterAndSize(this.point.copy(a.ch.object.position).addScaledVector(T.Object3D.DEFAULT_UP,.85),this.pole.set(.6,1.7,.6));
     }
+    if(!updateDetail && this.lastMeshStage===stage)return;
     if(stage==='mend'){
       this.pose.bind(a.ch);
       const beat=Math.sin(t*3.7), stitch=Math.cos(t*3.7);

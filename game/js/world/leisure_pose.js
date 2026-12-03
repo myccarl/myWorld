@@ -3,6 +3,9 @@ import * as T from 'three';
 const v = () => new T.Vector3();
 const origin=v(), joint=v(), tip=v(), goal=v(), bend=v(), axis=v(), elbow=v(), a=v(), b=v();
 const delta=new T.Quaternion(), rotation=new T.Quaternion(), parentRotation=new T.Quaternion();
+const matrixPosition=v(),matrixScale=v();
+const digitStart=v(),digitDir=v(),digitTarget=v(),digitOffset=v();
+const digitWorldQ=new T.Quaternion(),digitSwing=new T.Quaternion();
 const fingers=['index','middle','ring','pinky','thumb'];
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 function palmFrame(along,thumbward) {
@@ -34,7 +37,13 @@ const smokeFingers={
 
 // Keep the original character clips as the base. Solve the contact points after the mixer.
 export class ContactPose {
-  constructor() { this.saved=new Map(); }
+  constructor({chainOnly=false}={}) { this.saved=new Map();this.restCache=new WeakMap();this.chainOnly=chainOnly; }
+  remember(bone){
+    if(this.saved.has(bone))return;
+    let q=this.restCache.get(bone);
+    if(!q){q=new T.Quaternion();this.restCache.set(bone,q);}
+    this.saved.set(bone,q.copy(bone.quaternion));
+  }
   reset() {
     for(const [bone,q] of this.saved) bone.quaternion.copy(q);
     this.saved.clear();
@@ -43,25 +52,32 @@ export class ContactPose {
     if(this.ch===ch) return;
     this.reset();this.ch=ch;this.bones={};
     ch.object.traverse(o=>{if(o.isBone)this.bones[o.name.toLowerCase()]=o;});
-    this.handFrames={};this.tipAxes={};
+    this.handFrames={};this.tipAxes={};this.gripDigits={l:[],r:[]};
+    if(this.chainOnly)return; // Boxing solves limbs; it never binds a handheld prop.
     for(const side of ['l','r']){
       const [hand,index,middle,pinky]=['hand','index_01','middle_01','pinky_01'].map(n=>this.bones[n+'_'+side]);
       if(!hand||!index||!middle||!pinky)continue;
       const local=bone=>hand.worldToLocal(bone.getWorldPosition(v()));
       this.handFrames[side]=palmFrame(local(middle),local(index).sub(local(pinky))).invert();
       for(const name of fingers){
-        const end=this.bones[name+'_03_'+side];
+        const joints=[1,2,3].map(i=>this.bones[name+'_0'+i+'_'+side]);
+        const end=joints[2];
         if(end)this.tipAxes[end.name]=end.position.clone().normalize().applyQuaternion(end.quaternion.clone().invert());
+        if(joints.every(Boolean))this.gripDigits[side].push({joints,thumb:name==='thumb'});
       }
     }
   }
   orient(bone,worldQ,weight=1) {
-    if(!this.saved.has(bone))this.saved.set(bone,bone.quaternion.clone());
+    this.remember(bone);
     const local=bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(worldQ);
     bone.quaternion.slerp(local,weight);bone.updateWorldMatrix(false,true);
   }
   turn(bone,child,point) {
-    if(!this.saved.has(bone))this.saved.set(bone,bone.quaternion.clone());
+    if(this.chainOnly){
+      child.updateWorldMatrix(true,false);
+      this.turnCurrent(bone,child,point);return;
+    }
+    this.remember(bone);
     bone.getWorldPosition(a);child.getWorldPosition(b);
     b.sub(a).normalize();a.copy(point).sub(bone.getWorldPosition(tip)).normalize();
     delta.setFromUnitVectors(b,a);
@@ -70,6 +86,18 @@ export class ContactPose {
     bone.quaternion.copy(parentRotation.multiply(delta).multiply(rotation));
     bone.updateWorldMatrix(false,true);
   }
+  // The chain's matrices are current on entry. Decompose with scale, since
+  // the dockhand's wider build is a non-uniform ancestor transform.
+  turnCurrent(bone,child,point){
+    this.remember(bone);
+    tip.setFromMatrixPosition(bone.matrixWorld);
+    b.setFromMatrixPosition(child.matrixWorld).sub(tip).normalize();
+    a.copy(point).sub(tip).normalize();delta.setFromUnitVectors(b,a);
+    bone.matrixWorld.decompose(matrixPosition,rotation,matrixScale);
+    bone.parent.matrixWorld.decompose(matrixPosition,parentRotation,matrixScale);
+    bone.quaternion.copy(parentRotation.invert().multiply(delta).multiply(rotation));
+    bone.updateWorldMatrix(false,false);
+  }
   solve(side,leg,target,pole) {
     const names=leg?['thigh','calf','foot']:['upperarm','lowerarm','hand'];
     const [upper,lower,end]=names.map(n=>this.bones[n+'_'+side]);
@@ -77,7 +105,13 @@ export class ContactPose {
     this.solveChain(upper,lower,end,target,pole);
   }
   solveChain(upper,lower,end,target,pole) {
-    upper.getWorldPosition(origin);lower.getWorldPosition(joint);end.getWorldPosition(tip);
+    const direct=this.chainOnly && lower.parent===upper && end.parent===lower;
+    if(direct){
+      end.updateWorldMatrix(true,false);
+      origin.setFromMatrixPosition(upper.matrixWorld);joint.setFromMatrixPosition(lower.matrixWorld);tip.setFromMatrixPosition(end.matrixWorld);
+    }else{
+      upper.getWorldPosition(origin);lower.getWorldPosition(joint);end.getWorldPosition(tip);
+    }
     const l1=origin.distanceTo(joint), l2=joint.distanceTo(tip);
     if(l1<.01||l2<.01)return;
     axis.copy(target).sub(origin);const length=T.MathUtils.clamp(axis.length(),Math.abs(l1-l2)+.001,l1+l2-.001);axis.normalize();
@@ -85,7 +119,11 @@ export class ContactPose {
     bend.copy(pole).sub(origin);bend.addScaledVector(axis,-bend.dot(axis)).normalize();
     const along=(l1*l1-l2*l2+length*length)/(2*length);
     elbow.copy(origin).addScaledVector(axis,along).addScaledVector(bend,Math.sqrt(Math.max(0,l1*l1-along*along)));
-    this.turn(upper,lower,elbow);this.turn(lower,end,goal);
+    if(direct){
+      this.turnCurrent(upper,lower,elbow);
+      lower.updateWorldMatrix(false,false);end.updateWorldMatrix(false,false);
+      this.turnCurrent(lower,end,goal);
+    }else{this.turn(upper,lower,elbow);this.turn(lower,end,goal);}
   }
 
   placePalm(side,knuckle,position,handQ,pole,weight) {
@@ -181,17 +219,29 @@ export class ContactPose {
     const long=forward.clone().addScaledVector(up,-.22).normalize();
     this.placePalm(side,this.bones['middle_01_'+side],centre.clone().addScaledVector(up,.030).addScaledVector(forward,.018),
       palmFrame(long,thumbward).multiply(frame),pole,1);
-    for(const finger of fingers){
-      const joints=[1,2,3].map(i=>this.bones[finger+'_0'+i+'_'+side]);
-      if(joints.some(o=>!o))continue;
+    // Palm placement has already oriented the hand. Walk each finger once;
+    // querying world position and orientation separately would revisit the
+    // entire chest-to-hand hierarchy for every knuckle.
+    for(const {joints,thumb} of this.gripDigits[side]){
+      joints[0].updateWorldMatrix(true,false);
       for(let i=0;i<3;i++){
-        const bone=joints[i],start=bone.getWorldPosition(v()),q=bone.getWorldQuaternion(new T.Quaternion());
-        const dir=i<2?joints[i+1].getWorldPosition(v()).sub(start):this.tipAxes[bone.name].clone().applyQuaternion(q).multiplyScalar(.017);
-        const rel=start.clone().sub(centre);
-        const radius=.034, step=2*Math.asin(Math.min(.82,dir.length()/(2*radius)));
-        const angle=Math.atan2(rel.dot(forward),rel.dot(up))+(finger==='thumb'?-step:step);
-        const end=centre.clone().addScaledVector(right,rel.dot(right)).addScaledVector(up,radius*Math.cos(angle)).addScaledVector(forward,radius*Math.sin(angle));
-        this.orient(bone,q.premultiply(new T.Quaternion().setFromUnitVectors(dir.normalize(),end.sub(start).normalize())));
+        const bone=joints[i],child=joints[i+1];
+        if(i>0)bone.updateWorldMatrix(bone.parent!==joints[i-1],false);
+        bone.matrixWorld.decompose(digitStart,digitWorldQ,matrixScale);
+        if(child){
+          child.updateWorldMatrix(child.parent!==bone,false);
+          digitDir.setFromMatrixPosition(child.matrixWorld).sub(digitStart);
+        }else digitDir.copy(this.tipAxes[bone.name]).applyQuaternion(digitWorldQ).multiplyScalar(.017);
+        digitOffset.copy(digitStart).sub(centre);
+        const radius=.034,step=2*Math.asin(Math.min(.82,digitDir.length()/(2*radius)));
+        const angle=Math.atan2(digitOffset.dot(forward),digitOffset.dot(up))+(thumb?-step:step);
+        digitTarget.copy(centre).addScaledVector(right,digitOffset.dot(right)).addScaledVector(up,radius*Math.cos(angle))
+          .addScaledVector(forward,radius*Math.sin(angle)).sub(digitStart).normalize();
+        digitWorldQ.premultiply(digitSwing.setFromUnitVectors(digitDir.normalize(),digitTarget));
+        this.remember(bone);
+        bone.parent.matrixWorld.decompose(matrixPosition,parentRotation,matrixScale);
+        bone.quaternion.copy(parentRotation.invert().multiply(digitWorldQ));
+        bone.updateWorldMatrix(false,false);
       }
     }
   }

@@ -1,115 +1,178 @@
-// 场景 8：深夜 · 工作台 —— 全作情感核心（方案第七节）
-// 白天解决问题时的开心是真的，夜里用忙碌转移难过也是真的。
-// 规则：不解释、不展开；没有"安慰"选项；他开不开口，取决于你愿不愿意安静地坐着。
-// 第三次"原因"：东西坏了，总能找到原因。人好像不太一样。
-// 屏幕上那个光标在闪的文档，这里不说明（它是黎明时桌上那封信）。
+// 6 月 13 日凌晨。复核会散了，回到修理间。全作情感核心：不解释、没有安慰选项；
+// 他开不开口，取决于你愿不愿意安静地坐着。
+// 他在打字机上写的东西，取决于第 5 章那三秒：
+//   挡枪（lost_left_eye）  → 给二十七个工友的信，和一张给你的路图
+//   拔枪（brum_killed）    → 一份口供：开枪的人写成了他自己
+//   没动（brum_hero_hand） → 左手一根手指，敲给二十七个工友的信
+// 三个版本的 silence 节点共用同一套动作，只有他说的话不同。
+
+const actions = [
+  { id: 'sit', text: '在他旁边坐下' },
+  {
+    id: 'water',
+    text: '递一杯热水',
+    if: ['sneezed'],
+    set: { noticed_raincoat: true },
+    say: [
+      ['narr', '你倒了一杯热水，放在他手边。'],
+      ['hero', '……谢谢。'],
+      ['narr', '他捧着杯子，没有喝，就那么捧着。']
+    ]
+  },
+  {
+    id: 'cables',
+    text: '把散乱的回执按工号排好',
+    say: [
+      ['narr', '你把二十七张回执按工号分好，缺角的那张摆在最上面。'],
+      ['narr', '打字机声停了一下，又响起来。']
+    ]
+  },
+  {
+    id: 'sea',
+    text: '看窗外的运河',
+    say: [
+      ['narr', '窗外的渠水被煤栈窗灯切成一段段。拖绳轻轻碰着砖岸。'],
+      ['narr', '远处，两条窄驳的尾灯正慢慢靠进船坞。']
+    ]
+  },
+  { id: 'leave', text: '回沙发上去' }
+];
+
+const silence = (speech, after, pauseLine = ['narr', '他敲键盘的手，停了下来。']) => ({
+  system: 'silence',
+  intro: ['narr', '他没有回头。'],
+  actions,
+  pauseLine,
+  speech,
+  after,
+  leaveLabel: '离开',
+  done_leave: 'leave_end',
+  done_stay: 'stay_end'
+});
+
+const ANY = ['lost_left_eye', 'brum_killed', 'brum_hero_hand'];
 
 export default {
   id: 's08_night',
-  title: '深夜 · 工作台',
+  title: '6 月 13 日凌晨 · 打字机旁',
   mood: 'night',
   music: 'night', // 声音：主旋律钢琴慢版
   indoor: true,
   spawn: 'spawn_sofa', // 3D：在沙发上醒来
   cast: {
-    hero: [{ at: 'npc_hero_desk', anim: 'type' }] // 背对你坐在电脑前打字
+    hero: [{ at: 'npc_hero_desk', anim: 'type' }] // 背对你坐在打字机前
   },
   start: 'n1',
   nodes: {
     n1: {
       say: [
-        ['narr', '回到小木屋，他给你倒了一杯热水。'],
-        ['narr', '真的只有热水。'],
-        ['hero', '沙发归你。被子在柜子里，有点潮，凑合一下。'],
-        ['narr', '你裹着有点潮的被子，听着外面的风，不知不觉睡着了。']
+        ["narr", "六月十三日凌晨。{heroName}带你回修理间，给你倒了杯茶。你把杯沿贴在右嘴角，分三口才喝下一口。他等你放稳了才开口。", { if: ['lost_left_eye'] }],
+        ["narr", "六月十三日凌晨。{heroName}带你回修理间。你把大衣挂到门后，右边的口袋空空地垂着。他看了那个口袋一眼，没说什么。", { if: ['brum_killed'] }],
+        ["narr", "六月十三日凌晨。{heroName}带你回修理间。门是他用肩膀顶开的，右手还吊在胸前。", { if: ['brum_hero_hand'] }],
+        ["narr", "六月十三日凌晨。{heroName}带你回修理间。", { ifNot: ANY }],
+        ["narr", "你的袖口湿了一截，一路都没干。他没问。", { if: ['brum_v_killed'] }],
+        ["hero", "我有封信要写。你睡沙发，还是从前那条毯子。"]
       ],
       next: 'n2'
     },
     n2: {
       say: [
-        ['narr', '醒来的时候，不知道几点了。风停了一大半。'],
-        ['narr', '窗外，全镇都黑着。'],
-        ['narr', '只有屋子另一头，工作台那边，还亮着一盏灯。']
+        ["narr", "你被打字机铃惊醒。起身时忘了看左边，膝盖撞上矮凳。你扶正它，转头重新量了一遍矮凳到墙的距离。", { if: ['lost_left_eye'] }],
+        ["narr", "你梦见秤房。醒来的时候，右手已经伸进了空口袋。", { if: ['brum_killed'] }],
+        ["narr", "打字机响一下，停很久，再响一下。你是被那些停顿吵醒的。", { if: ['brum_hero_hand'] }],
+        ["narr", "你被打字机铃惊醒。", { ifNot: ANY }],
+        ["narr", "桌边一盏灯亮着。"]
       ],
       next: 'look'
     },
 
     look: {
       hub: true,
-      sfx: 'typing', // 声音：他在敲键盘（沉默那一段他停手时，键盘声也停）
+      sfx: 'typing', // 声音：打字机（沉默那一段他停手时，打字机声也停）
       say: [
-        ['narr', '他坐在电脑前，背对着你。'],
-        ['narr', '信号早就好了。屏幕上开着好几个窗口：一份日志，一张图，还有一个光标在闪的文档。']
+        ["narr", "他把白纸卷进打字机，旁边的透光抄图板上压着两本钟簿。右手打字，左手按着七年前那张蓝联的折痕。", { if: ['lost_left_eye'] }],
+        ["narr", "他把白纸卷进打字机。纸头印着警署的公文格子。他打得很快，像怕自己停下来。", { if: ['brum_killed'] }],
+        ["narr", "他用左手一根手指敲键。右手搁在桌上，纱布底下的手指弯不过来。修了一半的钟摆在旁边，摆锤垂着。", { if: ['brum_hero_hand'] }],
+        ["narr", "他把白纸卷进打字机，旁边压着那张蓝联。", { ifNot: ANY }]
       ],
-      backSay: [['narr', '键盘声很轻。一下，一下。']],
-      choices: [{ text: '走过去', goto: 'night' }]
-    },
-    screen: {
-      set: { noticed_route: true },
-      say: [
-        ['narr', '日志一行一行，全是"正常"。没什么可看的了。'],
-        ['narr', '那张图，是一张手画的路线图。从镇口出发，往你明天要走的方向。'],
-        ['narr', '哪里有坡，哪里能歇脚，哪里的路被风刮坏了要绕开，都标着。'],
-        ['narr', '他还在一点一点往上添。'],
-        ['narr', '你没有出声。']
+      backSay: [['narr', '打字机声很轻。一下，一下。']],
+      choices: [
+        { text: '走过去', goto: 'night', ifNot: ['brum_killed', 'brum_hero_hand'] },
+        { text: '走过去', goto: 'night_shot', if: ['brum_killed'] },
+        { text: '走过去', goto: 'night_hand', if: ['brum_hero_hand'] }
       ]
     },
 
-    night: {
-      system: 'silence',
-      intro: ['narr', '他没有回头。'],
-      actions: [
-        { id: 'sit', text: '在他旁边坐下' },
-        {
-          id: 'water',
-          text: '递一杯热水',
-          if: ['sneezed'],
-          set: { noticed_raincoat: true },
-          say: [
-            ['narr', '你倒了一杯热水，放在他手边。'],
-            ['hero', '……谢谢。'],
-            ['narr', '他捧着杯子，没有喝，就那么捧着。']
-          ]
-        },
-        {
-          id: 'cables',
-          text: '帮他理一理桌上的线',
-          say: [
-            ['narr', '你把桌上缠在一起的线一根一根理开，卷好。'],
-            ['narr', '键盘声停了一下，又响起来。']
-          ]
-        },
-        {
-          id: 'sea',
-          text: '看窗外的海',
-          say: [
-            ['narr', '窗外的海很黑。浪一阵一阵的，比白天温柔多了。'],
-            ['narr', '远处，两条船的灯正慢慢靠进港口。']
-          ]
-        },
-        { id: 'leave', text: '回沙发上去' }
-      ],
-      pauseLine: ['narr', '他敲键盘的手，停了下来。'],
-      speech: [
-        ['hero', '白天修好的时候，是真的挺开心的。', 4000],
-        ['hero', '东西坏了，总能找到原因。', 4500],
-        ['hero', '人好像不太一样。', 7000],
-        ['hero', '你去睡吧。我再弄一会儿。', 4000]
-      ],
-      after: [
-        ['narr', '他没再说话。你也没有。'],
-        ['narr', '海浪声。屏幕的光。'],
-        ['narr', '键盘声又响了起来，很慢。']
-      ],
-      leaveLabel: '离开',
-      done_leave: 'leave_end',
-      done_stay: 'stay_end'
+    // ---- 打字机旁的纸（每个版本一张） ----
+    screen: {
+      set: { noticed_route: true },
+      say: [
+        ["narr", "第一张纸写给二十七个工友。他把当年送薪袋的那一趟路、谁收了钱、谁看见了，都用第一人称写了一遍。落款那行没有空着。"],
+        ["narr", "另有一张给你的路图。沿街扶手、换侧的路沿、可以歇脚的店，都标在了纸的右半边。你没有把它折起来。", { if: ['lost_left_eye'] }]
+      ]
     },
+    screen_shot: {
+      set: { noticed_confession: true },
+      say: [
+        ["narr", "你看见第一行：「四月十一日，在灰闸秤房向斯拉特开枪的人，是我。」"],
+        ["narr", "下面写着开枪的人站在哪里、隔着几步、枪从哪个口袋里拿出来。写的是你站的地方，你的口袋。"],
+        ["narr", "签名那一栏，打的是他自己的名字。"]
+      ]
+    },
+    screen_hand: {
+      set: { noticed_onefinger: true },
+      say: [
+        ["narr", "第一张纸写给二十七个工友。错字很多。每个错字都用 x 盖掉重打，没有一处用笔改。"],
+        ["narr", "底下压着一张修理单。客户一栏写着你的名字：「怀表一只。等我手好。」"]
+      ]
+    },
+
+    // ---- 沉默 ----
+    night: silence(
+      [
+        ['hero', '把那张蓝联交出来的时候，我盼你揍我一顿。', 4000],
+        ['hero', '那样我就能算还了。', 4500],
+        ['hero', '结果是你替我挨了那一下。', 6000],
+        ['hero', '……你去睡吧。我再弄一会儿。', 4000]
+      ],
+      [
+        ['narr', '他没再说话。你也没有。'],
+        ['narr', '闸水声。台灯下的一叠复写纸。'],
+        ['narr', '打字机声又响了起来，很慢。']
+      ]
+    ),
+    night_shot: silence(
+      [
+        ['hero', '验尸庭说你是自卫。我信。', 4500],
+        ['hero', '可要是哪天，有人不信了——', 6000],
+        ['hero', '开枪的是我。你记住。', 6500],
+        ['hero', '……去睡吧。', 4000]
+      ],
+      [
+        ['narr', '他把那张纸从打字机里抽出来，对折，再对折。'],
+        ['narr', '闸水声。台灯下，打字机空着。'],
+        ['narr', '他就那么坐着，手按在叠好的纸上。']
+      ]
+    ),
+    night_hand: silence(
+      [
+        ['hero', '别看我的手。', 4000],
+        ['hero', '那一秒你要是动了，躺在秤盘边上的就是你。', 6000],
+        ['hero', '我宁可是这只手。', 6500],
+        ['hero', '……就是钟得慢点修了。你去睡吧。', 4500]
+      ],
+      [
+        ['narr', '他没再说话。你也没有。'],
+        ['narr', '闸水声。修了一半的钟，摆锤还垂着。'],
+        ['narr', '那根手指又落在键上。一下。很久。又一下。']
+      ],
+      ['narr', '那根手指停在键上，没有按下去。']
+    ),
 
     leave_end: {
       say: [
         ['hero', '嗯，晚安。'],
-        ['narr', '他没有回头。键盘声又响了起来。'],
+        ['narr', '他没有回头。打字机声又响了起来。'],
         ['narr', '你回到沙发上，躺了很久，才又睡着。']
       ],
       end: 's09_daybreak'
@@ -126,6 +189,8 @@ export default {
   },
 
   hotspots: [
-    { id: 'screen', anchor: 'hs_screen', label: '看看他的屏幕', goto: 'screen', once: true }
+    { id: 'screen', anchor: 'hs_screen', label: '看看打字机旁的纸', goto: 'screen', once: true, ifNot: ['brum_killed', 'brum_hero_hand'] },
+    { id: 'screen_shot', anchor: 'hs_screen', label: '看看打字机里那张纸', goto: 'screen_shot', once: true, if: ['brum_killed'] },
+    { id: 'screen_hand', anchor: 'hs_screen', label: '看看打字机旁的纸', goto: 'screen_hand', once: true, if: ['brum_hero_hand'] }
   ]
 };

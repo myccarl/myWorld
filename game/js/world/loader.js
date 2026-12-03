@@ -21,7 +21,7 @@
 //   贴图缺了就跳过，不影响游戏。
 
 import * as THREE from 'three';
-import { tuneMaterial } from './realism.js';
+import { lookName, tuneMaterial } from './realism.js';
 import { finishTownSurfaces, loadCoastTextures } from './coast_surface.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; // 压缩过的 glb（tools/compress_glb.mjs）要用它解压
@@ -68,20 +68,64 @@ function toLambert(m, cache) {
   return l;
 }
 
+// The low-tier conversion above keeps albedo and emissive textures. Don't
+// decode full normal/metal/roughness images just to throw them away. A material
+// shared with even one authored PBR node must retain its original textures.
+function townLambertTextures(parser) {
+  return { name: 'townLambertTextures', beforeRoot() {
+    const doc=parser.json, physical=new Set();
+    function visit(index, inherited) {
+      const node=doc.nodes[index], mesh=doc.meshes?.[node.mesh];
+      const pbr=inherited || node.extras?.pbr || mesh?.extras?.pbr;
+      if(mesh)for(const primitive of mesh.primitives) {
+        if(pbr || primitive.extras?.pbr)physical.add(primitive.material);
+      }
+      for(const child of node.children??[])visit(child,pbr);
+    }
+    for(const scene of doc.scenes)for(const node of scene.nodes??[])visit(node,scene.extras?.pbr);
+    for(const [index,material] of (doc.materials??[]).entries()){
+      if(physical.has(index))continue;
+      delete material.normalTexture;
+      delete material.occlusionTexture;
+      if(material.pbrMetallicRoughness)delete material.pbrMetallicRoughness.metallicRoughnessTexture;
+    }
+  }};
+}
+
 export async function loadWorld(url, { onProgress, lambert = true, castShadow = false, receiveShadow = false, architectureShadows = false, dress = null } = {}) {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [gltf,coastTextures]=await Promise.all([
-    loader.loadAsync(url,e=>{if(onProgress&&e.total)onProgress(e.loaded/e.total);}),
-    !lambert && /(?:^|\/)town\.glb(?:[?#]|$)/.test(url) ? loadCoastTextures() : null
+  const town=/(?:^|\/)town\.glb(?:[?#]|$)/.test(url);
+  const oldStreet=town && lookName()==='foundry';
+  const townLoader=town&&lambert
+    ? new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(townLambertTextures)
+    : loader;
+  const [gltf,coastTextures,wear,fittings,quaySurface]=await Promise.all([
+    townLoader.loadAsync(url,e=>{if(onProgress&&e.total)onProgress(e.loaded/e.total);}),
+    !lambert && town ? loadCoastTextures() : null,
+    oldStreet ? new THREE.TextureLoader().loadAsync('assets/shore/old_street_wear.webp?layout=2').catch(()=>null) : null,
+    oldStreet ? loader.loadAsync('assets/shore/old_street_fittings.glb').catch(()=>null) : null,
+    oldStreet ? new THREE.TextureLoader().loadAsync('assets/shore/towpath_surface.webp').catch(()=>null) : null
   ]);
-  return processWorld(gltf.scene, {lambert,castShadow,receiveShadow,architectureShadows,coastTextures,dress});
+  if(wear){wear.flipY=false;wear.anisotropy=2;}
+  const map=processWorld(gltf.scene, {lambert,castShadow,receiveShadow,architectureShadows,
+    coastTextures:wear ? {...coastTextures,streetWear:wear} : coastTextures,dress});
+  if(fittings && map.district){
+    fittings.scene.traverse(o=>{if(o.isMesh)o.receiveShadow=receiveShadow;});
+    map.root.add(fittings.scene);
+  }
+  if(quaySurface && map.district){
+    quaySurface.flipY=false;quaySurface.colorSpace=THREE.SRGBColorSpace;quaySurface.anisotropy=2;
+    map.quaySurface=quaySurface;
+  }
+  return map;
 }
 
 export function processWorld(root, { lambert = true, castShadow = false, receiveShadow = false, architectureShadows = false, coastTextures = null, dress = null } = {}) {
   root.updateMatrixWorld(true);
   const tideProfile=finishTownSurfaces(root,coastTextures,!lambert);
   // 合并之前改动地图（风格化版：每栋房子的颜色、补窗户，见 house_dress.js）
-  if (dress) { try { dress(root); } catch (e) { console.warn('[地图] 装扮失败，跳过', e); } }
+  let trim;
+  if (dress) { try { trim=dress(root); } catch (e) { console.warn('[地图] 装扮失败，跳过', e); } }
   const anchors = {
     hotspots: new Map(), zones: new Map(), spawns: new Map(), npcs: new Map(),
     colliders: [], windows: new Map(), sits: new Map(), cams: new Map(),
@@ -90,6 +134,8 @@ export function processWorld(root, { lambert = true, castShadow = false, receive
     oldTrees: [] // 原来的卡通树（"Northern windbreaks"）：不显示，trees.js 读它的树干位置换成 EZ-Tree 的树（R4）
   };
   const matCache = new Map();
+  const districtMeshes = [];
+  let district = null;
   const staticMeshes = [];
   const keepMeshes = []; // 显示但不合并：win_、water_、dyn_、hs_ 下面的网格
   const remove = [];
@@ -111,7 +157,13 @@ export function processWorld(root, { lambert = true, castShadow = false, receive
 
     const tag = tagOf(o, root);
     const kind = tag && tag.prefix;
-    if (kind === 'zone_' || kind === 'col_') {
+    if(o.userData.greylockSection){
+      // Already batched in the GLB. Keep the district out of the original
+      // shoreline/plant cache, but give it to physics after cache selection.
+      if(o.userData.greylockSection==='bank')district=o.userData;
+      if(o.userData.greylockSection!=='signs')districtMeshes.push(o);
+      keepMeshes.push(o);
+    } else if (kind === 'zone_' || kind === 'col_') {
       const b = new THREE.Box3().setFromObject(o);
       if (kind === 'zone_') anchors.zones.set(tag.owner.name, b);
       else anchors.colliders.push(b);
@@ -197,10 +249,10 @@ export function processWorld(root, { lambert = true, castShadow = false, receive
   root.traverse((o) => { if (o.isMesh) meshesAfter++; });
 
   return {
-    root,
+    root,trim,
     anchors,
     walkables,
-    tideProfile,
+    tideProfile, district, districtMeshes,
     lightmapped: lmGroups,
     stats: { meshesBefore, meshesAfter }
   };
@@ -212,31 +264,84 @@ const GI_STRENGTH = 16;
 const GI_ENV_MUL = 0.3;
 
 // GI 占用 Three.js 的 lightMap。小屋的夜图共用它的 UV，在同一间接漫反射阶段独立叠加。
-function addNightLightmap(material, texture, intensity) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.hutNightMap = { value: texture };
-    shader.uniforms.hutNightIntensity = intensity;
-    shader.fragmentShader = `uniform sampler2D hutNightMap;
+function patchBakedLight(material, packed, night, nightIntensity) {
+  if (!packed && !night) return;
+  const previous=material.onBeforeCompile;
+  const key=material.customProgramCacheKey();
+  material.onBeforeCompile = (shader,renderer) => {
+    previous.call(material,shader,renderer);
+    if (packed) {
+      // Both slots point at the same texture and UV transform. Three still
+      // updates aoMapIntensity normally. With GI disabled sample alpha directly.
+      const aoChunk=THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r','bakedAO');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`
+        #ifdef USE_AOMAP
+          #ifdef USE_LIGHTMAP
+            float bakedAO = lightMapTexel.a;
+          #else
+            float bakedAO = texture2D(aoMap,vAoMapUv).a;
+          #endif
+        #endif
+        ${aoChunk}`);
+    }
+    if (night) {
+      shader.uniforms.hutNightMap = { value: night };
+      shader.uniforms.hutNightIntensity = nightIntensity;
+      shader.fragmentShader = `uniform sampler2D hutNightMap;
 uniform float hutNightIntensity;
 ${shader.fragmentShader}`.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
 #if defined( USE_LIGHTMAP ) && defined( RE_IndirectDiffuse )
   irradiance += texture2D( hutNightMap, vLightMapUv ).rgb * hutNightIntensity;
 #endif`);
+    }
   };
-  material.customProgramCacheKey = () => 'gi-with-night';
+  material.customProgramCacheKey = () => key+'|baked:'+Number(packed)+':'+Number(!!night);
 }
 
-export async function applyLightmaps(groups) {
+export async function applyLightmaps(groups, {mobile=false, prepare=null, groupReady=null, rigid=null}={}) {
   const out = {};
+  // Prepare the final per-mesh material instances before showing the town.
+  // The mobile palette can now be applied once, even on a slow connection.
+  const originalEnv=new WeakMap();
+  if(prepare){
+    for(const meshes of groups.values())for(const m of meshes){
+      m.material=m.material.clone();
+      originalEnv.set(m.material,m.material.envMapIntensity??1);
+    }
+    prepare();
+  }
   const loader = new THREE.TextureLoader();
   const load1 = (url) => new Promise((res) => loader.load(url, (t) => res(t), undefined, () => res(null)));
   // 先读压缩过的 .webp（tools 里转好的，GI 无损、AO 和夜图 92 质量），没有再读 Codex 交的原始 .png
   const load = async (base) => (await load1(base + '.webp')) || load1(base + '.png');
-  for (const [name, meshes] of groups) {
+  const bitmaps=mobile && typeof createImageBitmap==='function'
+    ? new THREE.ImageBitmapLoader().setOptions({premultiplyAlpha:'none',colorSpaceConversion:'none',imageOrientation:'none'}) : null;
+  async function mobileAtlas(name){
+    if(!bitmaps || !['street','dock','hut','storm','nature'].includes(name))return null;
+    try{
+      const image=await bitmaps.loadAsync(`assets/mobile-light/${name}.webp`);
+      const texture=new THREE.Texture(image);
+      texture.name=name+' baked GI + AO';texture.needsUpdate=true;
+      return texture;
+    }catch{return null;}
+  }
+  async function loadGroup(name){
     const prefix = `assets/lightmaps/${name}_`;
+    const packed=await mobileAtlas(name);
     const [ao, gi, night] = await Promise.all([
-      load(prefix + 'ao'), load(prefix + 'gi'), NIGHT_MAPS.has(name) ? load(prefix + 'night') : null
+      packed || load(prefix + 'ao'), packed || load(prefix + 'gi'),
+      NIGHT_MAPS.has(name) ? (packed ? load1('assets/mobile-light/hut_night.webp').then(t=>t||load(prefix+'night')) : load(prefix+'night')) : null
     ]);
+    return {packed,ao,gi,night,prefix};
+  }
+  // Overlap the next region's transfer with this region's decode/material
+  // setup, without filling every phone connection with nonlocal lightmaps.
+  const ordered=[...groups];
+  let upcoming=ordered.length?loadGroup(ordered[0][0]):null;
+  for(let i=0;i<ordered.length;i++){
+    const [name,meshes]=ordered[i],current=upcoming;
+    if(i+1<ordered.length)upcoming=loadGroup(ordered[i+1][0]);
+    const {packed,ao,gi,night,prefix}=await current;
     if (!ao && !gi && !night) { console.warn(`[烘焙光照] 没有找到 ${prefix}*.png`); continue; }
     for (const t of [ao, gi, night]) if (t) { t.channel = 1; t.flipY = false; }
     if (gi) gi.colorSpace = THREE.SRGBColorSpace;
@@ -244,17 +349,31 @@ export async function applyLightmaps(groups) {
     const nightIntensity = { value: 0 };
     const mats = new Set();
     const baseEnv = new Map();
+    const shared=new WeakMap();
     for (const m of meshes) {
-      // 每个物体单独一份材质（同一材质的其他物体不受影响）
-      m.material = m.material.clone();
-      if (ao) { m.material.aoMap = ao; m.material.aoMapIntensity = 1; }
+      // Identical rigid surfaces in this atlas use the very same uniforms.
+      // Keep separate instances for independent props, house palettes and
+      // other lightmap regions (each region owns its own WeakMap).
+      if(!prepare){
+        const src=m.material,pooled=rigid?.has(m);
+        if(pooled&&shared.has(src)){m.material=shared.get(src);continue;}
+        m.material=src.clone();
+        if(pooled)shared.set(src,m.material);
+      }
+      if (ao) {
+        m.material.aoMap = ao;
+        // Outdoor painted plaster needs some sky fill even in the darkest
+        // atlas texels. Other materials retain their original baked response.
+        const plaster=mobile && name==='street' && m.material.userData.stylized && /^plaster_wall_/.test(m.material.name);
+        m.material.aoMapIntensity = plaster ? .57 : 1;
+      }
       if (gi || night) {
         m.material.lightMap = gi || night;
         m.material.lightMapIntensity = gi ? GI_STRENGTH : 0;
       }
       // 有反弹光的表面：天空环境光减到 30%，让烘焙的反弹光来提供明暗和颜色（不然被均匀的环境光盖住，看不出来）
-      if (gi) { baseEnv.set(m.material, m.material.envMapIntensity ?? 1); m.material.envMapIntensity = (m.material.envMapIntensity ?? 1) * GI_ENV_MUL; }
-      if (gi && night) addNightLightmap(m.material, night, nightIntensity);
+      if (gi) { const strength=originalEnv.get(m.material)??m.material.envMapIntensity??1; baseEnv.set(m.material,strength);m.material.envMapIntensity=strength*GI_ENV_MUL; }
+      patchBakedLight(m.material, !!packed, gi && night, nightIntensity);
       m.material.needsUpdate = true;
       mats.add(m.material);
     }
@@ -273,6 +392,7 @@ export async function applyLightmaps(groups) {
         if (!gi) for (const mt of mats) mt.lightMapIntensity = nightIntensity.value;
       } : null
     };
+    if(groupReady)groupReady(out[name],out);
     console.log(`[烘焙光照] ${name}：${meshes.length} 个物体${ao ? '，AO' : ''}${gi ? '，GI' : ''}${night ? '，夜间灯光' : ''}`);
   }
   return out;

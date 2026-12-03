@@ -46,6 +46,27 @@ export const TIMES = {
   }
 };
 export const TIME_ORDER = ['dawn', 'day', 'noon', 'afternoon', 'dusk', 'storm', 'night', 'daybreak'];
+// Keep the warm horizon where light passes through soot, with colder cloud
+// overhead. Fog starts beyond the stopping distance of a moving bicycle.
+const industrySky = {
+  dawn:      [0x485760,0xa79c87,0x989c99,0x525c60,0xc9b599,.85,.85,11,.84],
+  day:       [0x50616b,0xb4b3a7,0xa6adaa,0x55636a,0xd5c9aa,1.05,.91,16,.93],
+  noon:      [0x62727a,0xc2beb0,0xb7bfbb,0x657078,0xded6bf,1.25,.84,18,.98],
+  afternoon: [0x4d606c,0xb2aa94,0xa0a5a1,0x525d65,0xd9bd99,1.12,.86,14,.93],
+  dusk:      [0x3f4d58,0x9a8979,0x8f8278,0x404c54,0xd6a17a,.86,.87,12,.90],
+  storm:     [0x34444c,0x818b89,0x89938f,0x434e54,0xb4c1c0,.65,1,10,.72],
+  night:     [0x182127,0x333b3d,0x344044,0x182127,0x9baeb6,.32,.89,13,.75],
+  daybreak:  [0x4e5c64,0xa9a590,0xa3a49b,0x59666a,0xcfc3a5,.93,.87,12,.87]
+};
+function industrialTime(name) {
+  const [skyTop,skyHorizon,cloudLit,cloudShade,sun,sunI,cloudCover,fogNear,fogFar]=industrySky[name];
+  const night=name==='night';
+  const haze=new THREE.Color(skyHorizon).lerp(new THREE.Color(cloudShade), night ? .24 : .43);
+  return {...TIMES[name],skyTop,skyHorizon:haze,haze,cloudLit,cloudShade,sun,sunI,cloudCover,fogNear,fogFar,
+    hemiSky:night ? 0x71838d : 0xd6d9d1, hemiGround:night ? 0x353938 : 0x79746a,
+    hemiI:night ? .84 : 1.38, sea:night ? 0x182024 : 0x344444, stars:night ? .13 : 0,
+    gi:night ? .06 : TIMES[name].gi*.88, bloom:night ? .44 : .045};
+}
 const DURATION = 3;
 
 // cloudLit / cloudShade：云的受光面和背光面颜色；cloudCover：云量（0 晴到 1 满天阴云，风暴用阴天照片）
@@ -71,7 +92,7 @@ const smooth = (x) => x * x * (3 - 2 * x);
 // 云来自两张 Poly Haven 的天空全景（CC0，assets/sky/，只取地平线以上）：
 //   clouds_day：晴间多云——从照片里把"白的部分"当成云的形状，明暗当成云的体积，按时段的颜色重新上色；
 //   clouds_overcast：阴天——云量（cloudCover）接近 1 时（风暴）换成它。云慢慢飘。
-function makeSky(radius) {
+function makeSky(radius,foundry) {
   const loader = new THREE.TextureLoader();
   const tex = (url) => { const t = loader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; };
   const mat = new THREE.ShaderMaterial({
@@ -121,7 +142,10 @@ function makeSky(radius) {
           float shade = mix(shadeDay, shadeOver, k);
           vec3 cc = mix(cloudShade, cloudLit, shade);
           cc += sunColor * pow(s, 8.0) * 0.35 * glow * (1.0 - k); // 靠近太阳的云边亮一点
-          float fadeLow = smoothstep(0., 0.095, d.y);             // 贴近地平线的云淡进雾里
+          float fadeLow = smoothstep(0., ${foundry ? '.24' : '.095'}, d.y);
+          ${foundry ? `// Strata above the works follow the drifting cloud field.
+          float veil=texture2D(cloudsOver,vec2(uv.x+.19,clamp(h*1.8+.07,.02,.98))).g;
+          c*=1.-(1.-smoothstep(.025,.24,h))*.16*(1.-veil);` : ''}
           c = mix(c, cc, shape * fadeLow * mix(0.95, 1.0, k));
         }
         gl_FragColor = vec4(c, 1.0);
@@ -160,8 +184,10 @@ function makeStars(radius, count = 500) {
 }
 
 export class Lighting {
-  constructor(world) {
+  constructor(world,{deferEnvironment=false}={}) {
     this.world = world;
+    this.deferEnvironment=deferEnvironment;
+    this.streetAir = 0;
     const { scene } = world;
     const r = world.q.far * 0.95;
 
@@ -171,16 +197,21 @@ export class Lighting {
       this.sun.castShadow = true;
       this.sun.shadow.mapSize.set(world.q.shadowMap, world.q.shadowMap);
       const c = this.sun.shadow.camera;
-      c.left = c.bottom = -22;
-      c.right = c.top = 22;
+      // On medium the single 1024 atlas is concentrated around the rider.
+      // Keep the high-tier outer coverage; all dimensions below use this width.
+      const half = world.qualityName === 'medium' ? 17 : 22;
+      c.left = c.bottom = -half;
+      c.right = c.top = half;
       c.near = 1;
       c.far = 120;
       this.sun.shadow.bias = -0.00022;
       this.sun.shadow.normalBias = .018;
       this.shadowRight = new THREE.Vector3();
       this.shadowUp = new THREE.Vector3();
+      this.lastShadowFocus = null;
+      this.shadowSpeed = 0;
     }
-    this.sky = makeSky(r);
+    this.sky = makeSky(r,world.foundry);
     this.stars = makeStars(r * 0.98);
     scene.add(this.hemi, this.sun, this.sun.target, this.sky, this.stars);
     scene.background = null;
@@ -188,9 +219,10 @@ export class Lighting {
 
     this.waters = []; // 海面材质（water_ 网格），颜色跟着时段变
     this.name = 'day';
-    this.cur = snapshot(TIMES.day);
-    this.from = snapshot(TIMES.day);
-    this.goal = snapshot(TIMES.day);
+    const initial=world.foundry ? industrialTime('day') : TIMES.day;
+    this.cur = snapshot(initial);
+    this.from = snapshot(initial);
+    this.goal = snapshot(initial);
     this.t = DURATION;
     this.apply();
   }
@@ -209,8 +241,8 @@ export class Lighting {
   setMood(name, instant = false) { this.setTime(name, instant); }
 
   setTime(name, instant = false) {
-    const t = TIMES[name] || TIMES.day;
     this.name = TIMES[name] ? name : 'day';
+    const t = this.world.foundry ? industrialTime(this.name) : TIMES[this.name];
     this.goal = snapshot(t);
     if (instant) {
       copySnap(this.cur, this.goal);
@@ -223,6 +255,13 @@ export class Lighting {
   }
 
   get transitioning() { return this.t < DURATION; }
+
+  startEnvironment(){
+    if(!this.deferEnvironment)return;
+    this.deferEnvironment=false;
+    this.world.env?.update(this.cur);
+    this.envAt=performance.now();
+  }
 
   // 写实模式下环境光一部分来自天空环境贴图，半球光调弱，不然整体发灰发平
   // 风格化：环境光多一些（阴影里也看得清颜色，不发黑），太阳不那么刺眼，雾近一点（远处淡进天色，有层次）
@@ -260,9 +299,10 @@ export class Lighting {
     this.stars.material.opacity = c.stars;
     if (this.onGI) this.onGI(c.gi); // 烘焙反弹光的强弱跟着时段（boot3d 接到 lights 上）
     // 写实模式：天空环境贴图跟着时段变（过渡中每 1 秒更新一次，手机上不卡）
-    if (this.world.env) {
+    if (this.world.env && !this.deferEnvironment) {
       const now = performance.now();
-      if (!this.transitioning || !this.envAt || now - this.envAt > 1000) { this.envAt = now; this.world.env.update(c); }
+      const interval=this.world.env.capture && this.world.frameTimer.ms<14?450:1000;
+      if (!this.transitioning || !this.envAt || now - this.envAt > interval) { this.envAt = now; this.world.env.update(c); }
     }
     this.stars.visible = c.stars > 0.01;
     for (const m of this.waters) m.color.copy(c.sea);
@@ -280,11 +320,19 @@ export class Lighting {
     }
     // 雾每帧按 fogScale 调整（镜头需要看远处时临时变淡）
     const fs = this.fogScale || 1;
-    this.world.scene.fog.near = this.cur.fogNear * fs * this.fogMul();
-    this.world.scene.fog.far = this.world.q.far * 0.9 * this.cur.fogFar * fs;
+    // A sheltered band along the old terraces. The cross streets, interiors
+    // and canal return smoothly to the wider district's normal visibility.
+    if(this.world.foundry && playerPos){
+      const margin=Math.min(playerPos.x+75,32-playerPos.x,12-Math.abs(playerPos.z),16-playerPos.y);
+      this.streetAir=THREE.MathUtils.smoothstep(margin,0,8);
+    }
+    const air=this.streetAir,far=this.world.q.far*.9*this.cur.fogFar;
+    this.world.scene.fog.near=THREE.MathUtils.lerp(this.cur.fogNear*this.fogMul(),8,air)*fs;
+    this.world.scene.fog.far=THREE.MathUtils.lerp(far,Math.min(far,90),air)*fs;
+    if(this.world.foundry)this.world.scene.fog.color.copy(this.cur.haze).multiplyScalar(1.-.21*air);
     // 闪电（weather.js 设置 flash）：叠加在当前光照上
     const f = this.flash || 0;
-    this.hemi.intensity = this.cur.hemiI * this.hemiScale() + f * 1.6;
+    this.hemi.intensity = this.cur.hemiI * this.hemiScale() + air*this.cur.gi*.25 + f * 1.6;
     this.sun.intensity = this.cur.sunI * this.sunScale() + f * 0.9;
     // 云慢慢飘（风暴时快）
     this.sky.material.uniforms.drift.value += dt * (this.name === 'storm' ? 0.0012 : 0.00025);
@@ -299,10 +347,26 @@ export class Lighting {
         // doorframes and feet stable as the follow camera travels down a lane.
         const right=this.shadowRight.set(this.cur.dir.z,0,-this.cur.dir.x).normalize();
         const up=this.shadowUp.crossVectors(this.cur.dir,right).normalize();
-        const step=44/this.sun.shadow.mapSize.x;
+        const medium=this.world.qualityName==='medium';
+        const shadow=this.sun.shadow;
+        const texel=(shadow.camera.right-shadow.camera.left)/shadow.mapSize.x;
+        // Follow in whole texels in light space. A 16-texel guard band on
+        // medium keeps the projected street geometry fixed over small movements.
+        const step=texel*(medium?16:1);
         for(const axis of [right,up]){
           const d=playerPos.dot(axis);
           target.addScaledVector(axis,Math.round(d/step)*step-d);
+        }
+        if(medium){
+          const depth=playerPos.dot(this.cur.dir);
+          target.addScaledVector(this.cur.dir,Math.round(depth/step)*step-depth);
+          const distance=this.lastShadowFocus?.distanceTo(playerPos)??Infinity;
+          if(!this.lastShadowFocus)this.lastShadowFocus=new THREE.Vector3();
+          this.lastShadowFocus.copy(playerPos);
+          if(distance>2)this.world.sunShadowDirty=true;
+          const speed=dt>0&&Number.isFinite(distance)?Math.min(12,distance/dt):0;
+          this.shadowSpeed=THREE.MathUtils.damp(this.shadowSpeed,speed,8,dt);
+          this.world.sunShadowHz=this.transitioning?30:this.shadowSpeed>2.8?30:this.shadowSpeed>.17?24:12;
         }
       }
       this.sun.position.copy(target).addScaledVector(this.cur.dir, 40);

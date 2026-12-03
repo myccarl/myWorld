@@ -9,7 +9,7 @@ import { landscapeComponents } from './trees.js';
 const FILES = ['rock_09', 'rock_moss_set_01', 'rock_moss_set_02'];
 const COUNT = { high: 70, medium: 45, low: 20 };
 
-export async function addRocks({ world, map, ocean }) {
+export async function addRocks({ world, map, ocean, instanceView }) {
   if (!ocean || !ocean.shore) return null;
   const S = ocean.shore;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -57,6 +57,7 @@ export async function addRocks({ world, map, ocean }) {
   // A boat needs a clear run between open water and the net-mending beach,
   // including the rotated bounding radius of each scan and the oar clearance.
   const reefs=spots.filter(({p,size})=>{
+    if(ocean.canal)return false; // Freight channels are dredged; the separate slag bank remains walkable.
     const nearestZ=THREE.MathUtils.clamp(p.z,40,53);
     return Math.hypot(p.x+26.7,p.z-nearestZ)>2.15+.72*size;
   });
@@ -77,6 +78,7 @@ export async function addRocks({ world, map, ocean }) {
       const list = placements.filter(s => s.model === mi);
       if (!list.length) continue;
       const im = new THREE.InstancedMesh(model.geo, model.mat, list.length);
+      const ranges=[];
       list.forEach((s,i) => {
         const k=s.size/model.width;
         sc.set(k,k*(field ? .72 : .91),k);
@@ -90,6 +92,10 @@ export async function addRocks({ world, map, ocean }) {
         pos.y-=model.height*sc.y*s.sink;
         q.setFromAxisAngle(up,s.rot);
         im.setMatrixAt(i,m4.compose(pos,q,sc));
+        if(field && instanceView && list.length>1){
+          if(!model.geo.boundingSphere)model.geo.computeBoundingSphere();
+          ranges.push({start:i,end:i+1,sphere:model.geo.boundingSphere.clone().applyMatrix4(m4)});
+        }
         if (field && model.height*sc.y*(1-s.sink)>.28) {
           const box=model.geo.boundingBox.clone().applyMatrix4(m4);
           const centre=box.getCenter(new THREE.Vector3());
@@ -98,6 +104,7 @@ export async function addRocks({ world, map, ocean }) {
         }
       });
       im.computeBoundingSphere();
+      if(ranges.length){im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);instanceView.add(im,ranges);}
       im.receiveShadow=true;
       im.name=(field?'field_rocks_':'rocks_')+mi;
       world.scene.add(im);

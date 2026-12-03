@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {staticFloorHeight} from './ground.js';
 
 // The eight stranded poles of the source map (glTF X/Z, metres). Positional
 // matching excludes the skiffs and bench that share these material batches.
@@ -44,9 +45,7 @@ export function dressStrand(root,beach,sand,grainMap) {
   const wood=new T.MeshStandardMaterial({name:'Bleached driftwood',map:grainMap??grain?.map??null,vertexColors:true,roughness:.88,metalness:0});
   const mineral=new T.MeshStandardMaterial({name:'Shell and shingle',vertexColors:true,roughness:.77,metalness:0,side:T.DoubleSide});
   const ray=new T.Raycaster(),down=V(0,-1,0);
-  function floor(x,z){
-    ray.set(V(x,1.2,z),down);return ray.intersectObject(sand,false)[0]?.point.y??0;
-  }
+  const floor=staticFloorHeight([sand],1.2,0);
   let seed=73021;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
   const indirect=new T.Vector2();
   function data(){return {p:[],c:[],uv:[],uv1:[],idx:[]};}

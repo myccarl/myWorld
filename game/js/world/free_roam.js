@@ -1,12 +1,18 @@
+import {DockBoarding} from './dock_boarding.js';
+import {bindHoldButton} from './input.js';
+import {YardSparring} from './yard_sparring.js';
+import {waterColumnTop} from './greylock_waterway.js';
+import { eatPose, washPose, sleepPose, mealDuration, showerDuration, sleepDuration } from './home_routines.js';
+import { BalloonFlight } from './balloon_flight.js';
 import {captureRoam,restoreRoam} from './roam_checkpoint.js';
 import { PocketChart } from './pocket_chart.js';
 import { BoatWake } from './boat_wake.js';
 import * as T from 'three';
 import { bicycle, rowboat, balloon, handProp, harbourWood, washStall, cabinBed } from './leisure_models.js';
 import { RoamVitals, DAY_PHASES, PERIOD } from './roam_vitals.js';
-import { loadRoamVitals, saveRoamVitals, getSetting } from '../state.js';
+import { loadRoamVitals, saveRoamVitals, getFlag, getSetting } from '../state.js';
 import { ContactPose } from './leisure_pose.js';
-import { BicycleDrive, RowboatDrive } from './ride_controls.js';
+import { advanceDrive, BicycleDrive, RowboatDrive } from './ride_controls.js';
 import { BicycleContact, BackingSteps } from './bicycle_contact.js';
 import { HarbourLife } from './harbour_life.js';
 import { FishingNet } from './fishing_net.js';
@@ -15,11 +21,11 @@ import { BeachKite } from './beach_kite.js';
 import { LighthouseEncounter } from './lighthouse_encounter.js';
 
 const phaseNames={day:'上午',noon:'午间',afternoon:'午后',dusk:'黄昏',night:'深夜',dawn:'清晨'};
-const STOPS={bike:{name:'海湾车棚',point:[-14,0,24.5]},boat:{name:'渔港栈桥',point:[-10.8,.60,53.7]},
+const STOPS={bike:{name:'煤栈车棚',point:[-14,0,24.5]},boat:{name:'灰闸货埠',point:[-10.8,.60,53.7]},
   balloon:{name:'草地起球点',point:[-16,0,14.2]}};
 const HOME={bike:[-13.8,.03,22.5],boat:[-12.9,-.6,53.7],balloon:[-18.4,0,14.2]};
 const NAMES={bike:'自行车',boat:'手划艇',balloon:'热气球',water:'喝水',coffee:'喝咖啡',smoke:'抽烟',meal:'吃饭',shower:'洗澡',sleep:'睡觉'};
-const SERVICE_NAMES={meal:'旧街杂货店',shower:'小屋淋浴间',sleep:'小屋床铺'};
+const SERVICE_NAMES={meal:'玛莎杂货铺',shower:'小屋淋浴间',sleep:'小屋床铺'};
 const climateCast = (quiet,mailWaiting) => ({
   granny:[{at:'npc_granny_shop',anim:'idle'}],
   fisherman:[{at:quiet?'npc_granny_shop':'sit_bench_beach',offset:quiet?[-2,0,.6]:[3.4,0,-1.8],anim:'idle'}],
@@ -80,32 +86,29 @@ export class FreeRoam {
     this.wake=new BoatWake(ocean);
     this.puffs=Array.from({length:7},()=>{const puff=new T.Sprite(new T.SpriteMaterial({map:this.puffMap ||= smokeTexture(),color:0xc9c6bd,transparent:true,depthWrite:false}));
       puff.visible=false;this.root.add(puff);return puff;});
-    this.fwd=vec();this.right=vec();this.tmp=vec();this.target=vec();this.pole=vec();
+    this.fwd=vec();this.right=vec();this.rideDirection=vec();this.tmp=vec();this.target=vec();this.pole=vec();
     this.phase=0;this.ride=null;this.action=null;this.active=false;
     this.touchControls=window.matchMedia('(pointer: coarse)');
+    this.spar=new YardSparring(this);
     this.panel=$('#leisure');this.menu=$('#leisureOptions');this.status=$('#leisureStatus');this.detail=$('#leisureDetail');
     this.chart=new PocketChart(this);
     this.oldInteract=input.onInteract;
     const helpButton=this.input.el.interactBtn;
-    helpButton.addEventListener('pointerdown',e=>{
-      if(!this.available()||!this.menu.hidden||this.ride||this.beacon.age(this)>=0)return;
-      if(this.action!=='braceLamp'&&(this.action||this.nearest()!=='beacon'))return;
-      helpButton.setPointerCapture(e.pointerId);this.beacon.held=true;
+    const releaseLamp=bindHoldButton(helpButton,()=>{
+      if(!this.available()||!this.menu.hidden||this.ride||this.beacon.age(this)>=0)return false;
+      if(this.action!=='braceLamp'&&(this.action||this.nearest()!=='beacon'))return false;
+      this.beacon.held=true;
       if(!this.action)this.beacon.begin(this);
-    });
-    for(const event of ['pointerup','pointercancel','lostpointercapture'])helpButton.addEventListener(event,()=>{this.beacon.held=false;});
-    this.input.onReset=()=>{this.beacon.held=false;this.brakeHeld=false;};
+    },()=>{this.beacon.held=false;});
     this.brakeButton=$('#rideBrake');
-    this.brakeButton.addEventListener('pointerdown',e=>{
-      e.preventDefault();e.stopPropagation();
-      this.brakeButton.setPointerCapture(e.pointerId);this.brakeHeld=true;
-    });
-    for(const event of ['pointerup','pointercancel','lostpointercapture'])this.brakeButton.addEventListener(event,()=>{this.brakeHeld=false;});
+    const releaseBrake=bindHoldButton(this.brakeButton,()=>{this.brakeHeld=true;},()=>{this.brakeHeld=false;});
+    this.input.onReset=()=>{releaseLamp();releaseBrake();this.spar.interruptInput();};
     this.panel.addEventListener('click',e=>{
       const b=e.target.closest('button');if(!b||!this.available())return;
       const cmd=b.dataset.do;
       if(cmd==='menu')this.setMenu(this.menu.hidden);
       else if(cmd==='chart')this.chart.open();
+      else if(cmd==='journal')this.chart.open(true);
       else if(cmd==='mail'&&this.menu.hidden)this.mail.begin(this);
       else if(cmd==='heightUp'||cmd==='heightDown')this.height(cmd==='heightUp'?4:-4);
       else if(cmd==='wait'&&!this.action){
@@ -113,6 +116,8 @@ export class FreeRoam {
         this.setMenu(false);this.changeTime(this.vitals.phase);this.save();
       }
       else if(cmd==='daytrip'){this.setMenu(false);this.startDayTrip();}
+      else if(cmd==='sparring'&&!this.ride&&!this.action){this.setMenu(false);this.spar.visit();this.draw();}
+      else if(cmd==='shadowbox'&&!this.ride&&!this.action){this.setMenu(false);this.spar.command('strike');this.draw();}
       else if(cmd==='return'){this.setMenu(false);this.returnToBase();}
       else if(STOPS[cmd]){this.setMenu(false);this.visit(cmd);}
       else if(this.services[cmd]){this.setMenu(false);this.visitService(cmd);}
@@ -131,46 +136,64 @@ export class FreeRoam {
       if(e.code==='KeyB'){e.preventDefault();this.setMenu(this.menu.hidden);}
       if(e.code==='Escape'&&!this.menu.hidden){e.preventDefault();e.stopImmediatePropagation();this.setMenu(false);}
       if(!this.menu.hidden)return;
+      if(e.code==='KeyH'&&this.spar.duel){e.preventDefault();this.spar.startBlock('keyboard');return;}
+      if(e.code==='KeyJ'||e.code==='KeyK'||e.code==='KeyL'||e.code==='KeyX'){
+        this.spar.command(({KeyJ:'strike',KeyK:'dodge',KeyL:'heavy',KeyX:'leave'})[e.code]);return;
+      }
       if(e.code==='KeyG')this.mail.begin(this);
       if(e.code==='KeyR')this.height(4);
       if(e.code==='KeyF')this.height(-4);
     },true);
+    window.addEventListener('keyup',e=>{if(e.code==='KeyH')this.spar.releaseBlock('keyboard');});
   }
   get sea(){return this.ocean?.level??-.6;}
   surface(x,z){return this.ocean?.surfaceY?.(x,z)??this.sea;}
-  available(){return this.active && $('#menu').hidden;}
+  available(){return this.active && !this.world.contextUnavailable && $('#menu').hidden;}
   save(){
     if(this.rememberLocation)this.vitals.checkpoint=captureRoam(this);
     saveRoamVitals(this.vitals);
   }
   start(){
     this.vitals=new RoamVitals(loadRoamVitals());this.nextSave=5;
+    this.spar.clearFall();this.spar.rematchAt=0;this.spar.notice='';this.spar.partner.object.position.copy(this.spar.home);
     this.player.ground.extraMeshes.add(this.net.stone);
     this.grass?.uniforms?.uClearPatch?.value.set(this.services.shower.x,this.services.shower.z,1.18,1.15);
-    this.active=true;this.root.visible=true;this.time=0;this.nextDraw=0;
+    this.active=true;this.root.visible=true;this.time=0;this.nextDraw=0;this.harbourElapsed=0;
     this.input.enabled=true;this.input.keys.clear();this.input.reset();this.input.onInteract=()=>{if(this.available()&&this.menu.hidden&&!this.chart.isOpen)this.interact();};
     document.body.classList.add('roaming','free-roam');this.panel.hidden=false;this.menu.hidden=true;
     for(const [k,r] of Object.entries(this.rides)){r.root.position.set(...HOME[k]);r.root.rotation.set(0,k==='boat'?Math.PI:0,0);}
     this.wake.clear();
     this.follow.clearShot();this.follow.blendBack=0;this.visit('bike',false);this.changeTime(this.vitals.phase,true);this.draw();
     const outing=new URLSearchParams(location.search).get('outing');
-    this.duskRide=outing==='duskride';
+    this.harbourRide=outing==='duskride'||outing==='mobileride'||outing==='oldstreetride'||outing==='towpathride';
     this.dayTrip=false;
     this.rememberLocation=!outing||outing==='daytrip';
     const checkpoint=this.vitals.checkpoint;
     if(this.rememberLocation&&(!outing||checkpoint?.dayTrip)&&restoreRoam(this,checkpoint)){
       this.ui.toast('已回到上次离开的位置');return;
     }
-    if(outing==='daytrip'||this.duskRide)this.startDayTrip();
-    else if(outing==='streetwalk'){
+    if(outing==='yardboxing'){this.spar.visit();this.draw();}
+    else if(outing==='towpathride')this.startDayTrip(0,Math.PI);
+    else if(outing==='daytrip'||this.harbourRide)this.startDayTrip(outing==='oldstreetride' ? -48 : -16);
+    else if(outing==='skyride'){
+      this.visit('balloon');this.mount('balloon');this.follow.pitch=.20;this.follow.snap();this.draw();
+    }else if(outing==='nightport'){
+      this.player.placeAt(vec(-10,.60,54));this.player.heading=this.follow.yaw=-1.13;
+      this.preferred=null;this.follow.pitch=.13;this.follow.snap();this.draw();
+    }else if(outing==='nightbeacon'){
+      this.visit('boat');this.mount('boat');
+      const hull=this.rides.boat.root;hull.position.set(-64,this.surface(-64,85),85);
+      hull.rotation.y=1.07;this.player.position.copy(hull.position);this.follow.yaw=1.07;
+      this.follow.pitch=.12;this.manualLook=3;this.follow.snap();this.draw();
+    }else if(outing==='streetwalk'){
       this.player.placeAt(vec(-21,.025,.6));this.player.heading=this.follow.yaw=-Math.PI/2;
       this.preferred=null;this.follow.pitch=.23;this.follow.snap();this.draw();
     }else if(outing==='harbourview'){
       this.visit('boat');this.mount('boat');
       const hull=this.rides.boat.root;
-      hull.position.set(-16.8,this.surface(-16.8,53),53);hull.rotation.y=1.30;
+      hull.position.set(-16.8,this.surface(-16.8,53),53);hull.rotation.y=-2.32;
       this.player.position.copy(hull.position);
-      this.follow.yaw=.33;this.follow.pitch=.18;this.manualLook=3;
+      this.follow.yaw=hull.rotation.y;this.follow.pitch=.045;this.manualLook=3;
       this.follow.snap();this.draw();
     }else if(outing==='coast'){
       this.player.placeAt(vec(-46,0,34));this.player.heading=this.follow.yaw=-2.74;
@@ -195,7 +218,7 @@ export class FreeRoam {
       this.follow.snap();this.draw();
     }
   }
-  startDayTrip(){
+  startDayTrip(streetX=-16,heading=-Math.PI/2){
     if(this.ride||this.action)return;
     this.dayTrip=true;
     const stage=this.vitals.coastTrip;
@@ -204,7 +227,7 @@ export class FreeRoam {
     else if(stage==='harbour')this.visit('boat');
     else {
       const bike=this.rides.bike.root;
-      bike.position.set(-16,.025,-.8);bike.rotation.y=-Math.PI/2;
+      bike.position.set(streetX,.025,-.8);bike.rotation.y=heading;
       this.mount('bike');this.player.placeAt(bike.position);this.player.heading=this.follow.yaw=bike.rotation.y;
     }
     this.follow.snap();this.draw();
@@ -216,20 +239,20 @@ export class FreeRoam {
   tripHint(){
     const v=this.vitals, stage=v.coastTrip, mail=this.mail.state(v);
     let target,label;
-    if(this.duskRide&&this.ride==='boat')return '划出泊位，松桨后转动镜头回望旧街';
-    if(!this.duskRide&&stage==='street' && (mail==='offer'||mail==='carrying')){
+    if(this.harbourRide&&this.ride==='boat')return '划出泊位，松桨后转动镜头回望旧街';
+    if(!this.harbourRide&&stage==='street' && (mail==='offer'||mail==='carrying')){
       target=this.mail.speaker(v)?.ch.object.position;
-      label=mail==='offer'?'旧街 · 停车接邮递员的信':'杂货店 · 把信交给奶奶';
+      label=mail==='offer'?'旧街 · 停车接邮递员的信':'杂货店 · 把信交给玛莎太太';
     }else if(stage==='street'||stage==='harbour'){
       target=this.rides.boat.root.position;
-      label=this.ride==='boat'?'向外海划出栈桥':'渔港栈桥 · 停车换手划艇';
+      label=this.ride==='boat'?'划出栈桥，沿运河向西':'灰闸货埠 · 停车换手划艇';
       const p=this.player.position;
       if(stage==='street'&&!this.ride&&p.z<20){
-        target=this.rides.bike.root.position;label='取回自行车，骑去渔港';
+        target=this.rides.bike.root.position;label='取回自行车，骑去灰闸货埠';
       }else if(this.ride==='bike'&&p.z<5&&Math.abs(p.x)>2){
-        target=vec(0,0,-.8);label='沿旧街到路口，转向海边';
+        target=vec(0,0,-.8);label='沿旧街到路口，转向运河边';
       }else if(this.ride==='bike'&&p.z<31){
-        target=vec(0,0,32);label='穿过街口，骑到海滩';
+        target=vec(0,0,32);label='穿过街口，骑到拖船道';
       }else if(this.ride==='bike'&&p.z<38&&Math.abs(p.x+10)>.6){
         target=vec(-10,0,34);label='沿岸到栈桥，正对木坡上桥';
       }else if(this.ride==='bike'&&p.z<49){
@@ -240,8 +263,8 @@ export class FreeRoam {
       label=this.ride==='boat'?'靠岸下船，沿岸回小屋':'回小屋 · 黄昏后睡到清晨';
       if(this.nearest()==='sleep'&&!v.bedtime)label='床边可以等到黄昏';
     }else if(stage==='visit'){
-      target=this.services.meal;label='回旧街探望奶奶，看看收音机旁的信';
-    }else return '奶奶读过信了。今天的小镇可以继续逛。';
+      target=this.services.meal;label='回旧街探望玛莎太太，看看收音机旁的信';
+    }else return '玛莎太太读过信了。今天可以沿拖船道继续逛。';
     if(!target||this.ride==='boat'&&stage==='harbour')return label;
     const p=this.player.position, distance=flatDistance(p,target);
     if(distance<3)return label;
@@ -251,6 +274,7 @@ export class FreeRoam {
   }
   stop(){
     if(!this.active)return;
+    this.spar.leave();this.spar.clearFall();this.spar.clearMarks();this.spar.spray.clear();this.spar.notice='';
     this.save();
     this.audio.setShoreDistance(null);
     this.net.pose.reset();this.net.lineUntil=0;
@@ -259,7 +283,7 @@ export class FreeRoam {
     this.grass?.uniforms?.uClearPatch?.value.set(0,0,-1,-1);
     this.cancelAction();this.leavePose();this.ride=null;this.root.visible=false;this.active=false;
     this.wake.clear();
-    this.chart.close();this.chart.active=null;
+    this.chart.close();this.chart.restoreGuide(null,null);
     this.kite.stop();
     this.beacon.leave();
     this.panel.hidden=true;this.menu.hidden=true;document.body.classList.remove('roaming','near','free-roam');
@@ -302,6 +326,7 @@ export class FreeRoam {
     this.quiet=quiet;this.draw();
   }
   setMenu(open,keepInput=false){
+    if(open && this.spar.stance)this.spar.leave();
     // Never pause a half-finished action behind a panel of disabled buttons.
     if(open&&this.action)this.cancelAction();
     this.brakeHeld=false;
@@ -311,6 +336,8 @@ export class FreeRoam {
   }
   nearest(){
     const p=this.player.position;
+    if(!this.ride && this.spar.near())return 'sparring';
+    if(!this.ride && this.spar.nearBag())return 'bag';
     let nearest=null,best=Infinity;
     for(const [k,r] of Object.entries(this.rides)){
       const d=flatDistance(p,r.root.position);
@@ -372,11 +399,13 @@ export class FreeRoam {
     return this.ride==='bike' && flatDistance(p,hull)<3.9 && Math.abs(p.y-hull.y)<2;
   }
   interact(){
+    if(this.boarding)return;
+    if(this.spar.duel){this.spar.leave();this.draw();return;}
     if(this.action==='braceLamp')return;
     if(this.action==='kiteLift'){this.kite.handle(this);return;}
     if(this.action==='net'){
       if(this.net.canPin(this.player)){
-        this.vitals.netHelpedAt=this.vitals.townTime;
+        this.vitals.netHelpedAt=this.vitals.townTime;this.vitals.remember('netHelp');
         this.save();
         this.net.say('就这么放。你扯的这边挺平，等干了我收上船。',this.time);
       }else this.net.say('不急，你先松手。我看着这头。',this.time);
@@ -385,18 +414,43 @@ export class FreeRoam {
     if(this.action){this.cancelAction();return;}
     if(this.ride){
       const k=this.ride,r=this.rides[k].root;
-      if(k==='balloon' && !this.landed){this.ui.toast('先降低高度，降到平地后再离开吊篮');return;}
+      if(k==='balloon'&&!this.landed){
+        const site=this.flight.site;
+        if(!site?.safe){this.ui.toast('飞到开阔草地或河滩后再着陆');return;}
+        this.alt=site.floor;this.draw();return;
+      }
       const transfer=this.besideBoat();
       if(transfer&&Math.abs(this.speed)>.8){this.ui.toast('先把自行车刹稳，再换船');return;}
+      if(transfer){
+        const step=new DockBoarding(this),yaw=this.follow.yaw;
+        r.rotation.x=r.rotation.z=0;r.position.copy(this.player.position);this.follow.bumpAt=-1;
+        this.leavePose();this.boarding=step;this.mount('boat');
+        this.player.position.copy(step.from);this.follow.yaw=yaw;this.manualLook=1.5;
+        this.draw();return;
+      }
       const land=this.findLand(r.position);
-      if(!land){this.ui.toast(k==='boat'?'靠近沙滩或栈桥再上岸，可在行囊中返回泊位':'把载具停到平坦开阔处');return;}
+      if(!land){this.ui.toast(k==='boat'?'靠近河滩或栈桥再上岸，可在行囊中返回泊位':'把载具停到平坦开阔处');return;}
       r.rotation.z=0;
       if(k==='bike'){r.rotation.x=0;r.position.copy(this.player.position);this.follow.bumpAt=-1;}
       this.leavePose();this.ride=null;this.follow.baseDist=null;this.player.placeAt(land);this.player.speed=0;this.player.grounded=true;
-      if(transfer){this.mount('boat');return;}
+      if(k==='boat'){
+        this.player.heading=Math.atan2(r.position.x-land.x,r.position.z-land.z);
+        this.player.ch.heading=this.player.heading;
+        this.follow.yawTarget=this.player.heading;
+      }
       this.input.reset();this.draw();return;
     }
     const k=this.nearest();if(!k)return;
+    if(k==='sparring'){this.spar.begin();return;}
+    if(k==='bag'){
+      if(this.spar.stance)this.spar.leave();
+      else{
+        const p=this.player.position,b=this.spar.bagBase;
+        this.player.heading=Math.atan2(p.x-b.x,p.z-b.z);
+        this.spar.command('strike');
+      }
+      this.draw();return;
+    }
     if(k==='beacon'){this.beacon.begin(this);return;}
     if(k==='kite'){this.kite.handle(this);return;}
     if(k==='letter'){this.mail.begin(this);return;}
@@ -404,9 +458,10 @@ export class FreeRoam {
       if(this.net.stage==='mend'){
         this.action='net';this.actionTime=0;this.player.speed=0;
         this.net.pullEnd.copy(this.net.loose);
-        this.net.say('搭把手？握着浮子绳，把这头带到系红绳的礁石上。',this.time);
+        this.net.say('搭把手？握着浮子绳，把这头带到缠红绳的系缆石上。',this.time);
       }else{
         this.net.talk(this.vitals,this.time);
+        if(this.net.stage==='remember'&&this.vitals.remember('netReturn'))this.save();
         if(this.net.stage!=='carry')this.cast.gesture('fisherman','talk',3.0,this.player.position);
       }
       this.draw();return;
@@ -424,7 +479,7 @@ export class FreeRoam {
   mount(k){
     this.input.reset();
     this.manualLook=0;
-    this.follow.frameTouchBoat=k==='boat'&&this.touchControls.matches;
+    this.follow.frameTouchBoat=k==='boat'&&this.touchControls.matches;this.follow.frameBalloon=k==='balloon';
     this.preferred=null;this.ride=k;this.speed=0;this.travel=0;this.player.speed=0;this.player.ch.lookAt?.(null);
     if(k==='bike'){this.drive=new BicycleDrive();this.bikeHit=new BicycleContact();this.backSteps=new BackingSteps();}
     if(k==='boat'){
@@ -433,8 +488,10 @@ export class FreeRoam {
       if(this.dayTrip&&this.vitals.coastTrip==='street'&&this.vitals.letterDeliveredDay!==null)this.advanceTrip('harbour');
     }
     const r=this.rides[k].root;this.player.position.copy(r.position);this.follow.yaw=r.rotation.y;this.follow.yawTarget=null;
-    this.follow.baseDist=k==='balloon'?10.5:k==='boat'?6.3:4.8;
-    if(k==='balloon'){this.alt=r.position.y;this.landed=true;}
+    this.follow.baseDist=k==='balloon'?15.15:k==='boat'?6.3:4.8;
+    if(k==='balloon'){
+      this.alt=r.position.y;this.landed=true;this.flight=new BalloonFlight();
+    }
     this.draw();
   }
   returnToBase(){
@@ -448,13 +505,20 @@ export class FreeRoam {
     if(this.services[k]&&this.nearest()!==k)return;
     if(k==='sleep')this.visitService('sleep');
     this.action=k;this.actionTime=0;this.player.speed=0;
+    if(k==='sleep'||k==='shower')this.player.ch.setCapVisible?.(false);
     if(this.props[k]){this.props[k].visible=true;this.props[k].scale.setScalar(1);}
     if(k==='shower'){
       this.player.placeAt(this.services.shower.clone().add(vec(0,.055,-.06)));
-      this.player.heading=Math.PI;this.stall.spray.visible=true;
+      this.player.heading=Math.PI;
     }
     this.previousYaw=this.follow.yaw;this.actionCameraMoved=false;
     this.follow.yawTarget=this.player.heading+(k==='shower'?0:2.15);this.follow.baseDist=k==='shower'?3.25:2.35;
+    if(k==='meal')this.props.meal.showBites(0);
+    if(k==='shower'){
+      const base=this.services.shower;
+      const eye=base.clone().add(vec(.65,1.59,-2.92)),aim=base.clone().add(vec(.04,1.04,.04));
+      this.follow.setShot(eye,aim);this.follow.shotLook.copy(aim);this.follow.camera.position.copy(eye);
+    }
     if(k==='sleep'){
       const bed=this.services.sleep;
       const eye=bed.clone().add(vec(2.7,1.25,-.80)), aim=bed.clone().add(vec(0,.19,0));
@@ -465,8 +529,12 @@ export class FreeRoam {
     this.draw();
   }
   leavePose(){
-    this.follow.frameTouchBoat=false;
+    this.boarding=null;
+    this.player.ch.setCapVisible?.(true);
+    if(this.ride==='balloon'){this.rides.balloon.setBurn(0,0);this.rides.balloon.setLine(0,0,0);}
+    this.follow.frameTouchBoat=false;this.follow.frameBalloon=false;
     this.pose.reset();this.player.ch.object.position.set(0,0,0);this.player.ch.pitch=0;this.player.ch.lean=0;
+    this.player.ch.object.rotation.set(0,this.player.heading,0,'YXZ');
     this.player.ch.play('idle');
   }
   cancelAction(){
@@ -476,7 +544,8 @@ export class FreeRoam {
     if(this.mail.actor||this.action==='readMail')this.mail.cancel(this);
     const pulling=this.action==='net';
     if(this.props[this.action])this.props[this.action].visible=false;
-    if(this.action==='sleep')this.follow.clearShot();
+    if(this.action==='sleep'||this.action==='shower')this.follow.clearShot();
+    if(this.action==='meal')this.props.meal.showBites(0);
     this.stall.spray.visible=false;this.action=null;
     this.follow.baseDist=null;
     if(!pulling&&!this.actionCameraMoved)this.follow.yawTarget=this.previousYaw;
@@ -493,24 +562,22 @@ export class FreeRoam {
   gesture(dt){
     const k=this.action,ch=this.player.ch,t=this.actionTime+=dt;
     if(k==='sleep'){
-      if(t>=3.6){
+      if(t>=sleepDuration){
         const overnight=this.vitals.bedtime, fatigue=Math.round(this.vitals.fatigue);
         this.vitals.restInBed();
-        if(overnight&&this.dayTrip&&this.vitals.coastTrip==='home')this.advanceTrip('visit');
+        if(overnight&&this.dayTrip&&this.vitals.coastTrip==='home')this.vitals.coastTrip='visit';
         this.cancelAction();this.changeTime(this.vitals.phase);
         this.save();this.ui.toast(overnight?'清晨醒来，今日体力上限 '+this.vitals.capacity+'%':
           '小睡醒来，疲劳 '+fatigue+' → '+Math.round(this.vitals.fatigue));
-      }else{
-        ch.heading=0;ch.play('idle');ch.update(dt);
-        ch.object.position.copy(this.services.sleep).sub(this.player.position).add(vec(.02,.17,-.84));
-        ch.object.rotation.set(Math.PI/2,0,.07,'YXZ');
-      }
+      }else sleepPose(this,t,dt);
       return;
     }
-    const dur=drinkMotion[k]?.duration??(k==='shower'?6:5.4);
+    const injured=getFlag('facial_gunshot')&&['coffee','water','meal'].includes(k);
+    const slow=injured?1.28:1;
+    const dur=(drinkMotion[k]?.duration??(k==='shower'?showerDuration:mealDuration))*slow;
     if(t>=dur){
       if(k==='meal')this.vitals.eat();
-      if(k==='shower')this.vitals.wash();
+      if(k==='shower'){this.vitals.wash();this.player.ch.fightMarks?.set(0,0,0,0);}
       if(k==='water'){this.vitals.drink();this.save();this.ui.toast('喝完了水');}
       if(this.services[k]){
         this.save();
@@ -519,39 +586,24 @@ export class FreeRoam {
       this.cancelAction();return;
     }
     ch.heading=this.player.heading;ch.play('idle');ch.update(dt);this.basis(ch.heading);
-    if(k==='shower'){
-      this.stall.flow(t);
-      for(const [side,sign] of [['r',1],['l',-1]]){
-        const cycle=Math.sin(t*4+sign*.9);
-        this.contact(side,false,sign*(.10+.11*cycle),1.44+.15*cycle,.11,sign*.45,1.30,.04);
-      }
-      return;
-    }
+    if(k==='shower'){washPose(this,t);return;}
+    if(k==='meal'){eatPose(this,t/slow,injured);return;}
     const p=this.props[k], mouth=this.pose.bones.bip01_mupperlip||this.pose.bones.head;
     const lip=mouth?mouth.getWorldPosition(vec()):this.point(0,1.55,.115).clone();
     if(mouth===this.pose.bones.head)lip.addScaledVector(this.fwd,.105);
-    if(k==='meal'){
-      const motion=t%2.7,raise=T.MathUtils.smoothstep(motion,.15,1.08)*(1-T.MathUtils.smoothstep(motion,1.72,2.62));
-      const grip=lip.clone().addScaledVector(this.right,.035).addScaledVector(this.fwd,.010);
-      const goal=this.point(.29,.98,.16).clone().lerp(grip,raise);
-      this.pole.copy(this.point(.56,1.06,-.09));this.pose.solve('r',false,goal,this.pole);
-      const hand=this.pose.bones.hand_r;
-      p.position.copy(hand?hand.getWorldPosition(vec()):goal).addScaledVector(this.fwd,.028).addScaledVector(this.right,-.035);
-      p.rotation.set(0,ch.heading,0,'YXZ');p.scale.setScalar(t>2.7?.73:1);
-      return;
-    }
     const m=drinkMotion[k],ease=T.MathUtils.smootherstep;
-    const lift=ease(t,.16,m.lift)*(1-ease(t,m.lower,m.down));
-    const sip=ease(t,m.lift-.18,m.lift+.42)*(1-ease(t,m.lower-.12,m.down-.16));
-    const tilt=k==='smoke'?m.angle:(.17*lift+(m.angle-.17)*sip);
+    const phase=t/slow;
+    const lift=ease(phase,.16,m.lift)*(1-ease(phase,m.lower,m.down));
+    const sip=ease(phase,m.lift-.18,m.lift+.42)*(1-ease(phase,m.lower-.12,m.down-.16));
+    const tilt=k==='smoke'?m.angle:(.17*lift+(m.angle*(injured?.70:1)-.17)*sip);
     const propQ=new T.Quaternion().setFromEuler(new T.Euler(tilt,ch.heading+(k==='smoke'?-.29:.08),0,'YXZ'));
-    const contact=lip.clone().addScaledVector(this.fwd,.006).addScaledVector(this.right,.009);
+    const contact=lip.clone().addScaledVector(this.fwd,.006).addScaledVector(this.right,injured?.028:.009);
     contact.sub(vec(...m.lip).applyQuaternion(propQ));
     const centre=this.point(.19,k==='smoke'?1.09:1.01,.20).clone().lerp(contact,lift);
     const arc=Math.sin(lift*Math.PI);
     centre.addScaledVector(this.fwd,.10*arc).addScaledVector(this.right,.055*arc);
     this.pole.copy(this.point(.40+.08*lift,1.00+.19*lift,-.08+.09*arc));
-    const grasp=ease(t,0,.28)*(1-ease(t,dur-.26,dur));
+    const grasp=ease(phase,0,.28)*(1-ease(t,dur-.26,dur));
     this.pose.hold(k,p,centre,propQ,this.pole,grasp);
     if(k==='smoke'){
       for(let i=0;i<this.puffs.length;i++){
@@ -566,12 +618,18 @@ export class FreeRoam {
     const p=this.player.ground;
     for(const [side,along] of [[0,0],[-.59,1.26],[.59,1.26],[-.59,-1.26],[.59,-1.26]]){
       const xx=x+side*Math.cos(yaw)-along*Math.sin(yaw),zz=z-side*Math.sin(yaw)-along*Math.cos(yaw);
-      const g=p.probe(xx,zz,22,27);if(g&&g.y>this.sea-.12)return false;
+      const top=waterColumnTop(this.map.district,xx,zz,this.sea);
+      if(!Number.isFinite(top))return false;
+      const g=p.probe(xx,zz,top,27);if(g&&g.y>this.sea-.12)return false;
       if(this.rockObstacles?.some(r=>Math.hypot(xx-r.x,zz-r.z)<r.radius))return false;
     }
     return true;
   }
   rideFrame(dt,colliders,look){
+    if(this.boarding){
+      if(this.boarding.step(this,dt))this.boarding=null;
+      return;
+    }
     const k=this.ride,r=this.rides[k],o=r.root,p=this.player,ch=p.ch;
     const {move,drive,keys}=this.input;
     let throttle=drive.throttle,turn=drive.steer;
@@ -586,22 +644,28 @@ export class FreeRoam {
     const prevYaw=o.rotation.y;
     const previousCrank=k==='bike'?this.drive.crank:0;
     if(k==='balloon'){
-      this.speed=approach(this.speed,throttle*max*(throttle<0?.55:1),dt);
+      const site=this.flight.site;
+      const finalApproach=site?.safe&&this.alt<=site.floor+.12&&o.position.y<site.floor+1.5;
+      this.speed=approach(this.speed,this.landed||finalApproach?0:throttle*max*(throttle<0?.55:1),dt);
       o.rotation.y-=turn*dt*1.18;
     }else{
       this.basis(o.rotation.y);
       const grade=k==='bike'?this.bikeHit.roadGrade(p.ground,p.position,this.fwd):0;
-      this.drive.step(dt,throttle,turn,brake,max,boost,grade);
-      this.speed=this.drive.speed;o.rotation.y+=dt*this.drive.yawRate;
+      advanceDrive(this.drive,dt,prevYaw,throttle,turn,brake,max,boost,grade);
+      this.speed=this.drive.speed;o.rotation.y=this.drive.heading;
     }
-    this.basis(o.rotation.y);const dist=this.speed*dt,dx=this.fwd.x*dist,dz=this.fwd.z*dist;
+    this.basis(o.rotation.y);
+    const dx=k==='balloon'?this.fwd.x*this.speed*dt:this.drive.dx;
+    const dz=k==='balloon'?this.fwd.z*this.speed*dt:this.drive.dz;
     if(k==='bike'){
       const x=p.position.x,z=p.position.z;
       const hit=this.bikeHit, incoming=this.speed;
-      const solid=dist!==0&&hit.sweep(p.ground,colliders,p.position,this.fwd,this.right,dist);
+      const dist=Math.sign(this.drive.travel)*Math.hypot(dx,dz),direction=this.rideDirection;
+      if(dist)direction.set(dx/dist,0,dz/dist);else direction.copy(this.fwd);
+      const solid=dist!==0&&hit.sweep(p.ground,colliders,p.position,direction,this.right,dist);
       const step=solid?Math.sign(dist)*Math.max(0,hit.clearance):dist;
-      const moved=p.tryMove(this.fwd.x*step,this.fwd.z*step,dt,colliders);
-      const along=(p.position.x-x)*this.fwd.x+(p.position.z-z)*this.fwd.z;
+      const moved=p.tryMove(direction.x*step,direction.z*step,dt,colliders);
+      const along=(p.position.x-x)*direction.x+(p.position.z-z)*direction.z;
       // A body-height collider may also clip a move which the wheel cleared.
       const bodyHit=!solid&&Math.abs(dist)>.004&&(moved?along/dist<.20:
         p.ground.wall(x,p.position.y,z,dx,dz,p.radius+Math.abs(dist)));
@@ -632,8 +696,11 @@ export class FreeRoam {
       ch.object.position.copy(this.right).multiplyScalar(-.65*Math.sin(o.rotation.z));ch.object.position.y=.41;
       ch.pitch=o.rotation.x-.24-.11*this.drive.power-.15*this.drive.rise+.17*this.drive.footMix;
     }else if(k==='boat'){
-      const x=T.MathUtils.clamp(o.position.x+dx,-150,200),z=T.MathUtils.clamp(o.position.z+dz,38,175);
-      if(this.waterClear(x,z,o.rotation.y)){o.position.x=x;o.position.z=z;}else{this.speed=this.drive.speed=0;this.drive.yawRate=0;o.rotation.y=prevYaw;}
+      const x=T.MathUtils.clamp(o.position.x+dx,-150,200),z=T.MathUtils.clamp(o.position.z+dz,this.map.district?25:38,175);
+      if(x!==o.position.x||z!==o.position.z||o.rotation.y!==prevYaw){
+        if(this.waterClear(x,z,o.rotation.y)){o.position.x=x;o.position.z=z;}
+        else{this.speed=this.drive.speed=0;this.drive.yawRate=0;o.rotation.y=prevYaw;this.basis(prevYaw);}
+      }
       const bx=o.position.x,bz=o.position.z;
       const bow=this.surface(bx+this.fwd.x*1.18,bz+this.fwd.z*1.18);
       const stern=this.surface(bx-this.fwd.x*1.18,bz-this.fwd.z*1.18);
@@ -659,21 +726,28 @@ export class FreeRoam {
       if(this.drive.catchStroke)this.audio.oarStroke(Math.max(Math.abs(this.drive.effort[0]),Math.abs(this.drive.effort[1])));
       p.position.copy(o.position);ch.object.position.set(0,-.11,0);ch.pitch=0;
     }else{
-      const wind=this.time*.027+this.phase*.46+o.position.y*.03;
-      const drift=this.landed?0:.28+.014*Math.max(0,o.position.y);
-      const x=T.MathUtils.clamp(o.position.x+(this.landed?0:dx)+Math.cos(wind)*drift*dt,-130,193);
-      const z=T.MathUtils.clamp(o.position.z+(this.landed?0:dz)+Math.sin(wind)*drift*dt,-90,130);
-      const surface=p.ground.probe(x,z,48,80);
-      const safe=surface && surface.ny>.90 && !colliders.some(b=>x>b.min.x-.75&&x<b.max.x+.75&&z>b.min.z-.75&&z<b.max.z+.75&&Math.abs(surface.y-b.min.y)<b.max.y-b.min.y+1);
-      let floor=surface?.y??this.sea;
-      for(const b of colliders)if(x>b.min.x-2&&x<b.max.x+2&&z>b.min.z-2&&z<b.max.z+2)floor=Math.max(floor,b.max.y);
-      const min=floor+(safe?0:2.9);
-      if(min<=o.position.y+.25){o.position.x=x;o.position.z=z;}
-      const want=Math.max(this.alt,min),rise=T.MathUtils.clamp(want-o.position.y,-1.9*dt,2.5*dt);
-      o.position.y+=rise;this.landed=!!safe&&Math.abs(o.position.y-floor)<.12&&this.alt<=floor+.12;
-      r.flame.visible=rise>.001||Math.sin(this.time*1.7)>.86;p.position.copy(o.position);ch.object.position.y=.15;
+      const flight=this.flight,site=flight.groundAt(o.position.x,o.position.z,o.rotation.y,p.ground,colliders,this.sea,this.time);
+      // Checkpoint restores set altitude/landed after mount. Start suspended
+      // at neutral heat so reopening an airborne basket does not drop it.
+      if(flight.settle>=.45&&!this.landed&&o.position.y-site.floor>1)flight.reset(false);
+      flight.wind(this.time,this.phase,o.position.y-this.sea,o.position.y-site.floor,this.landed);
+      const x=T.MathUtils.clamp(o.position.x+(this.landed?0:dx)+flight.windX*dt,-130,193);
+      const z=T.MathUtils.clamp(o.position.z+(this.landed?0:dz)+flight.windZ*dt,-90,130);
+      const next=flight.groundAt(x,z,o.rotation.y,p.ground,colliders,this.sea,this.time);
+      let support=site;
+      if(next.minimum<=o.position.y+.16){o.position.x=x;o.position.z=z;support=next;}
+      else {this.speed=approach(this.speed,0,dt);flight.site=site;flight.nextScan=0;}
+      o.position.y=flight.lift(dt,o.position.y,this.alt,support,this.speed,this.landed);
+      const settled=flight.settle>=.36;
+      if(settled!==this.landed)this.nextDraw=0;
+      this.landed=settled;
+      const motion=this.landed?0:Math.min(1,Math.abs(flight.vy)*.22+Math.hypot(flight.windX,flight.windZ)*.75);
+      o.rotation.z=T.MathUtils.damp(o.rotation.z,motion*(.035*Math.sin(this.time*1.34)-turn*.027),3,dt);
+      o.rotation.x=T.MathUtils.damp(o.rotation.x,motion*(.023*Math.sin(this.time*.94)-throttle*.022),3,dt);
+      r.setBurn(flight.burn,this.time);r.setLine(o.position.y-support.floor,this.speed,this.time);
+      p.position.copy(o.position);ch.object.position.set(0,.168,0);ch.pitch=o.rotation.x;ch.lean=-o.rotation.z;
     }
-    p.heading=o.rotation.y+(k==='boat'?Math.PI:0);ch.heading=p.heading;ch.lean=k==='bike'?-o.rotation.z:0;ch.play(k==='balloon'?'idle':'sit');ch.update(dt);
+    p.heading=o.rotation.y+(k==='boat'?Math.PI:0);ch.heading=p.heading;ch.lean=k==='bike'||k==='balloon'?-o.rotation.z:0;ch.play(k==='balloon'?'idle':'sit');ch.update(dt);
     this.basis(p.heading);this.pose.bind(ch);
     if(k==='bike'&&this.pose.bones.pelvis)this.seatCyclist(r);
     if(k==='boat')this.seatRower(r,brake||this.drive.braking);
@@ -710,7 +784,6 @@ export class FreeRoam {
       1.025+.078*rise-.21*T.MathUtils.smoothstep(drive.footMix,.20,1),
       .135-.085*rise-.265*T.MathUtils.smoothstep(drive.footMix,0,.8)-.055*this.bikeHit.sign*this.bikeHit.pulse));
     ch.object.position.add(seat.sub(bones.pelvis.getWorldPosition(this.tmp)));
-    ch.object.updateWorldMatrix(true,true);
     if(bike.seatFit?.ch!==ch){
       const legs=[];
       for(const side of ['l','r']){
@@ -734,7 +807,7 @@ export class FreeRoam {
       const vertical=Math.sqrt(Math.max(0,leg.reach*leg.reach-dx*dx-dz*dz));
       drop=Math.max(drop,hip.y-ankle.y-vertical);
     }
-    if(drop>0){ch.object.position.y-=drop;ch.object.updateWorldMatrix(false,true);}
+    if(drop>0)ch.object.position.y-=drop;
   }
   seatRower(boat,checking){
     const ch=this.player.ch,bones=this.pose.bones, hull=boat.root;
@@ -742,7 +815,6 @@ export class FreeRoam {
     // The rower faces the transom. Carry roll and pitch through the hips first,
     // then apply the stroke above the waistband so the seat stays under the body.
     ch.object.quaternion.copy(hull.quaternion).multiply(this.sternFacing);
-    ch.object.updateWorldMatrix(true,true);
     if(boat.seatedCharacter!==ch){
       boat.seatedCharacter=ch;
       // Scale the seated hip clearance to the rig; the male and female sit
@@ -753,7 +825,6 @@ export class FreeRoam {
     }
     const seat=hull.localToWorld(this.target.set(0,.343+boat.hipClearance,.066));
     ch.object.position.add(seat.sub(bones.pelvis.getWorldPosition(this.tmp)));
-    ch.object.updateWorldMatrix(false,true);
 
     const port=Math.sin(this.drive.sweep[0]),starboard=Math.sin(this.drive.sweep[1]);
     const reach=(starboard-port)*.5, turn=(starboard+port)*.5;
@@ -790,14 +861,20 @@ export class FreeRoam {
   }
   update(dt,colliders,look){
     if(!this.active)return false;
-    if(!this.available()||document.hidden||this.chart.isOpen)return true;
+    if(!this.available()||document.hidden||this.chart.isOpen){
+      if(this.spar.blockInput!=null)this.spar.releaseBlock();
+      if(this.spar.pressId!=null)this.spar.cancelPress();
+      return true;
+    }
     if(!this.menu.hidden){
       if(!this.input.move.x&&!this.input.move.y)return true;
       this.setMenu(false,true);
     }
     this.time+=dt;
-    const beforeX=this.player.position.x,beforeZ=this.player.position.z;
+    const boarding=!!this.boarding,beforeX=this.player.position.x,beforeZ=this.player.position.z;
     this.pose.bind(this.player.ch);this.pose.reset();
+    this.spar.recovery.reset();this.spar.playerBoxer.reset();
+    this.spar.stepCollision(colliders);
     if(flatDistance(this.player.position,this.services.shower)<6)colliders.push(...this.stallBoxes);
     if(flatDistance(this.player.position,this.services.sleep)<4)colliders.push(this.bedBounds);
     if(!this.beacon.outside(this.player.position))for(const lamp of this.beacon.lamps)colliders.push(lamp.bounds);
@@ -814,19 +891,27 @@ export class FreeRoam {
     else if(this.action==='braceLamp')this.beacon.assist(this,dt,colliders);
     else if(handing||this.action==='readMail')this.mail.perform(this,dt,colliders);
     else if(this.action)this.gesture(dt);
+    else if(this.spar.duel)this.spar.movePlayer(dt,colliders,look);
     else this.player.update(dt,this.input.move,this.input.runAmount,this.follow.yaw,colliders,Math.min(this.vitals.pace,6*this.vitals.capacity/100));
-    const metres=Math.hypot(this.player.position.x-beforeX,this.player.position.z-beforeZ);
+    this.spar.update(dt,colliders);
+    const metres=boarding?0:Math.hypot(this.player.position.x-beforeX,this.player.position.z-beforeZ);
     if(this.dayTrip){
       if(this.vitals.coastTrip==='harbour'&&this.ride==='boat'){
         this.travel+=metres;
         if(this.travel>=5)this.advanceTrip('home');
       }
-      if(this.vitals.coastTrip==='visit'&&this.action==='readMail')this.advanceTrip('done');
     }
-    const effort=this.ride==='balloon'?0:Math.min(1,metres/Math.max(.001,dt)/(this.ride==='boat'?3:6));
+    const travelEffort=this.ride==='balloon'?0:Math.min(1,metres/Math.max(.001,dt)/(this.ride==='boat'?3:6));
+    const boxingEffort=this.spar.dodge>0 ? .82 : this.spar.strike ? (this.spar.strike.heavy ? .78 : .52) : 0;
+    const effort=Math.max(travelEffort,boxingEffort);
     if(!inBed&&!handing)this.vitals.advance(dt,effort,this.ride==='bike');
     if(this.phase!==this.vitals.phase){this.changeTime(this.vitals.phase);this.save();}
-    this.net.update(this);
+    const offscreenWharf=this.player.position.z<23 && this.cast.actors.get('fisherman')?.inView===false;
+    const distantWharf=this.touchControls.matches && !this.follow.shot && this.action!=='net' &&
+      (this.ride==='bike'&&this.lighting.streetAir>.5 || !this.ride&&offscreenWharf);
+    this.harbourElapsed+=dt;
+    const updateWharf=!distantWharf || this.harbourElapsed>=.10;
+    this.net.update(this,updateWharf);
     this.mail.update(this);
     if(this.beacon.active&&this.beacon.outside(this.player.position))this.beacon.leave();
     if(!this.beacon.active)this.kite.update(this,dt);
@@ -835,7 +920,10 @@ export class FreeRoam {
     const boat=this.rides.boat.root.position;
     if(this.ride!=='boat')boat.y=this.surface(boat.x,boat.z);
     this.wake.update(dt,boat,this.rides.boat.root.rotation.y);
-    this.life.update(dt,this.player.position,DAY_PHASES[this.phase],this.ride,this.ride?this.speed:this.player.speed,this.rides.boat.root.rotation.y);
+    if(updateWharf){
+      this.life.update(this.harbourElapsed,this.player.position,DAY_PHASES[this.phase],this.ride,this.ride?this.speed:this.player.speed,this.rides.boat.root.rotation.y);
+      this.harbourElapsed=0;
+    }
     if(this.time>=(this.nextDraw||0)){
       const pos=this.player.position, distance=this.ocean?.shoreDistance(pos.x,pos.z);
       this.audio.setShoreDistance(distance==null ? null : Math.hypot(distance,Math.max(0,pos.y-this.sea)));
@@ -846,13 +934,14 @@ export class FreeRoam {
   draw(){
     if(!this.active)return;
     const k=this.ride,near=!k&&this.nearest(),act=this.action;
+    this.panel.classList.toggle('yard-hud',this.spar.stance||near==='sparring'||near==='bag');
     const set=(el,t)=>{if(el.textContent!==t)el.textContent=t;};
     const mailStage=this.mail.state(this.vitals),mailLabel=this.mail.label(this.vitals);
-    const place=k?NAMES[k]:near==='beacon'?'灯塔防波堤':near==='kite'?'风筝小孩':near==='letter'?(mailStage==='offer'?'邮递员':'杂货店奶奶'):near==='zhou'?'老周':near?(SERVICE_NAMES[near]||STOPS[near].name):'沿海小镇';
+    const place=k?NAMES[k]:near==='bag'?'货场沙袋':near==='sparring'?'货场拳手':near==='beacon'?'西闸信号堤':near==='kite'?'内尔':near==='letter'?(mailStage==='offer'?'邮递员莫里斯':'玛莎太太'):near==='zhou'?'老乔':near?(SERVICE_NAMES[near]||STOPS[near].name):'伯明翰 · 灰闸';
     set(this.status,phaseNames[DAY_PHASES[this.phase]]+' · '+place);
     const touch=this.touchControls.matches;
     const touchBoat=touch&&k==='boat';
-    if(touchBoat)this.updateLandingPrompt();
+    if(touchBoat&&!this.boarding)this.updateLandingPrompt();
     this.input.el.surface.classList.toggle('rowing-touch',touchBoat);
     this.input.el.interactBtn.classList.toggle('offshore',touchBoat&&!this.hasLanding);
     const tap=touch?'点':'按 E 或点', hold=touch?'按住':'按住 E 或';
@@ -861,18 +950,33 @@ export class FreeRoam {
     if(k==='bike')hint=touch?'轻推骑行，再向前推加速；后拉倒车':'向前踩踏，向后先刹停、按住双脚蹬地倒车；空格或刹车键停车';
     if(k==='boat')hint=touch?(this.hasLanding?'已靠岸，点「上岸」下船':'轻推划船，再向前推快划；松手滑行'):'向前划桨，左右带动船头，松桨滑行；空格或压桨键刹停';
     if(k==='boat'&&flatDistance(this.player.position,this.net.work)<17){
-      hint=this.net.stage==='mend'?`橙色浮子旁，老周正在穿梭补网。划近沙滩，${tap}「上岸」。`:
-        this.net.stage==='remember'?'老周的网在岸船船头。他今天去了旧街杂货店。':'岸船和系红绳的礁石就在前面。';
+      hint=this.net.stage==='mend'?`橙色浮子旁，老乔正在补吊货网。划近河滩，${tap}「上岸」。`:
+        this.net.stage==='remember'?'老乔的网在驳船船头。他今天去了玛莎杂货铺。':'驳船和缠红绳的系缆石就在前面。';
     }
-    if(k==='balloon')hint=touch?'推杆控制航向，点按钮升降':'升降 R / F，方向键控制航向，在平地降落';
+    if(k==='balloon'){
+      const site=this.flight.site;
+      const agl=site?Math.max(0,this.player.position.y-site.floor):0;
+      const rate=this.flight.vy;
+      let state='平飞';
+      if(this.landed)state='已落稳';
+      else if(site?.safe&&this.alt<=site.floor+.12&&agl<.45)state='缓落';
+      else if(this.alt>this.player.position.y+.6&&rate<=.20)state='升温';
+      else if(this.alt<this.player.position.y-.6&&rate>=-.20)state='排气';
+      else if(Math.abs(rate)>.20)state=rate>0?'上升':'下降';
+      set(this.status,phaseNames[DAY_PHASES[this.phase]]+' · 热气球 · '+state+' · '+(site?.reason==='水面'?'离水 ':'离地 ')+agl.toFixed(1)+' 米');
+      if(this.landed)hint=touch?'点「升高」加热起飞，点「出吊篮」下地':'R 加热升高，F 降低，E 出吊篮';
+      else if(site&&!site.safe)hint='下方'+site.reason+'，移向开阔草地或河滩';
+      else if(site&&this.alt<=site.floor+.12)hint=agl<1.5?'低空收速，等吊篮停稳后下地':'正在下降至落点，也可升高放弃着陆';
+      else hint=touch?'推杆控制航向，点「着陆」缓降至下方空地':'R / F 升降，方向键控制航向，E 着陆';
+    }
     if(act)hint=NAMES[act]+'中，移动可取消';
-    if(!k&&!near&&!act&&this.net.stage==='remember'&&flatDistance(this.player.position,this.net.bow)<8)hint='网已经收在船头了。去旧街杂货店门口能找到老周。';
-    if(near==='zhou'&&!act)hint=this.net.stage==='mend'?`老周正穿线。${tap}「帮忙拉网」握住浮子绳。`:`${tap}「和老周聊」`;
-    if(act==='net')hint=this.net.canPin(this.player)?`到了。${tap}「放好渔网」让网摊在石头上。`:
-      '拉着浮子绳走向红绳礁石（还差 '+flatDistance(this.net.pullEnd,this.net.pin).toFixed(1)+' 米）';
+    if(!k&&!near&&!act&&this.net.stage==='remember'&&flatDistance(this.player.position,this.net.bow)<8)hint='网已经收在船头了。去玛莎太太的店门口能找到老乔。';
+    if(near==='zhou'&&!act)hint=this.net.stage==='mend'?`老乔正穿线。${tap}「帮忙拉网」握住浮子绳。`:`${tap}「和老乔聊」`;
+    if(act==='net')hint=this.net.canPin(this.player)?`到了。${tap}「放好吊货网」让网摊在石头上。`:
+      '拉着浮子绳走向红绳系缆石（还差 '+flatDistance(this.net.pullEnd,this.net.pin).toFixed(1)+' 米）';
     const mailNear=!act&&this.menu.hidden&&(!k||k==='bike')&&this.mail.near(this,k?4.5:2.8);
     const mailButton=$('#mailOffer');
-    mailButton.hidden=!mailNear||near==='letter'&&!k;
+    mailButton.toggleAttribute('hidden',!mailNear||near==='letter'&&!k);
     set(mailButton,(k?'停车':'')+mailLabel);
     if(mailNear){
       const mailTap=near==='letter'?tap:(touch?'点':'按 G 或点');
@@ -881,19 +985,19 @@ export class FreeRoam {
     if(act==='takeMail'||act==='giveMail')hint='正在递信，移动可取消';
     if(act==='readMail')hint=`收音机旁的来信，移动即可返回`;
     const mailNote=$('#mailNote');
-    mailNote.hidden=mailStage!=='carrying';set(mailNote,'行囊里有一封信 · 送给旧街条纹雨棚下的奶奶');
+    mailNote.toggleAttribute('hidden',mailStage!=='carrying');set(mailNote,'行囊里有一封信 · 送给旧街条纹雨棚下的玛莎太太');
     const speech=$('#netSpeech');
     let voice=this.mail.lineUntil>this.net.lineUntil?this.mail:this.net;
     if(this.kite.lineUntil>voice.lineUntil)voice=this.kite;
     if(this.beacon.lineUntil>voice.lineUntil)voice=this.beacon;
-    speech.hidden=this.time>=voice.lineUntil;
+    speech.toggleAttribute('hidden',this.time>=voice.lineUntil);
     if(!speech.hidden)set(speech,voice.line);
     if(near==='sleep'&&!act)hint=this.vitals.bedtime?`${tap}「睡到清晨」上床`:`${tap}「小睡」上床休息半个时段`;
     if(near==='sleep'&&!act&&this.dayTrip&&this.vitals.coastTrip==='home'&&!this.vitals.bedtime)hint=`${tap}「等到黄昏」，再上床过夜`;
-    if(near==='kite'&&!act)hint=this.kite.stage==='ready'?`风筝线接好了，${tap}右侧按钮帮小孩举起来。`:`沙滩上的红风筝。${tap}右侧按钮。`;
+    if(near==='kite'&&!act)hint=this.kite.stage==='ready'?`风筝线接好了，${tap}右侧按钮帮小孩举起来。`:`河滩上的红风筝。${tap}右侧按钮。`;
     if(!near&&!act&&!k&&this.kite.active&&flatDistance(this.player.position,this.kite.home)<14){
       if(this.kite.stage==='ready')hint='小孩抱着接好线的红风筝。走到他身边可以帮忙放飞。';
-      else if(this.kite.stage==='wind')hint='海滩上，小孩正迎着风放一只红风筝。';
+      else if(this.kite.stage==='wind')hint='拖船道上，小孩正迎着风放一只红风筝。';
     }
     if(act==='kiteLift')hint=this.kite.canRelease()?`听见「放」了！${tap}「松手放飞」。`:'举稳，等小孩拉开线。移动可放下风筝。';
     const lampAge=this.beacon.age(this);
@@ -908,7 +1012,7 @@ export class FreeRoam {
       set(meter.nextElementSibling,String(num));
     }
     const needs=[];
-    if(this.vitals.food<=25)needs.push('饿了，去旧街杂货店吃饭');
+    if(this.vitals.food<=25)needs.push('饿了，去玛莎太太的店吃饭');
     if(this.vitals.clean<=20)needs.push('身上脏了，去小屋洗澡');
     if(this.vitals.water<=22)needs.push('口渴，打开行囊喝水');
     if(this.vitals.fatigue>=65)needs.push('累了，回小屋上床休息');
@@ -916,22 +1020,28 @@ export class FreeRoam {
     if(this.vitals.food<=20||this.vitals.clean<=20||this.vitals.water<=12)needs.push(this.vitals.health>15?'健康正在下降':'身体虚弱');
     else if(this.vitals.health<99&&this.vitals.food>=45&&this.vitals.clean>=40&&this.vitals.water>=30)needs.push('健康正在恢复');
     if(this.vitals.pace<=1.4)needs.push('只能慢走');else if(this.vitals.pace<Infinity)needs.push('无法冲刺');
-    const note=$('#roamNeedsHint');set(note,needs.join(' · '));note.hidden=!needs.length;
-    this.menu.querySelector('[data-do=daytrip]').hidden=!!this.dayTrip;
+    const note=$('#roamNeedsHint');set(note,needs.join(' · '));note.toggleAttribute('hidden',!needs.length);
+    this.menu.querySelector('[data-do=daytrip]').toggleAttribute('hidden',!!this.dayTrip);
     const trip=document.getElementById('coastTripHint');
     const directions=this.chart.hint()||(this.dayTrip?this.tripHint():'');
-    trip.hidden=!directions;
+    trip.toggleAttribute('hidden',!directions);
     if(directions)set(trip,directions);
-    set(this.detail,hint);const can=!!(k||act||near);
+    if(this.boarding)hint='车已停好，正在跨进船舱';
+    else if(getFlag('facial_gunshot')&&k==='boat'&&this.hasLanding)hint='船帮已经贴岸。听见靠木轻响，可以上岸。';
+    if(near==='sparring')hint='货场拳手抬了抬手套。点「切磋」过几招，也可以直接走开。';
+    if(near==='bag')hint='靠近沙袋练拳，连击第三下会把它荡远。';
+    set(this.detail,this.spar.hint()||hint);
+    const rematching=near==='sparring'&&this.time<this.spar.rematchAt;
+    const can=!!(k||act||near)&&!this.spar.duel&&!rematching&&!(near==='bag'&&this.spar.stance);
     document.body.classList.toggle('near',can);
-    const netButton=act==='net'?(this.net.canPin(this.player)?'放好渔网':'松手'):this.net.stage==='mend'?'帮忙拉网':'和老周聊';
-    const localAction=act==='braceLamp'?'扶稳':act==='kiteLift'?(this.kite.canRelease()?'松手放飞':'举稳'):act==='net'?netButton:null;
+    const netButton=act==='net'?(this.net.canPin(this.player)?'放好吊货网':'松手'):this.net.stage==='mend'?'帮忙拉网':'和老乔聊';
+    const localAction=!act&&near==='bag'?'打沙袋':!act&&near==='sparring'?'切磋':act==='braceLamp'?'扶稳':act==='kiteLift'?(this.kite.canRelease()?'松手放飞':'举稳'):act==='net'?netButton:null;
     const nearbyLabels={bike:'骑车',boat:'上船',balloon:'登篮',meal:'吃饭',shower:'洗澡',letter:mailLabel,kite:this.kite.label(),zhou:netButton,beacon:this.beacon.label(this),sleep:this.vitals.bedtime?'睡到清晨':this.dayTrip&&this.vitals.coastTrip==='home'?'等到黄昏':'小睡'};
-    set(this.input.el.interactBtn,localAction||(act?(this.services[act]?'取消':'收起'):k?({bike:this.besideBoat()?'停车换船':'下车',boat:'上岸',balloon:'出吊篮'}[k]):nearbyLabels[near]||'交互'));
-    this.brakeButton.hidden=k!=='bike'&&k!=='boat';set(this.brakeButton,k==='boat'?'压桨':'刹车');
-    $('#flightControls').hidden=k!=='balloon';this.panel.querySelector('[data-do="return"]').hidden=!k;
-    for(const b of this.menu.querySelectorAll('[data-onfoot]'))b.disabled=!!k||!!act;
-    this.menu.querySelector('[data-do="wait"]').disabled=!!act;
+    set(this.input.el.interactBtn,localAction||(act?(this.services[act]?'取消':'收起'):k?({bike:this.besideBoat()?'停车换船':'下车',boat:'上岸',balloon:this.landed?'出吊篮':this.flight?.site?.safe?'着陆':'找落点'}[k]):nearbyLabels[near]||'交互'));
+    this.brakeButton.toggleAttribute('hidden',k!=='bike'&&k!=='boat');set(this.brakeButton,k==='boat'?'压桨':'刹车');
+    $('#flightControls').toggleAttribute('hidden',k!=='balloon');this.panel.querySelector('[data-do="return"]').toggleAttribute('hidden',!k);
+    for(const b of this.menu.querySelectorAll('[data-onfoot]'))b.toggleAttribute('disabled',!!k||!!act);
+    this.menu.querySelector('[data-do="wait"]').toggleAttribute('disabled',!!act);
   }
 }
 

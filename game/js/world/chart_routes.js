@@ -20,29 +20,39 @@ const chains=[
   ['netsApproach','grove','strand','kite'],['west','westFork','dunes','causeway','bend','mole','lamp','point','lighthouse']
 ];
 export const destinations={
-  shop:'旧街杂货店',bike:'海湾车棚',pier:'渔港栈桥',nets:'补网沙滩',kite:'风筝沙滩',cabin:'工作台小屋',lighthouse:'灯塔',grovePath:'北坡林道',cable:'旧缆线码头'
+  shop:'玛莎杂货铺',bikeLane:'货场拳场',bike:'煤栈车棚',pier:'灰闸货埠',nets:'驳船工棚',kite:'砖场空地',cabin:'修线工小屋',lighthouse:'信号塔',grovePath:'北坡林道',cable:'旧电缆货栈'
 };
 export const routes=chains.flatMap(chain=>chain.slice(1).map((end,i)=>[chain[i],end]));
 export const pointOf=id=>places[id];
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
-export function chartPath(start,target){
-  if(!Object.hasOwn(destinations,target))return null;
-  // Enter at the closest point on an edge, not at its far end. This allows
-  // taking a side street or coming back to the route after walking off it.
-  let entry=null,nearest=Infinity,endpoints;
+export function insideChart(p){
+  return Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&
+    p[0]>=CHART.left&&p[0]<=CHART.right&&p[1]>=CHART.top&&p[1]<=CHART.bottom;
+}
+
+function projectToRoad(point){
+  let best;
   for(const edge of routes){
     const [a,b]=edge.map(pointOf),dx=b[0]-a[0],dz=b[1]-a[1];
-    const f=Math.max(0,Math.min(1,((start[0]-a[0])*dx+(start[1]-a[1])*dz)/(dx*dx+dz*dz)));
-    const p=[a[0]+f*dx,a[1]+f*dz],gap=distance(start,p);
-    if(gap<nearest){nearest=gap;entry=p;endpoints=edge;}
+    const f=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dz)/(dx*dx+dz*dz)));
+    const projected=[a[0]+f*dx,a[1]+f*dz],gap=distance(point,projected);
+    if(!best||gap<best.gap)best={edge,point:projected,gap};
   }
+  return best;
+}
+
+export function chartPath(start,target){
+  const custom=Array.isArray(target);
+  if(custom ? !insideChart(target) : !Object.hasOwn(destinations,target))return null;
+  const end=custom?target:places[target],entry=projectToRoad(start);
+  const exit=custom?projectToRoad(end):{edge:[target],point:end,gap:0};
   const costs=new Map(),previous=new Map(),pending=new Set(Object.keys(places));
-  for(const k of endpoints)costs.set(k,distance(entry,places[k]));
+  for(const k of entry.edge)costs.set(k,distance(entry.point,places[k]));
   while(pending.size){
     let best,least=Infinity;
     for(const k of pending){const cost=costs.get(k)??Infinity;if(cost<least){best=k;least=cost;}}
-    if(best===target||!best)break;
+    if(!best)break;
     pending.delete(best);
     for(const [a,b] of routes){
       const next=a===best?b:b===best?a:null;
@@ -51,9 +61,17 @@ export function chartPath(start,target){
       if(cost<(costs.get(next)??Infinity)){costs.set(next,cost);previous.set(next,best);}
     }
   }
+  let last=null,onRoad=Infinity;
+  for(const k of exit.edge){
+    const cost=costs.get(k)+distance(places[k],exit.point);
+    if(cost<onRoad){onRoad=cost;last=k;}
+  }
   const steps=[];
-  for(let k=target;k;k=previous.get(k))steps.unshift(places[k]);
-  const line=[entry,...steps].filter((p,i,all)=>i===0||distance(p,all[i-1])>.08);
-  const aim=nearest>3 ? entry : line.find(p=>distance(start,p)>2.2)??places[target];
-  return {line,aim,offRoute:nearest>4,metres:nearest+costs.get(target)};
+  if(entry.edge===exit.edge)onRoad=distance(entry.point,exit.point);
+  else for(let k=last;k;k=previous.get(k))steps.unshift(places[k]);
+  const line=[entry.point,...steps,exit.point].filter((p,i,all)=>i===0||distance(p,all[i-1])>.08);
+  const lastLeg=exit.gap>.5&&distance(start,end)<=exit.gap+2.2&&distance(start,exit.point)<=exit.gap+2.2;
+  const aim=lastLeg?end:entry.gap>3?entry.point:line.find(p=>distance(start,p)>2.2)??end;
+  return {line,aim,tail:exit.gap>.5?[exit.point,end]:null,offRoute:entry.gap>4&&!lastLeg,lastLeg,
+    metres:lastLeg?distance(start,end):entry.gap+onRoad+exit.gap};
 }

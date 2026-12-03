@@ -280,6 +280,36 @@ button { font: inherit; cursor: pointer; }
   animation: fade 3s ease both;
 }
 
+/* ---------- 限时抉择（秤房那一枪） ---------- */
+.quickdraw {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 24px;
+  padding: 80px 24px calc(var(--safe-b) + 48px);
+  color: #f1e9dc;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 40%, rgba(40, 8, 6, 0.35), rgba(4, 3, 3, 0.92) 70%);
+  animation: fade 0.25s ease both;
+}
+.qd-line { max-width: 520px; font-size: 19px; line-height: 1.8; }
+.qd-line b { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 400; letter-spacing: 0.3em; opacity: 0.55; }
+.qd-actions { display: flex; flex-direction: column; gap: 12px; width: min(320px, 100%); }
+.qd-btn {
+  min-height: 52px;
+  font-size: 18px;
+  color: #f1e9dc;
+  background: rgba(120, 24, 18, 0.28);
+  border: 1px solid rgba(255, 200, 180, 0.35);
+  border-radius: 999px;
+}
+.qd-bar { width: min(320px, 100%); height: 2px; background: rgba(255, 255, 255, 0.08); }
+.qd-bar i { display: block; height: 100%; background: rgba(255, 210, 190, 0.7); transform-origin: left; }
+
 /* ---------- B 面 ---------- */
 .bside {
   position: absolute;
@@ -850,8 +880,13 @@ button { font: inherit; cursor: pointer; }
   .title-screen h1 { font-size: 28px; }
   .title-screen p { margin-bottom: 20px; }
   .lamp { margin-bottom: 18px; }
-  #titleButtons { flex-direction: row; width: auto; }
-  .title-btn { min-width: 150px; padding: 0 20px; }
+  .title-screen {
+    padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));
+    justify-content:safe center;overflow-y:auto;
+  }
+  .title-screen > * { flex-shrink:0; }
+  #titleButtons { flex-direction:row;flex-wrap:wrap;justify-content:center;width:auto;max-width:100%; }
+  .title-btn { min-width:clamp(112px,21vw,150px);padding:0 clamp(10px,2vw,20px); }
 }
 
 /* ---------- 动画 ---------- */
@@ -885,6 +920,7 @@ body.mode-3d #hud3d {
   display: block;
   position: fixed;
   inset: 0;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   z-index: 1;
   touch-action: none;
   user-select: none;
@@ -970,6 +1006,20 @@ body.roaming .hud3d-right { display: flex; }
 .hud-btn.interact { width: 84px; height: 84px; order: 2; display: none; animation: rise 0.25s ease both; }
 body.near .hud-btn.interact { display: block; background: rgba(154, 91, 52, 0.75); border-color: #ffcf8a; }
 .hud-btn.ride-brake { width:58px; height:58px; }
+#fightControls { display:flex; align-items:flex-end; gap:8px; }
+#fightControls button { width:54px; height:54px; }
+#fightControls [data-fight="strike"] { width:71px; height:71px; background:#744e38e6; border-color:#d5b580; }
+#fightControls [data-fight="leave"] { width:45px; height:45px; font-size:13px; }
+#fightControls [data-fight="block"][aria-pressed="true"] { background:#536b66ed; border-color:#d1efe4; }
+#fightControls button:disabled { opacity:.45; }
+@media (max-width:550px) {
+  #fightControls { display:grid; grid-template-columns:48px 56px 66px; gap:5px; align-items:end; }
+  #fightControls [data-fight="leave"] {grid-column:1;grid-row:1;}
+  #fightControls [data-fight="block"] {grid-column:2;grid-row:1;}
+  #fightControls [data-fight="dodge"] {grid-column:2;grid-row:2;}
+  #fightControls [data-fight="strike"] {grid-column:3;grid-row:2;width:66px;height:66px;}
+}
+body:has(#menu:not([hidden])) #fightControls,body:has(#pocketChart[open]) #fightControls {visibility:hidden;}
 .hud-btn.on, .hud-btn:active { background: rgba(255, 207, 138, 0.55); }
 
 /* 自由行走时的提示和选项 */
@@ -1170,6 +1220,10 @@ body:has(#menu:not([hidden])) #leisure { visibility:hidden; }
   #leisure .leisure-caption { grid-area:1/1; padding:5px 9px; background:#202622d9; }
   #leisure .leisure-caption strong { font-size:14px; line-height:1.25; }
   #leisure .leisure-caption span { margin-top:2px; line-height:1.32; }
+  /* Reserve two lines at the yard. Parry, score and recovery messages can
+     change on contact without resizing and rerasterizing the whole card. */
+  #leisure.yard-hud { width:350px; }
+  #leisure.yard-hud #leisureDetail { min-height:2.64em; }
   #leisure .leisure-actions { display:contents; }
   #leisure [data-do="menu"] { grid-area:1/2; align-self:start; }
   #mailNote, #mailOffer, #flightControls, #leisure .roam-vitals, #leisureOptions { grid-column:1/-1; }
@@ -1213,3 +1267,18 @@ body:has(#menu:not([hidden])) #leisure { visibility:hidden; }
 #pocketChart output { margin-right:auto; font-size:13px; }
 @media(pointer:coarse){ #pocketChart button,#pocketChart select { min-height:44px; } }
 @media(max-width:530px){ #pocketChart footer { flex-wrap:wrap; } #pocketChart header,#pocketChart footer { gap:5px; padding:6px; } #pocketChart h2 { font-size:16px; } }
+
+#townJournal { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); gap:0 18px; max-height:60dvh; padding:4px 16px 14px; overflow:auto; overscroll-behavior:contain; }
+#townJournal article { border-top:1px solid #c3c1ab; padding:12px 2px 9px; }
+#townJournal small { color:#616c59; font-size:12px; }
+#townJournal h3 { font:600 17px Georgia,serif; margin:4px 0; }
+#townJournal p { font-size:14px; line-height:1.6; margin:6px 0; }
+#townJournal button { min-height:36px; }
+#pocketChart .journal-empty { padding:9px 0 15px; }
+#pocketChart .chart-sheet { position:relative; }
+#chartHelp { position:absolute; top:7px; right:7px; pointer-events:none; padding:3px 6px; background:#f8efdcdf; color:#314a44; border-radius:3px; font:12px system-ui,sans-serif; }
+#townJournal aside { grid-column:1/-1; display:flex; gap:12px; align-items:center; justify-content:space-between; padding:6px 9px; background:#e4e7d5; border-left:3px solid #53745e; }
+#townJournal aside button { flex:none; }
+@media(pointer:coarse){ #townJournal button { min-height:44px; } }
+
+#entryStatus, #graphicsStatus { position:fixed; z-index:15; left:50%; top:52%; transform:translate(-50%,-50%); padding:8px 16px; border-radius:4px; background:#292821ed; color:#eee6cd; font:14px/1.5 Georgia,serif; pointer-events:none; }

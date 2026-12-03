@@ -5,7 +5,8 @@
 // 画质分档：高 / 中 / 低，影响像素比、阴影、视距；首次进入按设备粗略判断，选择保存在本机。
 
 import * as THREE from 'three';
-import { realismOn, stylizedOn, SkyEnvironment } from './realism.js';
+import { ResolutionBudget, FrameTimer } from './resolution_budget.js';
+import { lookName, realismOn, stylizedOn, SkyEnvironment } from './realism.js';
 
 export const QUALITY = {
   // post：后期处理（泛光 + 色调映射 + 暗角）。full = 全分辨率泛光，half = 半分辨率泛光，none = 只做色调映射
@@ -40,31 +41,36 @@ export class World {
     this.q = QUALITY[qualityName];
     this.updaters = [];
     this.paused = false;
+    this.suspensions=new Set();this.playRequested=false;this.loopRunning=false;this.resumeCount=0;
     this.realism = realismOn(qualityName); // 写实管线（R1），见 realism.js
-    this.stylized = stylizedOn(); // 风格化画面（默认），见 stylize.js
+    this.stylized = stylizedOn();
+    this.foundry = lookName() === 'foundry';
 
     const r = (this.renderer = new THREE.WebGLRenderer({
       antialias: this.q.antialias,
       powerPreference: 'high-performance'
     }));
     this.renderScale = 1;
-    this.frameSeconds = 0;
-    this.frameCount = 0;
-    this.fastWindows = 0;
+    this.resolutionBudget = new ResolutionBudget();
+    this.frameTimer = new FrameTimer(r.getContext());
     r.outputColorSpace = THREE.SRGBColorSpace;
     // 胶片感的色调映射：亮处不发白、暗处有层次
     r.toneMapping = THREE.ACESFilmicToneMapping;
     // （试过 AgX：颜色被洗得发灰，风格化版也用 ACES）
-    r.toneMappingExposure = this.stylized ? 0.95 : this.realism ? 0.85 : 1.05;
+    r.toneMappingExposure = this.foundry ? .98 : this.stylized ? 0.95 : this.realism ? 0.85 : 1.05;
     r.shadowMap.enabled = this.q.shadows !== 'none';
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     container.append(r.domElement);
 
     this.scene = new THREE.Scene();
+    this.scene.matrixAutoUpdate=false; // The world root stays at identity.
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, this.q.far);
     this.clock = new THREE.Clock();
-    this.shadowElapsed=1;
-    this.env = this.realism ? new SkyEnvironment(r, this.scene) : null;
+    this.time=0;
+    this.shadowElapsed=0;
+    this.sunShadowHz=24;
+    this.sunShadowDirty=true;
+    this.env = this.realism ? new SkyEnvironment(r,this.scene,qualityName==='medium'?128:0) : null;
     this.focusDist = null; // 景深对焦距离（米）；null = 不虚化
 
     this.resize = this.resize.bind(this);
@@ -73,33 +79,59 @@ export class World {
     if ('ResizeObserver' in window) new ResizeObserver(this.resize).observe(container);
     this.resize();
 
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) this.clock.getDelta(); // 丢弃后台期间的时间
+    document.addEventListener('visibilitychange',()=>this.setSuspended('hidden',document.hidden));
+    if(document.hidden)this.suspensions.add('hidden');
+    const canvas=r.domElement;
+    canvas.addEventListener('webglcontextlost',event=>{
+      event.preventDefault();this.contextUnavailable=true;this.setSuspended('graphics',true);
+      this.onGraphicsInterruption?.();
+      if(!this.graphicsNotice){
+        this.graphicsNotice=document.createElement('div');this.graphicsNotice.id='graphicsStatus';
+        this.graphicsNotice.setAttribute('role','status');document.body.append(this.graphicsNotice);
+      }
+      this.graphicsNotice.textContent='画面正在恢复，游戏已暂停';this.graphicsNotice.hidden=false;
     });
+    canvas.addEventListener('webglcontextrestored',()=>queueMicrotask(()=>{
+      // Three rebuilds render state first. Render-target pixels, including the
+      // town's baked sky reflection, must then be generated again.
+      if(r.getContext().isContextLost())return;
+      try{
+        this.onGraphicsRestore?.();this.sunShadowDirty=true;r.shadowMap.needsUpdate=true;
+        this.contextUnavailable=false;
+        if(this.graphicsNotice)this.graphicsNotice.hidden=true;
+        this.setSuspended('graphics',false);
+      }catch(error){
+        console.warn('[3D] 图形恢复失败',error);
+        if(this.graphicsNotice)this.graphicsNotice.textContent='画面未能恢复，可从暂停菜单切换显示模式';
+      }
+    }));
   }
 
   // 后期处理：泛光（灯、窗户会晕开）、色调映射、轻微暗角和调色。画质"低"时不做泛光。
   async setupPost() {
     if (this.q.post === 'none') return;
-    const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all([
+    const compact = this.qualityName==='medium';
+    const [{ EffectComposer }, { RenderPass }, { ShaderPass }, bloomModule, outputModule] = await Promise.all([
       import('three/addons/postprocessing/EffectComposer.js'),
       import('three/addons/postprocessing/RenderPass.js'),
-      import('three/addons/postprocessing/UnrealBloomPass.js'),
-      import('three/addons/postprocessing/OutputPass.js'),
-      import('three/addons/postprocessing/ShaderPass.js')
+      import('three/addons/postprocessing/ShaderPass.js'),
+      compact ? import('./compact_bloom.js') : import('three/addons/postprocessing/UnrealBloomPass.js'),
+      compact ? null : import('three/addons/postprocessing/OutputPass.js')
     ]);
     const c = new EffectComposer(this.renderer);
+    // Composer sizes below are already in physical pixels.
+    c.setPixelRatio(1);
     c.addPass(new RenderPass(this.scene, this.camera));
     const half = this.q.post === 'half' ? 0.5 : 1;
     const size = this.renderer.getSize(new THREE.Vector2());
     // 写实 + 画质高：角落、墙根、物体底下的暗部（GTAO），和对话时的背景虚化（景深）
     if (this.realism && this.q.post === 'full') {
       try {
-        const [{ GTAOPass }, { BokehPass }] = await Promise.all([
-          import('three/addons/postprocessing/GTAOPass.js'),
+        const [{ TownAO }, { BokehPass }] = await Promise.all([
+          import('./town_ao.js'),
           import('three/addons/postprocessing/BokehPass.js')
         ]);
-        this.ao = new GTAOPass(this.scene, this.camera, size.x, size.y);
+        this.ao = new TownAO(this.scene, this.camera, size.x, size.y);
         this.ao.updateGtaoMaterial({ radius: 1.0, distanceExponent: 1.4, thickness: 1.2, scale: 1.4 });
         this.ao.blendIntensity = 1.0;
         c.addPass(this.ao);
@@ -108,12 +140,14 @@ export class World {
         c.addPass(this.bokeh);
       } catch (e) { console.warn('[3D] 暗部 / 景深没能启用', e); }
     }
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x * half, size.y * half), 0.55, 0.45, 0.82);
+    this.bloom = compact ? new bloomModule.CompactBloom() : new bloomModule.UnrealBloomPass(new THREE.Vector2(size.x * half, size.y * half), 0.55, 0.45, 0.82);
     c.addPass(this.bloom);
-    c.addPass(new OutputPass());
+    if(!compact)c.addPass(new outputModule.OutputPass());
     this.grade = new ShaderPass({
+      defines: compact ? {COMPACT_DISPLAY:1} : {},
       uniforms: {
-        tDiffuse: { value: null }, vignette: { value: this.stylized ? 0.22 : this.realism ? 0.29 : 0.32 }, saturation: { value: this.stylized ? 1.28 : 0.96 }, styl: { value: this.stylized ? 1 : 0 }, lift: { value: new THREE.Vector3(0.012, 0.012, 0.02) },
+        ...(compact ? {bloomNear:{value:null},bloomWide:{value:null},bloomGain:{value:0}} : {}),
+        tDiffuse: { value: null }, vignette: { value: this.stylized ? 0.22 : this.realism ? 0.29 : 0.32 }, saturation: { value: this.foundry ? .73 : this.stylized ? 1.28 : 0.96 }, styl: { value: this.stylized ? 1 : 0 }, lift: { value: new THREE.Vector3(0.012, 0.012, 0.02) },
         // Display-space edge filtering and grading use the actual render resolution.
         real: { value: this.realism ? 1 : 0 }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }
       },
@@ -121,6 +155,17 @@ export class World {
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform float vignette; uniform float saturation; uniform vec3 lift;
         uniform float real; uniform float styl; uniform float time; uniform vec2 res; varying vec2 vUv;
+        #ifdef COMPACT_DISPLAY
+        uniform sampler2D bloomNear,bloomWide;uniform float bloomGain;
+        #endif
+        float edgeLuma(vec2 p,vec3 weights){
+          float l=dot(texture2D(tDiffuse,p).rgb,weights);
+          #ifdef COMPACT_DISPLAY
+          return l/(.19+l);
+          #else
+          return l;
+          #endif
+        }
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main(){
           vec2 d = vUv - 0.5;
@@ -130,10 +175,10 @@ export class World {
             // in display space without blurring the whole scene or adding a pass.
             vec2 px=1./res;
             vec3 weights=vec3(.299,.587,.114);
-            float nw=dot(texture2D(tDiffuse,vUv+px*vec2(-.6,.6)).rgb,weights);
-            float ne=dot(texture2D(tDiffuse,vUv+px*.6).rgb,weights);
-            float sw=dot(texture2D(tDiffuse,vUv-px*.6).rgb,weights);
-            float se=dot(texture2D(tDiffuse,vUv+px*vec2(.6,-.6)).rgb,weights);
+            float nw=edgeLuma(vUv+px*vec2(-.6,.6),weights);
+            float ne=edgeLuma(vUv+px*.6,weights);
+            float sw=edgeLuma(vUv-px*.6,weights);
+            float se=edgeLuma(vUv+px*vec2(.6,-.6),weights);
             float light=max(max(nw,ne),max(sw,se));
             if(light-min(min(nw,ne),min(sw,se))>max(.045,light*.12)){
               vec2 axis=vec2(nw+ne-sw-se,sw+nw-se-ne);
@@ -141,6 +186,13 @@ export class World {
               c.rgb=mix(c.rgb,.5*(texture2D(tDiffuse,vUv+offset).rgb+texture2D(tDiffuse,vUv-offset).rgb),.73);
             }
           }
+          #ifdef COMPACT_DISPLAY
+          if(bloomGain>0.)c.rgb+=bloomGain*(texture2D(bloomNear,vUv).rgb*.80+texture2D(bloomWide,vUv).rgb*1.45);
+          #ifdef TONE_MAPPING
+          c.rgb=toneMapping(c.rgb);
+          #endif
+          c=linearToOutputTexel(c);
+          #endif
           float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
           c.rgb = mix(vec3(l), c.rgb, saturation) + lift * (1.0 - l);
           if (styl > 0.5) {
@@ -162,6 +214,10 @@ export class World {
           gl_FragColor = c;
         }`
     });
+    if(compact){
+      this.grade.uniforms.bloomNear.value=this.bloom.near.texture;
+      this.grade.uniforms.bloomWide.value=this.bloom.wide.texture;
+    }
     c.addPass(this.grade);
     this.composer = c;
     this.postHalf = half;
@@ -175,14 +231,17 @@ export class World {
     // on wide and high-DPI screens, where pixel ratio alone is insufficient.
     const budget = {high:3686400, medium:2073600, low:1048576}[this.qualityName];
     const native = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio, Math.sqrt(budget/(w*h)));
+    this.detailRoom=this.qualityName==='medium' && navigator.maxTouchPoints>0 &&
+      native*1.12<=Math.min(window.devicePixelRatio||1,Math.sqrt(budget/(w*h)));
+    if(!this.detailRoom&&this.renderScale>1)this.renderScale=1;
     const ratio = native * this.renderScale;
-    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
-    this.renderer.setSize(w, h, false);
+    if(this.lastWidth===w && this.lastHeight===h && this.lastRatio===ratio && this.lastComposer===this.composer)return;
+    this.lastWidth=w;this.lastHeight=h;this.lastRatio=ratio;this.lastComposer=this.composer;
+    this.renderer.setDrawingBufferSize(w,h,ratio);
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     if (this.composer) {
-      this.composer.setPixelRatio(this.renderer.getPixelRatio());
-      this.composer.setSize(w, h);
+      this.composer.setSize(Math.max(1,Math.floor(w*ratio)),Math.max(1,Math.floor(h*ratio)));
       if (this.ao) {
         // Keep the colour image at display resolution. Only the soft contact shadow
         // buffer needs a lower resolution.
@@ -190,7 +249,7 @@ export class World {
         this.ao.setSize(Math.max(1, Math.round(w*scale)), Math.max(1, Math.round(h*scale)));
       }
       if (this.grade) this.renderer.getDrawingBufferSize(this.grade.uniforms.res.value);
-      if (this.bloom && this.postHalf < 1) {
+      if (this.bloom && this.postHalf < 1 && !this.bloom.wide) {
         const pr = this.renderer.getPixelRatio();
         this.bloom.setSize(Math.round(w * pr * this.postHalf), Math.round(h * pr * this.postHalf));
       }
@@ -206,33 +265,41 @@ export class World {
   onUpdate(fn) { this.updaters.push(fn); }
 
   start() {
-    this.clock.getDelta();
-    this.renderer.setAnimationLoop(() => this.tick());
+    this.playRequested=true;this.syncLoop();
   }
 
-  stop() { this.renderer.setAnimationLoop(null); }
+  stop(){this.playRequested=false;this.syncLoop();}
+  setSuspended(reason,on){
+    if(on)this.suspensions.add(reason);else this.suspensions.delete(reason);
+    this.syncLoop();
+  }
+  syncLoop(){
+    const run=this.playRequested&&!this.suspensions.size;
+    if(run===this.loopRunning)return;
+    this.loopRunning=run;
+    if(run){
+      this.resumeCount++;
+      this.resolutionBudget.reset();this.clock.getDelta();this.sunShadowDirty=true;
+      this.renderer.setAnimationLoop(()=>this.tick());
+    }else this.renderer.setAnimationLoop(null);
+  }
 
   tick() {
     const elapsed = this.clock.getDelta();
-    if (!this.paused && !document.hidden && elapsed > 0 && elapsed < .2) {
-      this.frameSeconds += elapsed;
-      this.frameCount++;
-      if (this.frameSeconds >= 2.5) {
-        const average = this.frameSeconds / this.frameCount;
-        this.fastWindows = average < .018 ? this.fastWindows + 1 : 0;
-        const next = average > .024 ? Math.max(.70, this.renderScale - .10)
-          : this.fastWindows >= 5 ? Math.min(1, this.renderScale + .05) : this.renderScale;
-        if (next !== this.renderScale) {
-          this.renderScale = next;
-          this.fastWindows = 0;
-          this.resize();
-        }
-        this.frameSeconds = this.frameCount = 0;
-      }
+    if (!this.paused && !document.hidden) {
+      const next=this.resolutionBudget.sample(elapsed,this.renderScale,this.frameTimer.ms,
+        this.detailRoom && !!this.canRefineView?.());
+      if(next!==this.renderScale){this.renderScale=next;this.resize();}
     }
     const dt = Math.min(elapsed, 0.05);
-    if (!this.paused) for (const fn of this.updaters) fn(dt, this.clock.elapsedTime);
-    if (this.grade) this.grade.uniforms.time.value = this.clock.elapsedTime;
+    if (!this.paused){
+      this.time+=dt;
+      for (const fn of this.updaters) fn(dt,this.time);
+    }
+    if (this.grade) {
+      this.grade.uniforms.time.value=this.time;
+      if(this.grade.uniforms.bloomGain)this.grade.uniforms.bloomGain.value=this.bloom.enabled?this.bloom.strength:0;
+    }
     // 景深：有对焦距离时打开（对话、预设镜头），否则关掉省性能
     if (this.bokeh) {
       const on = this.focusDist != null;
@@ -246,15 +313,29 @@ export class World {
         // The first scene pass refreshes the sun shadow. Normal/depth and
         // postprocessing passes can reuse it until the next frame.
         shadows.autoUpdate = false;
-        this.shadowElapsed+=dt;
-        if (this.qualityName!=='medium'||this.shadowElapsed>=1/24) {
+        this.shadowElapsed+=elapsed;
+        const interval=1/this.sunShadowHz;
+        if (this.qualityName!=='medium'||this.sunShadowDirty||this.shadowElapsed+1e-7>=interval) {
           shadows.needsUpdate = true;
-          this.shadowElapsed%=1/24;
+          this.shadowElapsed=this.sunShadowDirty?0:Math.max(0,this.shadowElapsed-interval)%interval;
+          this.sunShadowDirty=false;
         }
       }
+      // The colour, normals and depth-of-field passes see the same pose.
+      // Evaluate the skeletons once after gameplay, then reuse those matrices.
+      const autoWorld=this.scene.matrixWorldAutoUpdate;
+      if(autoWorld && this.ao){
+        this.scene.updateMatrixWorld();
+        this.scene.matrixWorldAutoUpdate=false;
+      }
+      this.frameTimer.begin();
       try { this.composer.render(dt); }
-      finally { shadows.autoUpdate = auto; }
-    } else this.renderer.render(this.scene, this.camera);
+      finally { this.frameTimer.end();shadows.autoUpdate=auto;this.scene.matrixWorldAutoUpdate=autoWorld; }
+    } else {
+      this.frameTimer.begin();
+      try { this.renderer.render(this.scene, this.camera); }
+      finally { this.frameTimer.end(); }
+    }
   }
 
   // 本档画质下，某个物体是否投射阴影

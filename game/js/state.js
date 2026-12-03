@@ -6,12 +6,16 @@ const SETTINGS_KEY = 'fengting:settings';
 const DEFAULT_SETTINGS = { textSpeed: 'normal', assist: false, shake: true, sound: true, musicVolume:100, ambVolume:100, sfxVolume:100 };
 
 const memory = {};
+// Storage may remain readable after a write fails (notably at quota).
+// For that key the current page owns a newer snapshot, or a pending deletion.
+const memoryOverrides = new Set();
 let prefix = 'fengting:default';
 let progress = freshProgress();
 let meta = { completed: false };
 let settings = { ...DEFAULT_SETTINGS };
 
 function read(k) {
+  if(memoryOverrides.has(k))return memory[k]??null;
   try {
     const raw = localStorage.getItem(k);
     return raw == null ? null : JSON.parse(raw);
@@ -22,12 +26,14 @@ function read(k) {
 
 function write(k, v) {
   memory[k] = v;
-  try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 无痕模式等：只保留在内存 */ }
+  try { localStorage.setItem(k, JSON.stringify(v)); memoryOverrides.delete(k); }
+  catch { memoryOverrides.add(k); }
 }
 
 function remove(k) {
   delete memory[k];
-  try { localStorage.removeItem(k); } catch { /* 忽略 */ }
+  try { localStorage.removeItem(k); memoryOverrides.delete(k); }
+  catch { memoryOverrides.add(k); }
 }
 
 function freshProgress() {
@@ -69,7 +75,7 @@ export function savePosition(scene, node, stack, mood) {
 export function hasSave() { return !!(progress.scene && progress.node); }
 // Direct playtests use a fresh local day, independent of the player's saved town.
 const outing=typeof location==='undefined' ? null : new URLSearchParams(location.search).get('outing');
-const previewPhase=({duskride:3,harbourview:3,streetwalk:0})[outing];
+const previewPhase=({duskride:3,mobileride:2,oldstreetride:2,towpathride:2,yardboxing:2,harbourview:3,streetwalk:0,skyride:2,nightport:4,nightbeacon:4})[outing];
 const transientDay=Number.isInteger(previewPhase);
 export function loadRoamVitals() { return transientDay ? {phase:previewPhase} : read(prefix + ':vitals'); }
 export function saveRoamVitals(vitals) { if(!transientDay)write(prefix + ':vitals', { ...vitals }); }
@@ -91,6 +97,17 @@ export function newGame() {
   progress = freshProgress();
   saveProgress();
 }
+// End the chapter sequence without curing the player or undoing the hearing.
+export function endRun() {
+  const legacy = {};
+  for (const key of ['lost_left_eye', 'facial_gunshot', 'brum_killed', 'brum_hero_hand', 'brum_published', 'brum_repaid', 'brum_elected']) {
+    if (progress.flags[key]) legacy[key] = true;
+  }
+  progress = freshProgress();
+  progress.flags = legacy;
+  saveProgress();
+}
+
 export function clearProgress() {
   progress = freshProgress();
   remove(prefix + ':progress');

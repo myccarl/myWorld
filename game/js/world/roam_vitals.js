@@ -1,3 +1,4 @@
+import {addMoment,loadMoments} from './town_journal.js';
 // One complete free-roam day is ten minutes of active play.
 const clamp = n => Math.min(100, Math.max(0, n));
 const restore = (value, fallback) => Number.isFinite(value) ? clamp(value) : fallback;
@@ -7,6 +8,7 @@ const night = DAY_PHASES.indexOf('night');
 
 export class RoamVitals {
   constructor(saved) {
+    this.moments=loadMoments(saved,PERIOD*DAY_PHASES.length);
     this.checkpoint = saved?.checkpoint ?? null;
     this.food = restore(saved?.food, 85);
     this.clean = restore(saved?.clean, 90);
@@ -25,6 +27,8 @@ export class RoamVitals {
     this.kiteProgress = ['broken','fixed','flown'].includes(saved?.kiteProgress) ? saved.kiteProgress : 'new';
     this.lampFixedAt = Number.isFinite(saved?.lampFixedAt) && saved.lampFixedAt >= 0 ? saved.lampFixedAt : null;
   }
+
+  remember(id){return addMoment(this.moments,id,this.day);}
 
   advance(seconds, effort = 0, cycling = false, sleeping = false) {
     // Split a skipped period at short intervals so crossing a threshold has the

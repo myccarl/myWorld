@@ -221,7 +221,8 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 | Male_Adult_02（男版玩家 rb_male_02.glb）、Gardener_Male_01（老周 rb_gardener.glb） | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | MIT（Copyright (c) Microsoft Corporation），网格和贴图经缩小、骨骼改名，动作由本项目已有动作重定向 |
 | Male_Child_01（小孩，rb_kid.glb） | [Microsoft 官方原件](https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Children/Male_Child_01) | MIT；使用该模型网格与贴图，动作从项目 townsfolk_b.glb 重定向，动作来源见本文件相应登记 |
 | Delivery_Male_01（邮递员，rb_postman.glb） | [Microsoft 官方原件](https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Delivery_Male_01) | MIT；使用该模型网格与贴图，动作从项目 townsfolk_c.glb 重定向，动作来源见本文件相应登记 |
-| Female_Adult_14（默认及女版玩家，rb_female_14.glb） | [Microsoft 官方原件](https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_14) | MIT；使用该模型网格与贴图，动作从项目 player.glb 重定向，动作来源见本文件相应登记 |
+| Female_Adult_14（女版玩家，rb_female_14.glb） | [Microsoft 官方原件](https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_14) | MIT；使用该模型网格与贴图，动作从项目 player.glb 重定向，动作来源见本文件相应登记 |
+| Male_Adult_02（默认货场男主角，rb_dockhand_player.glb） | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | MIT；基于本项目已登记的 rb_male_02，沿用其动作和面部敷料。宽肩体型、下颌与眉骨调整、灰黑胡茬及粗呢翻领外套由 tools/build_dockhand_player.py 制作。 |
 | Male_Adult_07（主角样片 07，未选用，已移出游戏目录：tools/rocketbox/unused/rb_hero_07.glb） | [Microsoft 官方原件](https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_07) | MIT；使用该模型网格与贴图，动作从项目 hero.glb 重定向，动作来源见本文件相应登记 |
 | Male_Adult_10（主角，rb_hero_10.glb，已选用） | [Microsoft 官方原件](https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_10) | MIT；使用该模型网格与贴图，动作从项目 hero.glb 重定向，动作来源见本文件相应登记 |
 
@@ -252,6 +253,10 @@ SOFTWARE.
 ```
 | Female_Adult_09（奶奶 rb_granny.glb） | [Microsoft 官方原件](https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_09) | MIT；头发贴图改成花白（tools/rocketbox_variant.py），动作从项目 granny.glb 重定向并加驼背 |
 
+## 深夜港口灯光
+
+`shore/harbour_spill.glb` 是依据本项目五盏工作灯、灯下地面和遮挡物预计算的顶点照明网格。桩灯、灯罩、灯塔透镜光晕和旋转光束由项目代码生成；灯斑的表面纹理沿用已登记的橡木和碎石贴图。调整灯具或地图后，可运行 `node tools/previews/coast/build_night_pools.mjs` 重建该文件。
+
 ## 随身地图
 
 `shore/town_chart.webp` 是从本项目 `town.glb` 的岸线、地形、房屋和栈桥几何生成的俯视图。地图配色、等高线、导航路网与图例由本项目制作；地图几何与素材来源沿用本页已有登记。生成脚本为 `tools/previews/coast/build_chart.mjs`。
@@ -260,7 +265,7 @@ SOFTWARE.
 
 自行车、手划艇与双桨、热气球、水瓶、咖啡杯、香烟、海鸥和鱼群均由项目内的 Three.js 几何在运行时生成。木质部件沿用本页已登记的地图橡木贴图。烟雾、桨花和入水声由项目程序生成。骑乘与饮用动作基于现有玩家模型和动作叠加手脚接触姿势。
 
-自由漫游的鱼排三明治、木板淋浴间、毛巾与花洒为项目内程序建模，淋浴水流由实时线段生成，木板沿用已登记的橡木贴图。
+自由漫游的鱼排三明治、包装纸、木板淋浴间、毛巾与花洒为项目内程序建模。三明治各层的咬痕由轮廓几何生成，淋浴水流和溅水由实时线段生成。木板沿用已登记的橡木贴图。
 
 小屋单人床的木架、床垫、枕头和被褥由项目内程序建模，木架沿用已登记的橡木贴图。
 
@@ -281,3 +286,28 @@ SOFTWARE.
 《潮间》的旋律、和声与编配为本项目原创。尼龙弦和毡钢琴音色由项目内代码合成，乐谱与音色参数位于 `game/js/audio/coast_music.js`。
 
 石板、沙地、草地和木板的足音，以及自行车的链节、棘轮和制动声均由项目内 Web Audio 代码合成。
+
+
+热气球燃烧器反馈、食物咬痕与包装、水流、夜路灯具的光池、灯塔光束和海面光迹由项目内代码生成。生活动作以既有角色骨架和动作片段为基础叠加姿势，材质沿用本页登记的小镇素材。
+
+`shore/terrain_masks.bin.gz` 由本项目的场景三角形生成，包含岸线高度/距离及草地覆盖数据，沿用已登记的地图来源。生成脚本为 `tools/previews/coast/build_terrain_masks.py`。
+
+手机低、中档使用的 `mobile-light/*.webp` 由本项目既有的五区 AO、GI 及小屋夜间光照加工而成。RGB 通道沿用 sRGB 间接光，透明通道存储线性遮蔽值。海岸与植被启动掩膜由项目地图生成；本轮叶丛、植被分档和海面网格沿用已有素材及程序生成几何。
+
+## Greylock Wharf · 伯明翰灰闸街区
+
+运河砖岸、两座桥、煤驳、煤吊、锯齿屋顶厂房、工人排屋、烟囱和信号房由本项目原创建模。砖纹、厂窗、工场与店铺的英文招牌、工价登记板及机械打字机由项目程序绘制；原始制作脚本为 `tools/previews/coast/build_greylock.py`。刻画参考了英国 Canal & River Trust 对伯明翰运河航网、纤道和桥梁的历史介绍。灰闸街区、商号和建筑布局属于虚构场景。
+
+灰闸街区的陶土烟囱与烟流为项目原创。`shore/coal_smoke_noise.png` 是程序生成的可平铺密度纹理，烟流和厂墙积灰共用。街屋使用地图中已有的砖石扫描贴图。
+
+旧街石块沿用上表的 Poly Haven `cobblestone_floor_08` 扫描。煤灰、轮迹和湿度遮罩 `shore/old_street_wear.webp`，以及碎煤、碎砖、包装纸、木片和铸铁检修盖 `shore/old_street_fittings.glb`，均由本项目的 `tools/previews/coast/build_street_setts.py` 生成。
+
+同一遮罩也记录了旧街两处补铺区域、雨水口的积水范围和从本项目地图提取的沿街屋顶轮廓，供浅水材质采样。废纸上的印刷痕迹由几何生成。
+
+街口至泊位的 `shore/towpath_surface.webp` 由本项目从已登记的石路、砾土、岩石及两种木板扫描材质重新铺排，轮迹、路肩积料、板缝与钉头为程序绘制。生成脚本为 `tools/previews/coast/build_towpath_surface.py`。
+
+《末班驳船》（`audio/last-barge.mp3`）为本项目原创器乐配乐。谱面、合成音色、打击声和混响均由 `tools/build_greylock_score.py` 生成。
+
+## 灰闸街区 · 人物衣装与步态
+
+七个人物沿用已登记的 Microsoft Rocketbox 模型和已获准的 Mixamo 动作。平顶帽、钟形帽、头巾、工帽、邮差制服帽、翻领、口袋边、衣扣、分叉外套和剧情用眼部遮护及颧颊敷料均为本项目原创几何；衣料以原模型的身体 UV 和原纹理明暗重新着色，细斜纹与人字纹由程序生成。步行动作以上述 walk 片段为底，对七根上身骨骼调整姿态。制作入口为 `tools/build_brummie_wardrobe.py`。未使用电视剧画面、剧照、演员脸模、对白或配乐。

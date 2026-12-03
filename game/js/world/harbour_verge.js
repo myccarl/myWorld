@@ -4,6 +4,15 @@ import * as T from 'three';
 // Red is the packed tread, green the sheltered grass, blue the loose shoulder.
 const X=-36, Z=-4, WIDTH=64, HEIGHT=48, NX=256, NZ=192;
 const lane=[[0,3],[.15,12],[.1,24],[-.15,29],[-1.1,31.4],[-3.1,32.4],[-7.7,33.0],[-9.7,34.3],[-10,36.3],[-10,39]];
+// Beyond 3 m even the largest grain displacement leaves both track masks
+// at zero. Precompute the segment extents once, then skip distant segments.
+const segments=lane.slice(1).map(([endX,endZ],i)=>{
+  const [x,z]=lane[i],dx=endX-x,dz=endZ-z;
+  return {x,z,dx,dz,lengthSq:dx*dx+dz*dz,minX:Math.min(x,endX)-3,maxX:Math.max(x,endX)+3,
+    minZ:Math.min(z,endZ)-3,maxZ:Math.max(z,endZ)+3};
+});
+const laneMinX=Math.min(...segments.map(s=>s.minX)),laneMaxX=Math.max(...segments.map(s=>s.maxX));
+const laneMinZ=Math.min(...segments.map(s=>s.minZ)),laneMaxZ=Math.max(...segments.map(s=>s.maxZ));
 const smooth=T.MathUtils.smoothstep;
 let mask;
 
@@ -18,11 +27,13 @@ function noise(x,z){
   return T.MathUtils.lerp(T.MathUtils.lerp(hash(i,j),hash(i+1,j),u),T.MathUtils.lerp(hash(i,j+1),hash(i+1,j+1),u),v);
 }
 function laneDistance(x,z){
+  if(x<laneMinX||x>laneMaxX||z<laneMinZ||z>laneMaxZ)return Infinity;
   let nearest=Infinity;
-  for(let i=1;i<lane.length;i++){
-    const [a,b]=lane[i-1],[c,d]=lane[i],dx=c-a,dz=d-b;
-    const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz),0,1);
-    nearest=Math.min(nearest,(x-a-t*dx)**2+(z-b-t*dz)**2);
+  for(const s of segments){
+    if(x<s.minX||x>s.maxX||z<s.minZ||z>s.maxZ)continue;
+    const rx=x-s.x,rz=z-s.z;
+    const t=T.MathUtils.clamp((rx*s.dx+rz*s.dz)/s.lengthSq,0,1);
+    nearest=Math.min(nearest,(rx-t*s.dx)**2+(rz-t*s.dz)**2);
   }
   return Math.sqrt(nearest);
 }
@@ -36,8 +47,9 @@ export function harbourVerge(){
     const wear=(1-smooth(edge,.32,1.31))*smooth(z,2.5,4.8);
     const margin=(1-smooth(edge,.9,2.45))*smooth(z,2.5,4.8);
     // Long grass along the two sheds, with a broken fringe beside the footpath.
-    const walls=Math.min(...[[-22,22,3.4,2.5],[-4,23,3.2,2.5]].map(([cx,cz,w,d])=>
-      Math.hypot(Math.max(0,Math.abs(cx-x)-w),Math.max(0,Math.abs(cz-z)-d))));
+    const wallA=Math.max(0,Math.abs(x+22)-3.4)**2+Math.max(0,Math.abs(z-22)-2.5)**2;
+    const wallB=Math.max(0,Math.abs(x+4)-3.2)**2+Math.max(0,Math.abs(z-23)-2.5)**2;
+    const walls=Math.sqrt(Math.min(wallA,wallB));
     const cover=T.MathUtils.clamp(.17+.63*drift+.18*(grain-.5)+.32*(1-smooth(walls,.25,2.1)),0,1);
     const fade=smooth(Math.min(x-X,X+WIDTH-x,z-Z,Z+HEIGHT-z),0,2);
     const k=(iz*NX+ix)*4;

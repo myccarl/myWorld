@@ -32,7 +32,14 @@ function rod(a,b,r,colour){
   return piece(geo,colour);
 }
 function body(){
-  const parts=[egg(0,.177,.012,.103,.104,.245,0xd6d7cc),egg(0,.259,-.171,.073,.078,.10,0xe8e4d8),
+  const mantle=egg(0,.174,.016,.098,.092,.249,0xc5c5b9);
+  const pos=mantle.attributes.position,col=mantle.attributes.color;
+  const slate=new T.Color(0x657079),breast=new T.Color(0xc5c5b9),tone=new T.Color();
+  for(let i=0;i<pos.count;i++){
+    const back=T.MathUtils.smoothstep(pos.getY(i)+.34*pos.getZ(i),.149,.218);
+    tone.copy(breast).lerp(slate,back);col.setXYZ(i,tone.r,tone.g,tone.b);
+  }
+  const parts=[mantle,egg(0,.251,-.178,.065,.072,.104,0xc7c8bc),
     hull([-.066,.16,.13,.066,.16,.13,.084,.16,.33,-.084,.16,.33],[0,1,2,0,2,3],0xbec3be),
     hull([-.028,.248,-.236,.028,.248,-.236,0,.229,-.351,0,.269,-.242],[0,1,2,1,3,2,3,0,2],0xc89e53)];
   for(const side of [-1,1])parts.push(egg(side*.064,.271,-.209,.009,.009,.012,0x212722));

@@ -1,7 +1,7 @@
 // 场景 / 节点解释器。场景数据格式见《开发计划书》6.1。
 //
 // 节点字段：
-//   say      [[说话人, 文本], ...]      逐句显示
+//   say      [[说话人, 文本, {if, ifNot}?], ...]  逐句显示；第三项可选，条件不成立就跳过这句
 //   choices  [{text, goto, if, ifNot, set}]
 //   next     下一个节点 id
 //   end      下一个场景 id；"@end" 表示回到标题
@@ -86,11 +86,12 @@ export async function startScene(id, nodeId = null, stack = [], mood = null) {
   const token = ++runToken;
   ui.reset();
   // 走到 "@end" 说明这一轮玩完了：清掉进度，标题画面不再显示"继续"。
-  if (id === '@end') { state.clearProgress(); onEnd(); return; }
+  if (id === '@end') { state.endRun(); onEnd(); return; }
   const s = byId.get(id);
   if (!s) { await fail(`找不到场景 ${id}`); return; }
 
   scene = s;
+  if (s.onEntryFlags) applySet(s.onEntryFlags);
   returnStack = [...stack];
   ui.setGoal(null);
   ui.hideText();
@@ -142,7 +143,9 @@ async function run(startId, token) {
       : [];
     const willChoose = choices.length > 0 || hotspots.length > 0;
 
-    const lines = returning ? (node.backSay || []) : (node.say || []);
+    // 台词第三项可以写条件：['narr', '……', { if: [...], ifNot: [...] }]，条件不成立的那句跳过
+    const lines = (returning ? (node.backSay || []) : (node.say || []))
+      .filter((l) => !(l[2] && typeof l[2] === 'object') || check(l[2]));
     returning = false;
     for (let i = 0; i < lines.length; i++) {
       const [who, text] = lines[i];

@@ -131,7 +131,7 @@ for (const f of friendFiles) {
   usedKeys.add(data.key);
   const cfg = exportConfig(data, `friends/${f}`);
   fs.writeFileSync(path.join(DIST, 'configs', data.key + '.json'), JSON.stringify(cfg, null, 2));
-  links.push({ label: data.label || f.replace(/\.json$/, ''), callName: data.callName || '', player: cfg.player || 'f', url: `${base}?k=${data.key}` });
+  links.push({ label: data.label || f.replace(/\.json$/, ''), callName: data.callName || '', player: cfg.player || 'm', url: `${base}?k=${data.key}` });
 }
 
 // 没有专属链接的人看到的版本：friends/_default.json；没有就用一个不带私人内容的版本

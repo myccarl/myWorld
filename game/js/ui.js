@@ -333,9 +333,13 @@ export function openMenu() {
   explore.hidden=!action;
   if(action){explore.textContent=action.label;explore.onclick=()=>{closeMenu();action.run();};}
   $('#menu').hidden = false;
+  callbacks.onMenu?.(true);
   $('#menuResume').focus();
 }
-export function closeMenu() { $('#menu').hidden = true; }
+export function closeMenu() {
+  if($('#menu').hidden)return;
+  $('#menu').hidden=true;callbacks.onMenu?.(false);
+}
 
 // ---------- 标题画面 ----------
 export function showTitle({ title, subtitle, dawn, hasSave, onStart, onContinue, onLetter, onExplore }) {

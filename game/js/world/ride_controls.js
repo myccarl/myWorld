@@ -4,6 +4,23 @@ const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
 const damp = (x,target,rate,dt) => target+(x-target)*Math.exp(-rate*dt);
 const toward = (x,target,step) => x+Math.sign(target-x)*Math.min(step,Math.abs(target-x));
 
+// Integrate the calibrated 60 Hz controls and their curved path before
+// testing that frame's swept movement. Ground queries and posing run once.
+export function advanceDrive(drive,dt,yaw,throttle,steer,brake,limit,boost,grade){
+  const steps=Math.max(1,Math.ceil(dt*60-1e-7)),h=dt/steps;
+  let dx=0,dz=0,travel=0,caught=false;
+  for(let i=0;i<steps;i++){
+    drive.step(h,throttle,steer,brake,limit,boost,grade);
+    yaw+=drive.yawRate*h;
+    const distance=drive.speed*h;
+    dx-=Math.sin(yaw)*distance;dz-=Math.cos(yaw)*distance;
+    travel+=distance;
+    caught||=drive.catchStroke===true;
+  }
+  drive.heading=yaw;drive.dx=dx;drive.dz=dz;drive.travel=travel;
+  if(drive instanceof RowboatDrive)drive.catchStroke=caught;
+}
+
 export class BicycleDrive {
   constructor(){
     this.speed=0;this.power=0;this.fork=0;this.yawRate=0;this.bank=0;

@@ -1,3 +1,4 @@
+import {FoliageView,uploadPrefix} from './foliage_batches.js';
 // 树和灌木（R4）：用 EZ-Tree（MIT，开源程序化树木生成器）生成的写实树，换掉原来的卡通树。
 //
 //   - 树的模型在 assets/veg/（只有几何，tools 里用 _tmp_treegen.html 生成）；树皮和叶子贴图共用。
@@ -29,8 +30,10 @@ export class Trees {
     this.isGrass = isGrass || null;
     this.props = props;
     this.cfg = SETTINGS[world.qualityName] || SETTINGS.medium;
-    this.uniforms = { uTime: { value: 0 }, uWind: { value: 0.3 } };
+    this.uniforms = { uTime: { value: 0 }, uWind: { value: 0.3 },uFoliageEye:{value:new THREE.Vector3()} };
+    this.view=new FoliageView(this.cfg.range+CELL*.65);
     this.cells = [];
+    this.groups=[];
     this.ready = this.build(map, walkables);
   }
 
@@ -64,44 +67,49 @@ export class Trees {
     }));
 
     const spots = this.findSpots(map, walkables);
-    // 每种树按格子分组
-    const groups = new Map();
-    for (const s of spots) {
-      const key = s.type + '|' + Math.floor(s.p.x / CELL) + ',' + Math.floor(s.p.z / CELL);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(s);
-    }
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (const [key, list] of groups) {
-      const type = key.split('|')[0];
-      const t = TYPES[type];
-      const variants = t.lod ? [[models[type], false], [models[type + '_lod'], true]] : [[models[type], false]];
-      for (const [model, isLod] of variants) for (const part of model.parts) {
-        const im = new THREE.InstancedMesh(part.geo, part.mat, list.length);
-        list.forEach((s, i) => {
-          const scale = s.height / model.h;
-          q.setFromAxisAngle(up, s.rot);
-          sc.setScalar(scale);
-          m4.compose(s.p, q, sc);
-          im.setMatrixAt(i, m4);
-        });
-        im.instanceMatrix.needsUpdate = true;
-        im.computeBoundingSphere();
-        im.castShadow = this.world.castsShadow ? this.world.castsShadow('building') : false;
-        im.receiveShadow = true;
-        im.name = 'veg_' + key + (isLod ? '_lod' : '');
-        const c = list[0].p;
-        im.userData.center = new THREE.Vector2(c.x, c.z);
-        im.userData.lod = isLod;
-        im.userData.hasLod = !!t.lod;
-        im.userData.bush = !t.tree;
-        this.world.scene.add(im);
-        this.cells.push(im);
+    // Draw each species/part once per active LOD. Individual trees retain
+    // their world-space anchor; the shortlist is repacked only after camera motion.
+    const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+    const casts=this.world.castsShadow?.('building')??false;
+    this.shadowLight=casts?this.world.scene.children.find(o=>o.isDirectionalLight&&o.castShadow):null;
+    this.lastSun=new THREE.Vector3();this.sunDirection=new THREE.Vector3();
+    this.shadowFrustum=new THREE.Frustum();this.shadowMatrix=new THREE.Matrix4();this.shadowSphere=new THREE.Sphere();
+    for(const [type,t] of Object.entries(TYPES)){
+      const list=spots.filter(s=>s.type===type);
+      if(!list.length)continue;
+      for(const [i,s] of list.entries()){
+        // Stagger each crown's transition so the whole windbreak never changes together.
+        s.switchAt=this.cfg.lodAt+5*Math.sin(i*2.4+s.rot);
+        s.endAt=(t.tree?this.cfg.range:this.cfg.bushRange)+CELL*.49+3*Math.cos(i+s.rot);
+        if(t.tree){
+          const r=.22*(s.height/10)+.15;
+          map.colliders.push(new THREE.Box3(new THREE.Vector3(s.p.x-r,s.p.y,s.p.z-r),new THREE.Vector3(s.p.x+r,s.p.y+3,s.p.z+r)));
+        }
       }
-      // 树干碰撞（灌木不挡人）
-      if (t.tree) for (const s of list) {
-        const r = 0.22 * (s.height / 10) + 0.15;
-        map.colliders.push(new THREE.Box3(new THREE.Vector3(s.p.x - r, s.p.y, s.p.z - r), new THREE.Vector3(s.p.x + r, s.p.y + 3, s.p.z + r)));
+      const variants=t.lod?[[models[type],0],[models[type+'_lod'],1]]:[[models[type],2]];
+      for(const [model,level] of variants){
+        const source=new Float32Array(16*list.length);
+        for(const [i,s] of list.entries()){
+          q.setFromAxisAngle(up,s.rot);sc.setScalar(s.height/model.h);m4.compose(s.p,q,sc).toArray(source,i*16);
+        }
+        // Bark and leaf geometry use the same visible instances and fade values.
+        const bands=new THREE.InstancedBufferAttribute(new Float32Array(3*list.length),3).setUsage(THREE.DynamicDrawUsage);
+        const meshes=[];
+        for(const part of model.parts){
+          const im=new THREE.InstancedMesh(part.geo,part.mat,list.length);
+          im.geometry.setAttribute('treeBand',bands);
+          if(meshes.length)im.instanceMatrix=meshes[0].instanceMatrix;
+          else im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          im.count=0;im.frustumCulled=false;im.castShadow=casts;im.receiveShadow=true;
+          if(casts){
+            const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:part.bark?null:part.mat.map,
+              alphaTest:part.bark?0:part.mat.alphaTest,side:part.mat.side});
+            im.customDepthMaterial=this.windMaterial(depth,part.bark?.6:1);
+          }
+          im.name='veg_'+type+(level===1?'_lod':'')+(part.bark?'_trunk':'_crown');
+          this.world.scene.add(im);meshes.push(im);this.cells.push(im);
+        }
+        this.groups.push({source,list,bands,meshes,level});
       }
     }
     this.count = spots.length;
@@ -112,9 +120,16 @@ export class Trees {
   windMaterial(mat, amount) {
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
-      shader.vertexShader = 'uniform float uTime; uniform float uWind;\n' + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
+      shader.vertexShader = 'uniform float uTime; uniform float uWind; uniform vec3 uFoliageEye; attribute vec3 treeBand; varying vec2 vTreeCover;\n' + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
         vec3 transformed = position;
         vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+        float range=length(ip.xz-uFoliageEye.xz);
+        float lod=smoothstep(treeBand.x-3.5,treeBand.x+3.5,range);
+        float end=1.-smoothstep(treeBand.y-6.,treeBand.y,range);
+        // Complementary screen-door masks leave one opaque representation
+        // wherever both silhouettes cover a pixel; no transparent sorting.
+        vTreeCover=vec2(treeBand.z<.5?0.:(treeBand.z<1.5?1.-lod:0.),
+                        (treeBand.z<.5?1.-lod:1.)*end);
         float hgt = max(position.y, 0.0);
         float bendK = hgt * hgt * 0.00045;                   // 树的原始单位很大（几十），这里按原始高度算
         float ph = ip.x * 0.11 + ip.z * 0.07;
@@ -124,8 +139,12 @@ export class Trees {
         transformed += windL * (sway + uWind * 0.6) * bendK * ${amount.toFixed(2)} * 6.0;
         ${amount > 0.9 ? 'transformed += vec3(sin(uTime * 5.0 + position.x * 0.9), 0.0, cos(uTime * 4.3 + position.z * 0.9)) * uWind * 0.35 * smoothstep(5.0, 30.0, hgt);' : ''}
       `);
+      shader.fragmentShader='varying vec2 vTreeCover;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+        #include <alphatest_fragment>
+        float mask=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        if(mask<vTreeCover.x || mask>=vTreeCover.y)discard;`);
     };
-    mat.customProgramCacheKey = () => 'veg-wind-' + amount;
+    mat.customProgramCacheKey = () => 'veg-range-wind-' + amount;
     return mat;
   }
 
@@ -213,14 +232,34 @@ export class Trees {
     this.uniforms.uTime.value += dt;
     const target = this.props ? this.props.wind : 0.3;
     this.uniforms.uWind.value += (target - this.uniforms.uWind.value) * Math.min(1, dt * 0.6);
-    const { range, lodAt, bushRange } = this.cfg;
-    for (const im of this.cells) {
-      const u = im.userData;
-      const d = Math.hypot(u.center.x - camera.position.x, u.center.y - camera.position.z);
-      if (u.bush) { im.visible = d < bushRange + CELL * 0.5; continue; }
-      const inRange = d < range + CELL * 0.5;
-      const far = d > lodAt + CELL * 0.5;
-      im.visible = inRange && (!u.hasLod || (u.lod ? far : !far));
+    this.uniforms.uFoliageEye.value.copy(camera.position);
+    if(!this.groups.length)return;
+    const sun=this.shadowLight;
+    if(sun)this.sunDirection.subVectors(sun.position,sun.target.position).normalize();
+    const sunChanged=sun&&this.sunDirection.distanceToSquared(this.lastSun)>.0004;
+    if(!this.view.refresh(camera,sunChanged))return;
+    if(sunChanged)this.lastSun.copy(this.sunDirection);
+    if(this.shadowLight){
+      this.shadowLight.shadow.updateMatrices(this.shadowLight);
+      const sc=this.shadowLight.shadow.camera;
+      this.shadowFrustum.setFromProjectionMatrix(this.shadowMatrix.multiplyMatrices(sc.projectionMatrix,sc.matrixWorldInverse));
+    }
+    for(const {source,list,bands,meshes,level} of this.groups){
+      let count=0;
+      for(let i=0;i<list.length;i++){
+        const s=list[i],p=s.p,d=Math.hypot(camera.position.x-p.x,camera.position.z-p.z);
+        if(d>s.endAt+1.5 || (level===0&&d>s.switchAt+5) || (level===1&&d<s.switchAt-5))continue;
+        if(!this.view.visible(p.x,p.y+s.height*.5,p.z,s.height*.76)){
+          if(!this.shadowLight)continue;
+          this.shadowSphere.center.copy(p);this.shadowSphere.center.y+=s.height*.5;this.shadowSphere.radius=s.height*.76+1.5;
+          if(!this.shadowFrustum.intersectsSphere(this.shadowSphere))continue;
+        }
+        const out=count*16;
+        for(let n=0;n<16;n++)meshes[0].instanceMatrix.array[out+n]=source[i*16+n];
+        bands.setXYZ(count,s.switchAt,s.endAt,level);count++;
+      }
+      for(const mesh of meshes){mesh.count=count;mesh.visible=count>0;}
+      uploadPrefix(meshes[0].instanceMatrix,count*16);uploadPrefix(bands,count*3);
     }
   }
 }

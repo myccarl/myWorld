@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {staticFloorHeight} from './ground.js';
 
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 
@@ -8,11 +9,7 @@ export function workingBeach(root,sand,shelf){
   const timber=materials.get('wood_plank_weathered'),oak=materials.get('wood_plank_oak');
   const iron=materials.get('metal_iron_rust'),tile=materials.get('roof_tile_clay');
   if(!timber||!iron||!oak||!tile)return;
-  const ray=new T.Raycaster(),down=V(0,-1,0);
-  function height(x,z){
-    ray.set(V(x,2.5,z),down);
-    return ray.intersectObjects([sand,shelf],false)[0]?.point.y ?? -1.55;
-  }
+  const height=staticFloorHeight([sand,shelf],2.5,-1.55);
   function put(geometry,material,position){
     const mesh=new T.Mesh(geometry,material);
     mesh.name='Boat landing fittings';

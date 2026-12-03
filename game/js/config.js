@@ -1,10 +1,11 @@
 // 专属配置：?k=<随机串> → configs/<随机串>.json；读不到用 configs/default.json；再读不到用内置默认值。
 
 const BUILTIN = {
+  backgroundMusic: 'assets/audio/last-barge.mp3?mix=low-strings',
   callName: '朋友',
-  heroName: '他',
-  catName: '小灰',
-  radioSong: '一首老歌',
+  heroName: '阿尔夫',
+  catName: '煤球',
+  radioSong: '一段铜管乐',
   smallThing: '一件小事',
   smallThingDone: '门口的柜子上放着一样东西，上面贴着一张纸条：给你的。',
   letter: { type: 'text', content: '（默认测试信。）' }
@@ -19,7 +20,12 @@ async function fetchJson(name) {
   return res.json();
 }
 
-export async function loadConfig() {
+let configRequest;
+export function loadConfig() {
+  return configRequest ??= readConfig();
+}
+
+async function readConfig() {
   let key = null;
   try { key = new URLSearchParams(location.search).get('k'); } catch { /* 忽略 */ }
 

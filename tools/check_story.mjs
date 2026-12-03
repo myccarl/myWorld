@@ -35,6 +35,7 @@ for (const s of scenes) {
     Object.keys(n.set || {}).forEach((f) => setFlags.add(f));
     if (n.next) target(id, n.next);
     for (const [k, v] of Object.entries(n)) if (/^(done(_[a-z]+)?|back)$/.test(k)) target(id, v);
+    for (const l of [...(n.say || []), ...(n.backSay || [])]) if (l[2] && typeof l[2] === 'object') reads(id, l[2]);
     for (const a of n.actions || []) { reads(id, a); Object.keys(a.set || {}).forEach((f) => setFlags.add(f)); }
     for (const r of n.rules || []) for (const k of [...(r.all || []), ...(r.none || [])]) { if (!(k in clues)) problems.push(`${s.id}/${id}: 规则里的线索 ${k} 不在 clues.js`); readFlags.set(k, `${s.id}/${id}`); }
     if (n.end && n.end !== '@end' && !sceneIds.has(n.end)) problems.push(`${s.id}/${id}: 找不到场景 ${n.end}`);

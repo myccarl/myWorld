@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0b0b10">
-  <title>风停之前</title>
+  <title>灰闸旧账</title>
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
     {
@@ -13,6 +13,14 @@
         "three": "./vendor/three/three.module.min.js",
         "three/addons/": "./vendor/three/addons/"
       }
+    }
+  </script>
+  <script>
+    // A direct 3D invite can fetch the engine while the story and player
+    // configuration load. main.js later uses the same cached module.
+    if (new URLSearchParams(location.search).get('mode') === '3d') {
+      import('./js/config.js').then(({loadConfig}) => loadConfig()).catch(() => {});
+      import('./js/world/boot3d.js').catch(() => {});
     }
   </script>
 </head>
@@ -24,8 +32,15 @@
     <div class="hud3d-right">
       <button id="interactBtn3d" class="hud-btn interact" type="button">交互</button>
       <button id="rideBrake" class="hud-btn ride-brake" type="button" hidden>刹车</button>
+      <div id="fightControls" hidden>
+        <button type="button" class="hud-btn" data-fight="leave">收手</button>
+        <button type="button" class="hud-btn" data-fight="dodge">闪步</button>
+        <button type="button" class="hud-btn" data-fight="block" aria-pressed="false">格挡</button>
+        <button type="button" class="hud-btn" data-fight="strike">出拳</button>
+      </div>
     </div>
   </div>
+  <span id="entryStatus" role="status" hidden></span>
   <div id="loadBar3d" class="load-bar" hidden></div>
   <section id="leisure" aria-label="自由漫游" hidden>
     <div class="leisure-caption"><strong id="leisureStatus"></strong><span id="leisureDetail"></span><span id="coastTripHint" hidden></span></div>
@@ -45,7 +60,8 @@
       <div id="flightControls" hidden><button data-do="heightUp" type="button">升高</button><button data-do="heightDown" type="button">降低</button></div>
     </div>
     <div id="leisureOptions" hidden>
-      <button type="button" data-do="chart">打开小镇地图</button>
+      <button type="button" data-do="chart">打开灰闸街区图</button>
+      <button type="button" data-do="journal">灰闸见闻</button>
       <fieldset><legend>随身物品</legend>
         <button type="button" data-onfoot data-do="water">喝水</button><button type="button" data-onfoot data-do="coffee">喝咖啡</button><button type="button" data-onfoot data-do="smoke">抽烟</button>
       </fieldset>
@@ -53,18 +69,21 @@
         <button type="button" data-onfoot data-do="bike">自行车</button><button type="button" data-onfoot data-do="boat">手划艇</button><button type="button" data-onfoot data-do="balloon">热气球</button>
       </fieldset>
       <fieldset><legend>吃饭、洗澡与休息</legend>
-        <button type="button" data-onfoot data-do="meal">去旧街杂货店</button><button type="button" data-onfoot data-do="shower">去小屋淋浴间</button>
+        <button type="button" data-onfoot data-do="meal">去玛莎太太的店</button><button type="button" data-onfoot data-do="shower">去工人浴室</button>
         <button type="button" data-onfoot data-do="sleep">回屋睡觉</button>
       </fieldset>
-      <button type="button" data-onfoot data-do="daytrip">旧街骑车去渔港</button>
+      <button type="button" data-onfoot data-do="daytrip">旧街骑车去灰闸货埠</button>
+      <button type="button" data-onfoot data-do="sparring">去货场切磋</button>
+      <button type="button" data-onfoot data-do="shadowbox">原地练拳</button>
       <button type="button" data-do="wait">等到下一时段</button>
       <button type="button" data-do="return" hidden>返回停放点并下车</button>
     </div>
   </section>
 
   <dialog id="pocketChart" aria-labelledby="chartTitle">
-    <header><h2 id="chartTitle">小镇地图</h2><button type="button" data-chart="zoom">全镇</button><button type="button" data-chart="locate">我的位置</button><button type="button" data-chart="close">收起</button></header>
-    <canvas aria-label="小镇地图，蓝色箭头为你的位置，可拖动查看"></canvas>
+    <header><h2 id="chartTitle">灰闸街区图</h2><button type="button" data-chart="zoom">全区</button><button type="button" data-chart="locate">我的位置</button><button type="button" data-chart="close">收起</button></header>
+    <div class="chart-sheet"><canvas tabindex="0" aria-describedby="chartHelp" aria-label="灰闸街区图，蓝色箭头为你的位置。拖动平移，双指或滚轮缩放，点空白处标点。键盘方向键平移，加减缩放，回车标点。"></canvas><small id="chartHelp">点空白处标点 · 双指或滚轮缩放</small></div>
+    <section id="townJournal" aria-label="灰闸见闻" hidden></section>
     <footer><select aria-label="地图目的地"></select><output></output><button type="button" data-chart="cancel" hidden>取消引路</button><button type="button" data-chart="guide">设为目的地</button></footer>
   </dialog>
   <div id="app" data-tone="dark">

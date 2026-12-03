@@ -100,7 +100,8 @@ export function stylizeMap(root) {
       const rule = PALETTE.find(([re]) => re.test(m.name || ''));
       if (!rule || rule[1] === null) continue;
       if (rule[1] === 'hide') { o.visible = false; continue; }
-      paint(m, m.userData.paintColor || rule[1], rule[2]); // 房子各自的颜色（house_dress.js）优先
+      const greylockBrick=m.userData.greylockBrick;
+      paint(m, m.userData.paintColor || (greylockBrick?'#a97560':rule[1]), greylockBrick ? .94 : rule[2]); // 房子各自的颜色（house_dress.js）优先
       n++;
     }
   });
@@ -129,6 +130,39 @@ function toonLightsChunk() {
   return src.includes(TOON_FROM) ? src.replace(TOON_FROM, TOON_TO) : src;
 }
 
+// In the phone framing a face can fill half the screen during a conversation
+// and only a few pixels on the pier. Let the native mip chain resolve the
+// close texture and progressively simplify broad paint values in the distance.
+function mobilePortrait(material) {
+  const skin=/head|skin|brows|eyes/i.test(material.name);
+  const cutout=material.alphaTest>0 || material.transparent;
+  const previous=material.onBeforeCompile, oldKey=material.customProgramCacheKey();
+  const direct=THREE.ShaderChunk.lights_physical_pars_fragment.replace(TOON_FROM,`
+    float pigmentNL=dot(geometryNormal,directLight.direction);
+    float penumbra=max(.025,.85*fwidth(pigmentNL));
+    float lit=smoothstep(${skin?'-.12':'.01'}-penumbra,${skin?'.37':'.24'}+penumbra,pigmentNL);
+    reflectedLight.directDiffuse+=(mix(.22,.87,lit)+.13*max(pigmentNL,0.0))*directLight.color*BRDF_Lambert(material.diffuseColor);`);
+  material.onBeforeCompile=(shader,renderer)=>{
+    previous.call(material,shader,renderer);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_pars_fragment>',direct)
+      .replace('#include <map_fragment>',`
+        #ifdef USE_MAP
+          float distantBrush=smoothstep(2.4,10.,1./gl_FragCoord.w);
+          vec4 ink=texture2D(map,vMapUv,${cutout?'0.':skin?'distantBrush*.85':'distantBrush*1.55'});
+          float lum=max(dot(ink.rgb,${LUMA}),.0001);
+          float levels=mix(${skin?'12.':'10.'},7.,distantBrush);
+          float stroke=sqrt(lum)*levels;
+          float tone=(floor(stroke)+smoothstep(.23,.77,fract(stroke)))/levels;
+          float strength=mix(.44,.72,distantBrush)*smoothstep(.007,.045,lum);
+          ink.rgb*=mix(1.,clamp(tone*tone/lum,.65,1.45),strength);
+          float gray=dot(ink.rgb,${LUMA});
+          ink.rgb=max(vec3(0.),mix(vec3(gray),ink.rgb,${skin?'1.11':'1.20'}));
+          diffuseColor*=ink;
+        #endif`);
+  };
+  material.customProgramCacheKey=()=>oldKey+'|mobile-portrait-'+Number(skin)+'-'+Number(cutout);
+}
+
 // 人物：照片贴图变成"画出来的"——
 //   身体（衣服）：贴图大幅柔化 + 明暗分几档，布纹、皱褶的照片细节消失，只剩大色块；
 //   脸：柔化得少一点（眉眼还在），同样分档；
@@ -142,6 +176,9 @@ export function stylizeCharacter(root) {
       m.normalMap = null;
       m.roughness = Math.max(m.roughness ?? 1, 0.8);
       m.metalness = 0;
+      if (typeof navigator!=='undefined' && navigator.maxTouchPoints>0) {
+        mobilePortrait(m);m.needsUpdate=true;continue;
+      }
       const head = /head/i.test(m.name || '');
       const blur = head ? 0.9 : 2.4;
       const prev = m.onBeforeCompile;

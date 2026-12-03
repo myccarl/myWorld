@@ -1,7 +1,6 @@
 import * as T from 'three';
 import { ContactPose } from './leisure_pose.js';
 import { pathLantern, lampToolbox } from './leisure_models.js';
-import { saveRoamVitals } from '../state.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -43,6 +42,7 @@ export class LighthouseEncounter {
   }
   floor(x,z){return this.ground.probe(x,z,1.5,4)?.y??.23;}
   age(l){return l.vitals.lampFixedAt===null?-1:Math.max(0,l.vitals.townTime-l.vitals.lampFixedAt);}
+  finished(l){return this.age(l)>=DONE;}
   get fraction(){return this.progress/HOLD;}
   say(l,line){this.line='他：「'+line+'」';this.lineUntil=l.time+5;}
   intro(l){
@@ -79,7 +79,7 @@ export class LighthouseEncounter {
     if(age>=0){
       if(l.time-this.lastCommit<1.2)return;
       if(age<DONE)this.say(l,'这盏稳了。我把后面两处也收拾好，你先走。');
-      else{this.line='三盏引路灯都装好了，箱子也收走了。天暗时，沿堤的路会亮起来。';this.lineUntil=l.time+5;}
+      else{if(l.vitals.remember('lampReturn'))l.save();this.line='三盏引路灯都装好了，箱子也收走了。天暗时，沿堤的路会亮起来。';this.lineUntil=l.time+5;}
       return;
     }
     l.action='braceLamp';l.actionTime=0;l.player.speed=0;l.previousYaw=l.follow.yaw;l.actionCameraMoved=false;
@@ -111,7 +111,7 @@ export class LighthouseEncounter {
       this.pole.copy(p.position).add(V(s*.42,1.02,-.07));l.pose.solve(side,false,this.hand,this.pole);
     }
     if(this.progress>=HOLD){
-      l.vitals.lampFixedAt=l.vitals.townTime;saveRoamVitals(l.vitals);this.lastCommit=l.time;
+      l.vitals.lampFixedAt=l.vitals.townTime;l.vitals.remember('lampHelp');l.save();this.lastCommit=l.time;
       l.cancelAction();this.say(l,'好了，松手吧。等我装完另外两盏，夜里过堤就能看清路了。');
     }
   }
@@ -119,6 +119,8 @@ export class LighthouseEncounter {
     const d=flat(l.player.position,this.home),age=this.age(l);
     this.root.visible=d<110;
     if(!this.root.visible)return;
+    // The lamps come into view before the encounter starts at 24 metres.
+    if(!this.active && d<40 && age<DONE && !l.kite.active && l.world.presented)this.cast.anticipate(this.hero);
     if(!this.active&&d<24&&!l.kite.active)this.enter();
     const night=['dusk','night','dawn','daybreak','storm'].includes(l.lighting.name);
     for(let i=0;i<this.lamps.length;i++){

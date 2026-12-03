@@ -39,6 +39,29 @@ function glowTexture() {
 
 // 他的电脑屏幕（地图里名为 dyn_screen 的那一面，UV 铺满 0–1）：
 // 深夜开着几个窗口——"正常"的日志、给你画的路线图、一个光标在闪的文档（就是黎明桌上那封信）。
+function wageLedger(){
+  const paper=document.createElement('canvas');paper.width=640;paper.height=354;
+  const tex=new THREE.CanvasTexture(paper);tex.colorSpace=THREE.SRGBColorSpace;
+  const g=paper.getContext('2d');
+  function draw(signed){
+    g.fillStyle='#8d7150';g.fillRect(0,0,640,354);
+    for(let i=0;i<1700;i++){
+      const x=(i*139+23)%640,y=(i*73+i*i)%354;
+      g.fillStyle=i%2?'#876747':'#a08260';g.fillRect(x,y,2+i%3,1);
+    }
+    function sheet(x,y,w,h,angle,title,rows){
+      g.save();g.translate(x,y);g.rotate(angle);g.fillStyle='#514733';g.fillRect(4,5,w,h);
+      g.fillStyle='#ddcfac';g.fillRect(0,0,w,h);g.fillStyle='#41382b';g.font='bold 20px Georgia,serif';g.fillText(title,13,37);
+      g.font='12px monospace';g.fillText('GREYLOCK WHARF  /  1924',13,59);
+      rows.forEach((row,j)=>{const yy=92+23*j;g.strokeStyle='#a89d80';g.lineWidth=1;g.beginPath();g.moveTo(10,yy+4);g.lineTo(w-9,yy+4);g.stroke();g.fillStyle='#4b4230';g.fillText(row,13,yy);});
+      g.fillStyle='#8a4f33';g.beginPath();g.arc(w*.5,10,4.4,0,Math.PI*2);g.fill();g.restore();
+    }
+    sheet(36,23,348,295,-.033,'NIGHT SHIFT REGISTER',['Boat 341       16 cwt      7/6','Boat 348       18 cwt      HELD','Boat 351       14 cwt      6/9','Boat 359       19 cwt      HELD','Boat 362       17 cwt      7/6','Boat 374       22 cwt      HELD','Filed at 10 p.m.']);
+    sheet(421,45,181,250,.06,'TOLL DOCKET',['For office use','Lock No. 4','Clerk on duty',signed?'Entry initialled':'Await signature']);
+  }
+  return {tex,draw};
+}
+
 function makeScreen() {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -76,7 +99,7 @@ function makeScreen() {
 }
 
 export class TownLights {
-  constructor({ scene, anchors, root }) {
+  constructor({ scene, anchors, root, batchPanes=false }) {
     // 窗户：按编号排序；每扇窗一份自己的材质，才能单独亮
     this.windows = [...anchors.windows.entries()]
       .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
@@ -91,6 +114,7 @@ export class TownLights {
         return { name, mesh, mat: m, glow, level: 0, target: 0 };
       });
     this.hutWindow = this.windows[this.windows.length - 1] || null;
+    if(batchPanes)this.batchPanes(scene);
 
     // 台灯、屏幕光、防风灯
     const find = (n) => { let o = null; root.traverse((x) => { if (!o && x.name === n) o = x; }); return o; };
@@ -118,9 +142,12 @@ export class TownLights {
     // 电脑屏幕
     const screenMesh = find('dyn_screen');
     if (screenMesh) {
-      this.screenFx = makeScreen();
+      this.paperLedger=!!screenMesh.userData.paperLedger;
+      this.screenFx = this.paperLedger?wageLedger():makeScreen();
       // 亮度压低一些：深夜看得清内容，又有一点点光晕
-      screenMesh.material = new THREE.MeshBasicMaterial({ map: this.screenFx.tex, color: 0x9a9a9a, toneMapped: true });
+      screenMesh.material = this.paperLedger
+        ? new THREE.MeshStandardMaterial({map:this.screenFx.tex,roughness:.96,side:THREE.DoubleSide})
+        : new THREE.MeshBasicMaterial({map:this.screenFx.tex,color:0x9a9a9a,toneMapped:true});
       this.screenFx.draw(false, false);
       this.screenFx.tex.needsUpdate = true;
       // 屏幕的光从屏幕本身发出：放在屏幕前方 35 厘米（朝着交互点那一侧），不然会在桌面上照出一块刺眼的白斑
@@ -152,6 +179,73 @@ export class TownLights {
 
   setLightmaps(lm) { this.lightmaps = lm; }
 
+  // Town panes are opaque, stationary quads. Keep the named anchors and the
+  // independent fades, but submit compatible glass as a single draw.
+  batchPanes(scene){
+    const windows=this.windows;
+    if(!windows.length)return;
+    const base=windows[0].mat;
+    if(base.transparent||windows.some(({mesh,mat})=>mesh.isSkinnedMesh||mesh.castShadow||
+       mat.type!==base.type||mat.name!==base.name||mat.map!==base.map||mat.emissiveMap!==base.emissiveMap||
+       mesh.userData.lm||!mesh.geometry.index||!mesh.geometry.attributes.normal))return;
+    const xyz=[],normals=[],uv=[],rgb=[],levels=[],indices=[];
+    const point=new THREE.Vector3(),normalMatrix=new THREE.Matrix3();
+    for(const w of windows){
+      const g=w.mesh.geometry,attrs=g.attributes,start=levels.length,n=attrs.position.count;
+      w.mesh.updateWorldMatrix(true,false);
+      normalMatrix.getNormalMatrix(w.mesh.matrixWorld);
+      for(let i=0;i<n;i++){
+        point.fromBufferAttribute(attrs.position,i).applyMatrix4(w.mesh.matrixWorld).toArray(xyz,xyz.length);
+        point.fromBufferAttribute(attrs.normal,i).applyNormalMatrix(normalMatrix).toArray(normals,normals.length);
+        if(attrs.uv)uv.push(attrs.uv.getX(i),attrs.uv.getY(i));
+        w.mat.color.toArray(rgb,rgb.length);levels.push(0);
+      }
+      for(let i=0;i<g.index.count;i++)indices.push(start+g.index.getX(i));
+      w.batchStart=start;w.batchEnd=start+n;
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+    if(uv.length===levels.length*2)geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    this.paneColours=new THREE.Float32BufferAttribute(rgb,3).setUsage(THREE.DynamicDrawUsage);
+    this.paneLevels=new THREE.Float32BufferAttribute(levels,1).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('color',this.paneColours);geo.setAttribute('windowLevel',this.paneLevels);geo.setIndex(indices);
+    const m=base.clone();m.color.setHex(0xffffff);m.vertexColors=true;m.emissive.copy(ON).multiplyScalar(.9);
+    m.onBeforeCompile=shader=>{
+      shader.vertexShader='attribute float windowLevel;varying float vWindowLevel;\n'+shader.vertexShader
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvWindowLevel=windowLevel;');
+      shader.fragmentShader='varying float vWindowLevel;\n'+shader.fragmentShader
+        .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance*=vWindowLevel;');
+    };
+    const pane=new THREE.Mesh(geo,m);pane.name='Greylock window panes';pane.receiveShadow=windows[0].mesh.receiveShadow;
+    scene.add(pane);
+    // Centre and angular size match the old additive sprites. Light level is
+    // per window, so cascade timing and the indoor hut override remain intact.
+    const quad=new THREE.PlaneGeometry(1,1),halos=new THREE.InstancedBufferGeometry();
+    halos.index=quad.index;halos.setAttribute('position',quad.attributes.position);halos.setAttribute('uv',quad.attributes.uv);
+    const centres=new Float32Array(windows.length*3);
+    this.haloLevels=new THREE.InstancedBufferAttribute(new Float32Array(windows.length),1).setUsage(THREE.DynamicDrawUsage);
+    windows.forEach((w,i)=>{
+      w.mesh.visible=false;w.glow.position.toArray(centres,i*3);w.haloIndex=i;w.glow.removeFromParent();
+    });
+    halos.setAttribute('centre',new THREE.InstancedBufferAttribute(centres,3));
+    halos.setAttribute('level',this.haloLevels);halos.instanceCount=windows.length;
+    this.haloSize={value:3.2};
+    const haloMat=new THREE.MeshBasicMaterial({map:glowTexture(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+    haloMat.onBeforeCompile=s=>{
+      s.uniforms.haloSize=this.haloSize;
+      s.vertexShader='attribute vec3 centre;attribute float level;uniform float haloSize;varying float strength;\n'+s.vertexShader
+        .replace('#include <project_vertex>',`vec4 mvPosition=modelViewMatrix*vec4(centre,1.);
+          mvPosition.xy+=position.xy*haloSize;strength=level;
+          gl_Position=level>0.?projectionMatrix*mvPosition:vec4(2.,2.,2.,1.);`);
+      s.fragmentShader='varying float strength;\n'+s.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\ndiffuseColor.a*=strength;');
+    };
+    this.halos=new THREE.Mesh(halos,haloMat);this.halos.name='Greylock window halos';
+    this.halos.userData.excludeTownAO=true;
+    this.halos.frustumCulled=false;this.halos.visible=false;scene.add(this.halos);
+  }
+
   // ---------- 状态 ----------
   setWindows(state) {
     this.queue = null;
@@ -174,6 +268,7 @@ export class TownLights {
   // 场景开始时：按场景设置或时段
   applyScene(scene, mood) {
     this.duskGlows=mood==='dusk';
+    if(this.haloSize)this.haloSize.value=this.duskGlows?1.70:3.2;
     for(const w of this.windows){
       w.glow.scale.setScalar(this.duskGlows?1.70:3.2);
       w.dirty=true;
@@ -208,19 +303,30 @@ export class TownLights {
       for (const q of this.queue) if (!q.done && this.t >= q.at) { q.w.target = 1; q.done = true; }
       if (this.queue.every((q) => q.done)) this.queue = null;
     }
+    let haloVisible=false;
     for (const w of this.windows) {
       const hide = this.fromInside && w === this.hutWindow;
       if (hide !== !!w.hidden) { w.hidden = hide; w.dirty = true; }
-      if (w.level === w.target && !w.dirty) continue;
+      if (w.level === w.target && !w.dirty) {haloVisible||=w.glow.visible;continue;}
       w.dirty = false;
       const step = dt / FADE;
       w.level = w.target > w.level ? Math.min(w.target, w.level + step) : Math.max(w.target, w.level - step);
       const lv = w.hidden ? 0 : w.level;
       w.mat.color.copy(w.mat.name==='Sash glass'?SASH_GLASS:GLASS).lerp(LIT_GLASS, lv);
+      if(this.paneLevels){
+        const c=w.mat.color;
+        for(let i=w.batchStart;i<w.batchEnd;i++){this.paneColours.setXYZ(i,c.r,c.g,c.b);this.paneLevels.setX(i,lv);}
+        this.paneColours.needsUpdate=true;this.paneLevels.needsUpdate=true;
+      }
       if (w.mat.emissive) w.mat.emissive.copy(ON).multiplyScalar(lv * 0.9);
       w.glow.material.opacity = lv * (this.duskGlows ? .46 : .85);
       w.glow.visible = lv > 0.01;
+      if(this.haloLevels){
+        this.haloLevels.setX(w.haloIndex,w.glow.visible?w.glow.material.opacity:0);
+        this.haloLevels.needsUpdate=true;haloVisible||=w.glow.visible;
+      }
     }
+    if(this.halos)this.halos.visible=haloVisible;
     const k = Math.min(1, dt * 2);
     this.lampLevel += (this.lampTarget - this.lampLevel) * k;
     // 有烘焙的夜间光照时，房间的光主要来自贴图；实时台灯只留一部分，用来照亮人物
@@ -232,7 +338,7 @@ export class TownLights {
     if (this.screenFx) {
       const on = this.screenTarget > 0.5;
       this.cursorT += dt;
-      const cursor = on && Math.floor(this.cursorT / 0.55) % 2 === 0;
+      const cursor = !this.paperLedger && on && Math.floor(this.cursorT / 0.55) % 2 === 0;
       if (on !== this.screenOn || cursor !== this.cursorOn) {
         this.screenOn = on;
         this.cursorOn = cursor;
@@ -256,7 +362,7 @@ export class TownLights {
         this.dust.geometry.attributes.position.needsUpdate = true;
       }
     }
-    this.screen.intensity += (this.screenTarget * 1.6 - this.screen.intensity) * k;
+    this.screen.intensity += ((this.paperLedger?0:this.screenTarget*1.6) - this.screen.intensity) * k;
     if (this.lampMat && this.lampMat.emissive) this.lampMat.emissive.setRGB(1, 0.75, 0.38).multiplyScalar(0.25 + this.lampLevel * 1.2);
   }
 }

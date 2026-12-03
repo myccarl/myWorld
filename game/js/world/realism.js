@@ -10,8 +10,8 @@
 
 import * as THREE from 'three';
 
-// 画面风格：stylized（默认，2026-11-28 起）/ real（写实版）/ classic（最早的样子）
-let look = 'stylized';
+// Greylock defaults to scanned materials and coal-smoke daylight.
+let look = 'foundry';
 try {
   const v = new URLSearchParams(location.search).get('look');
   if (v === 'classic' || v === 'real' || v === 'stylized') look = v;
@@ -59,10 +59,16 @@ export function tuneMaterial(m) {
 
 // 天空环境贴图：一个上下渐变的大球（天顶色 → 地平线色 → 地面色），用 PMREM 处理成可反射的环境贴图
 export class SkyEnvironment {
-  constructor(renderer, scene) {
+  constructor(renderer, scene, faceSize=0) {
     this.renderer = renderer;
     this.scene = scene;
     this.pmrem = new THREE.PMREMGenerator(renderer);
+    if(faceSize){
+      // The probe contains a smooth sky gradient and a broad specular sun.
+      // The visible sky and its cloud textures keep their own resolution.
+      this.cube=new THREE.WebGLCubeRenderTarget(faceSize,{type:THREE.HalfFloatType,depthBuffer:false});
+      this.capture=new THREE.CubeCamera(.1,60,this.cube);
+    }
     this.envScene = new THREE.Scene();
     this.uniforms = {
       top: { value: new THREE.Color() },
@@ -95,7 +101,8 @@ export class SkyEnvironment {
 
   // c：timeofday.js 当前的颜色（skyTop / skyHorizon / hemiGround / sun / sunI / dir）
   update(c, force = false) {
-    const key = [c.skyTop.getHexString(), c.skyHorizon.getHexString(), c.hemiGround.getHexString(), c.sunI.toFixed(2)].join();
+    const key = [c.skyTop.getHexString(), c.skyHorizon.getHexString(), c.hemiGround.getHexString(),
+      c.sun.getHexString(),c.sunI.toFixed(2),c.dir.x.toFixed(3),c.dir.y.toFixed(3),c.dir.z.toFixed(3)].join();
     if (!force && key === this.last) return;
     this.last = key;
     const u = this.uniforms;
@@ -107,8 +114,11 @@ export class SkyEnvironment {
     u.sunDir.value.copy(c.dir).normalize();
     u.sunI.value = c.sunI;
     const old = this.rt;
-    this.rt = this.pmrem.fromScene(this.envScene, 0.02);
+    if(this.capture){
+      this.capture.update(this.renderer,this.envScene);
+      this.rt=this.pmrem.fromCubemap(this.cube.texture,old);
+    }else this.rt = this.pmrem.fromScene(this.envScene, 0.02);
     this.scene.environment = this.rt.texture;
-    if (old) old.dispose();
+    if (old && old!==this.rt) old.dispose();
   }
 }

@@ -1,9 +1,83 @@
 import { workingBeach } from './working_beach.js';
+import { lookName } from './realism.js';
 import * as T from 'three';
 import { harbourVerge } from './harbour_verge.js';
 import { dressStrand } from './strand_debris.js';
 
 const sandName = 'sand_damp_beach';
+
+// The middle 240 rows span the carriageway. The outer rows store the roof
+// profile facing each gutter. All surface maps follow the relaid courses.
+function layStreetCourses(shader){
+  const layout=`
+    vec2 streetUv=(vTownPosition.xz+vec2(70.,3.5))/vec2(100.,7.);
+    streetUv.y=(8.+240.*clamp(streetUv.y,0.,1.))/256.;
+    vec4 wear=texture2D(streetWear,streetUv);
+    float repair=step(.51,wear.b);
+    vec2 settUv=mix(vMapUv,vec2(vTownPosition.x*.59+.27,-vTownPosition.z*.70+.13),repair);
+    float pooled=smoothstep(.25,.98,wear.a);
+  `;
+  const chunks=[
+    ['map_fragment','vMapUv'],['normal_fragment_begin','vNormalMapUv'],
+    ['normal_fragment_maps','vNormalMapUv'],['roughnessmap_fragment','vRoughnessMapUv'],
+    ['metalnessmap_fragment','vMetalnessMapUv']
+  ];
+  for(const [chunk,uv] of chunks){
+    const body=T.ShaderChunk[chunk].replaceAll(uv,'settUv');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <'+chunk+'>',
+      chunk==='map_fragment'?layout+body:body);
+  }
+  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`
+    #include <lights_fragment_end>
+    #if NUM_HEMI_LIGHTS > 0
+      if(pooled>.015){
+        vec3 ray=vTownPosition-cameraPosition;
+        float dz=max(abs(ray.z),.001);
+        float bank=ray.z>0.?1.:-1.;
+        float away=bank*vTownPosition.z;
+        float hitX=vTownPosition.x+ray.x*max(0.,5.6-away)/dz+(stone-.19)*1.3;
+        vec3 profile=textureLod(streetWear,vec2(clamp((hitX+70.)*.01,0.,1.),bank>0.?.987:.013),1.5).rgb*16.;
+        float hitY=max(0.,-ray.y)*max(0.,profile.g-away)/dz;
+        float skyline=mix(profile.r,profile.b,.48);
+        float openSky=smoothstep(skyline-.42,skyline+.42,hitY);
+        if(profile.b<.1 || hitX < -70. || hitX > 30.)openSky=1.;
+        float grazing=1.-abs(normalize(ray).y);
+        reflectedLight.indirectDiffuse+=hemisphereLights[0].skyColor*pooled*
+          mix(.016,.19,openSky)*(.16+.84*grazing*grazing);
+      }
+    #endif`);
+}
+
+const settColour=`
+  float stone=dot(sampledDiffuseColor.rgb,vec3(.22,.68,.10));
+  float joint=1.-smoothstep(.055,.25,stone);
+  float coal=clamp(wear.r*(.95+.69*joint)+joint*.12,0.,.98);
+  float grit=clamp((wear.b-repair*.68)/.29,0.,1.)*(.40+.60*smoothstep(.08,.37,stone));
+  float wet=clamp(wear.g*(1.-coal*.55)+.14*joint,0.,1.);
+  diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.24,.65,.11))),diffuseColor.rgb,.83);
+  diffuseColor.rgb*=mix(vec3(1.04,1.05,1.05),vec3(.48,.55,.59),wet)*mix(.87,1.12,1.-joint);
+  vec3 cinders=mix(vec3(.006,.008,.010),vec3(.058,.058,.055),grit);
+  diffuseColor.rgb=mix(diffuseColor.rgb,cinders,coal)*mix(vec3(1.),vec3(.84,.96,1.05),repair);
+  pooled*=mix(.87,.50,smoothstep(.07,.39,stone));
+  diffuseColor.rgb*=1.-.35*pooled;`;
+
+class StreetSettsLambert extends T.MeshLambertMaterial {
+  copy(source){super.copy(source);this.streetWear=source.streetWear;return this;}
+  onBeforeCompile(shader){
+    shader.uniforms.streetWear={value:this.streetWear};
+    shader.vertexShader='varying vec3 vTownPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvTownPosition=(modelMatrix*vec4(transformed,1.)).xyz;');
+    shader.fragmentShader='uniform sampler2D streetWear;varying vec3 vTownPosition;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>','#include <map_fragment>\n'+settColour)
+      .replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        #if NUM_HEMI_LIGHTS > 0
+          float glance=1.-abs(dot(normal,geometryViewDir));
+          reflectedLight.indirectDiffuse+=hemisphereLights[0].skyColor*(.038*wet*glance*glance*(1.-joint));
+        #endif`);
+    layStreetCourses(shader);
+  }
+}
 
 // The scanned colour/normal/ORM maps retain their metre-scale UVs. The small
 // world-space mask supplies variation over the entire strand with one extra tap.
@@ -13,10 +87,11 @@ class TownSurface extends T.MeshStandardMaterial {
     this.finish = source.finish;
     this.gravel = source.gravel;
     this.strandMask = source.strandMask;
+    this.streetWear = source.streetWear;
     return this;
   }
 
-  customProgramCacheKey() { return 'town-surface-' + this.finish; }
+  customProgramCacheKey() { return 'town-surface-' + this.finish + '-' + !!this.userData.coalDistrict + '-' + !!this.streetWear; }
 
   onBeforeCompile(shader) {
     shader.vertexShader = 'varying vec3 vTownPosition;\n' + shader.vertexShader.replace(
@@ -40,9 +115,36 @@ class TownSurface extends T.MeshStandardMaterial {
         beach=mix(beach,vec3(.54,.49,.37),shell*.76);
         beach=mix(beach,vec3(.047,.055,.033),weed*.84);
         diffuseColor.rgb=mix(diffuseColor.rgb,beach,inside);`;
+      if(this.userData.greylockYard)colour+=`
+        float ash=dot(diffuseColor.rgb,vec3(.27,.58,.15));
+        diffuseColor.rgb=mix(vec3(.205,.181,.150),vec3(.108,.105,.084),wet)*(.76+ash);
+        diffuseColor.rgb+=vec3(.08,.073,.064)*shell*.3;`;
       roughness = 'roughnessFactor=mix(roughnessFactor,mix(.91,.34,wet),inside*.87);';
     } else if(this.finish==='field'||this.finish==='gravel'){
       colour='';roughness='';
+    } else if(this.finish==='brick'){
+      // Runoff follows gravity; soot collects in bands under the eaves and
+      // rising damp mottles the bottom courses independently of the brick UV.
+      colour=`
+        float wallRun=dot(vTownPosition.xz,vec2(.57,.73));
+        float wash=texture2D(map,vec2(wallRun*.072,vTownPosition.y*.031)).g;
+        float streak=smoothstep(.07,.33,wash);
+        float eaves=smoothstep(2.65,5.5,vTownPosition.y);
+        float baseDamp=1.-smoothstep(.12,.58+streak*.81,vTownPosition.y);
+        float damp=max(baseDamp,streak*.68*(1.-.75*eaves));
+        float brickFace=smoothstep(.045,.23,sampledDiffuseColor.g);
+        diffuseColor.rgb*=1.-(.27+.25*streak)*eaves-.19*damp;
+        diffuseColor.rgb*=mix(vec3(.94,.98,1.0),vec3(1.10,.96,.90),streak);`;
+      roughness='roughnessFactor=mix(.87,.36,damp*(.46+.54*brickFace));';
+      shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',
+        '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=1.+damp*.85;');
+    } else if(this.finish==='setts' && this.streetWear){
+      shader.uniforms.streetWear={value:this.streetWear};
+      shader.fragmentShader='uniform sampler2D streetWear;\n'+shader.fragmentShader;
+      colour=settColour;
+      roughness='roughnessFactor=mix(mix(max(roughnessFactor,.80),.23,smoothstep(.06,.79,wet)*(1.-coal*.78)),.145,pooled);';
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',
+        '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,.90*pooled));');
     } else if(this.finish==='setts'){
       colour=`
         float stoneTone=dot(texture2D(map,vMapUv*.31+vec2(3.8,7.1)).rgb,vec3(.22,.68,.10));
@@ -50,6 +152,13 @@ class TownSurface extends T.MeshStandardMaterial {
         diffuseColor.rgb*=mix(.83,1.11,smoothstep(.06,.52,stoneTone));
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.88,.94,.97),worn*.67);`;
       roughness='roughnessFactor*=1.-worn*.16;';
+      if(this.userData.coalDistrict){
+        colour+=`
+          float lowStone=1.-smoothstep(.14,.34,stoneTone);
+          float damp=clamp(.26+worn*.43+lowStone*.45,0.,1.);
+          diffuseColor.rgb*=mix(vec3(.87,.89,.90),vec3(.43,.49,.52),damp);`;
+        roughness='roughnessFactor=mix(max(roughnessFactor,.78),.35,damp);';
+      }
     } else {
       colour = `
         float coat=smoothstep(.25,2.3,vTownPosition.y);
@@ -86,6 +195,26 @@ class TownSurface extends T.MeshStandardMaterial {
     shader.fragmentShader = 'varying vec3 vTownPosition;\n' + shader.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\n'+colour)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n'+roughness);
+    if(this.finish==='setts' && this.streetWear)layStreetCourses(shader);
+  }
+}
+
+// Preserve the wet base courses on Lambert phones using the albedo sample
+// already in the shader. The grazing highlight takes its colour from the sky.
+class StreetBrickLambert extends T.MeshLambertMaterial {
+  onBeforeCompile(shader){
+    shader.vertexShader='varying float wallHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nwallHeight=(modelMatrix*vec4(transformed,1.)).y;');
+    shader.fragmentShader='varying float wallHeight;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float brickFace=smoothstep(.045,.23,sampledDiffuseColor.g);
+      float damp=1.-smoothstep(.12,.64+.53*brickFace,wallHeight);
+      diffuseColor.rgb*=1.-.20*damp-.31*smoothstep(2.65,5.5,wallHeight);`).replace('#include <lights_fragment_end>',`
+      #include <lights_fragment_end>
+      #if NUM_HEMI_LIGHTS > 0
+        float grazing=1.-abs(dot(normal,geometryViewDir));
+        reflectedLight.indirectDiffuse+=hemisphereLights[0].skyColor*(.018*grazing*grazing*damp*brickFace);
+      #endif`);
   }
 }
 
@@ -293,6 +422,23 @@ export function finishTownSurfaces(root,textures,realism) {
   let sand;
   beach.traverse(o=>{if(o.isMesh&&o.material?.name===sandName)sand=o;});
   if(!sand)return;
+  const foundry=lookName()==='foundry' && root.children.some(o=>o.userData.greylockSection);
+  if(foundry){
+    const materials=new Set();
+    root.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material))materials.add(m);});
+    const brick=[...materials].find(m=>m.name==='brick_wall_salt');
+    for(const m of materials){
+      if(m.userData.greylockBrick && brick?.map){
+        m.map=brick.map;
+        m.normalMap=brick.normalMap;m.normalScale.set(.74,.74);
+        m.roughnessMap=brick.roughnessMap;m.color.setHex(0xc99e89);
+      }else if(m.name==='roof_tile_clay')m.color.setHex(0x989d9e);
+      else if(m.name==='stone_pave_road')m.color.setHex(0xc1c4bd);
+      else if(m.name==='wood_painted_plank')m.color.setHex(0xa3afa8);
+      else if(m.name==='metal_iron_rust')m.color.setHex(0xa49b8c);
+      else if(m.name==='Greylock yard atlas')m.color.setHex(0xd2c8be);
+    }
+  }
   let gravelMaterial;
   root.traverse(o=>{if(o.material?.name==='dirt_gravel_road')gravelMaterial=o.material;});
   const gravel=gravelMaterial?.map;
@@ -307,19 +453,41 @@ export function finishTownSurfaces(root,textures,realism) {
       // Narrower setts, with the same projection for albedo, roughness and normals.
       const geo=o.geometry.clone(),uv=geo.attributes.uv;
       if(uv)for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*1.42,uv.getY(i)*1.42);
+      if(foundry && uv){
+        const pos=geo.attributes.position,coords=new Float32Array(uv.count*2);
+        for(let i=0;i<uv.count;i++){
+          // Lay narrow courses across the carriageway, retaining the
+          // longitudinal dressed kerbs and the existing bake coordinates.
+          const road=Math.abs(pos.getZ(i))<=3.01;
+          const x=pos.getX(i),z=pos.getZ(i);
+          coords[2*i]=road ? z*.53+.18*Math.sin(x*.27)+.061*Math.sin(x*.57+z*.3) : uv.getX(i);
+          coords[2*i+1]=road ? x*.64+.21*Math.sin(.12*x+.31*z)+.075*Math.cos(.34*x) : uv.getY(i);
+        }
+        geo.setAttribute('uv',new T.BufferAttribute(coords,2));
+      }
       o.geometry=geo;
     }
     if(!realism){
-      if(o===sand||m.name==='grass_ground'||m.name==='dirt_gravel_road'){
+      if(setts && textures?.streetWear){
+        if(!paint.has(m)){
+          const s=new StreetSettsLambert({name:m.name,color:m.color,map:m.map,vertexColors:m.vertexColors,side:m.side});
+          s.streetWear=textures.streetWear;paint.set(m,s);
+        }
+        o.material=paint.get(m);
+      }else if(foundry && m.userData.greylockBrick && m.map){
+        if(!paint.has(m))paint.set(m,new StreetBrickLambert({name:m.name,color:m.color,map:m.map,vertexColors:m.vertexColors,side:m.side}));
+        o.material=paint.get(m);
+      }else if(o===sand||m.name==='grass_ground'||m.name==='dirt_gravel_road'){
         if(!paint.has(m))paint.set(m,new VergeLambert({name:m.name,color:m.color,map:m.map,vertexColors:m.vertexColors,side:m.side}));
         o.material=paint.get(m);
       }
       return;
     }
-    const finish=setts?'setts':o===sand&&textures?.strand?'sand':m.name==='grass_ground'?'field':m.name==='dirt_gravel_road'?'gravel':m.name==='plaster_wall_blue'?'blue':m.name==='plaster_wall_old'?'lime':null;
+    const finish=foundry && m.userData.greylockBrick?'brick':setts?'setts':o===sand&&textures?.strand?'sand':m.name==='grass_ground'?'field':m.name==='dirt_gravel_road'?'gravel':m.name==='plaster_wall_blue'?'blue':m.name==='plaster_wall_old'?'lime':null;
     if(!finish)return;
     if(!paint.has(m)){
-      const s=new TownSurface().copy(m);s.finish=finish;s.strandMask=textures?.strand;
+      const s=new TownSurface().copy(m);s.finish=finish;s.strandMask=textures?.strand;s.userData.coalDistrict=foundry;
+      if(foundry && setts)s.streetWear=textures?.streetWear;
       if(['field','sand','gravel'].includes(finish))s.gravel=gravel;
       paint.set(m,s);
     }

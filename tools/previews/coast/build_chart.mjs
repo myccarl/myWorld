@@ -23,7 +23,9 @@ for(const node of doc.getRoot().listNodes()){
   const m=node.getWorldMatrix();
   for(const prim of mesh.listPrimitives()){
     const pos=prim.getAttribute('POSITION'),idx=prim.getIndices(),mat=prim.getMaterial()?.getName()||'';
-    const type=/roof|corrugated/.test(mat)?4:/windbreaks|undergrowth/i.test(name)?5:
+    const district=node.getExtras()?.greylockSection;
+    if(district==='signs')continue;
+    const type=district==='works'?4:district==='bank'?3:district==='horizon'?1:district==='crossings'?6:/roof|corrugated/.test(mat)?4:/windbreaks|undergrowth/i.test(name)?5:
       /pave|gravel|shoulder/.test(mat)?3:/sand/.test(mat)?2:/grass/.test(mat)?1:
       /wood|timber/.test(mat)?7:6;
     const projected=[],v=[0,0,0];

@@ -23,6 +23,10 @@ export class FollowCamera {
     this.bumpAt=-1;
     this.bumpDirection=new THREE.Vector3();
     this.frameTouchBoat = false;
+    this.fightFocusDrop = 0;
+    this.streetRide = 0;
+    this.streetFrame = 0;
+    this.frameBalloon = false;
     this.indoor = false;  // 在屋里：镜头拉近
     this.t = 0;
     this.occluders = [];
@@ -42,13 +46,15 @@ export class FollowCamera {
   }
 
   lookH() {
+    if(this.frameBalloon)return 3.86;
     if(this.frameTouchBoat)return .84;
-    return this.real ? REAL.look : LOOK_HEIGHT;
+    if(this.frameOpponent)return 1.02-this.fightFocusDrop*.56;
+    return (this.real ? REAL.look : LOOK_HEIGHT)-this.fightFocusDrop;
   }
 
   // 过肩：镜头和看的点一起往镜头右侧挪一点
   sideOffset(out) {
-    if (!this.real || this.frameTouchBoat) return out.set(0, 0, 0);
+    if (!this.real || this.frameTouchBoat || this.frameBalloon || this.frameOpponent) return out.set(0, 0, 0);
     return out.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(REAL.side);
   }
 
@@ -67,10 +73,11 @@ export class FollowCamera {
   }
 
   desired(dist, out) {
-    const cp = Math.cos(this.pitch);
+    const pitch = this.pitch - Math.min(.18,Math.max(0,this.pitch-.02))*this.streetFrame;
+    const cp = Math.cos(pitch);
     return out.set(
       this.focus.x + Math.sin(this.yaw) * cp * dist,
-      this.focus.y + Math.sin(this.pitch) * dist,
+      this.focus.y + Math.sin(pitch) * dist,
       this.focus.z + Math.cos(this.yaw) * cp * dist
     );
   }
@@ -102,6 +109,7 @@ export class FollowCamera {
 
   update(dt) {
     this.t += dt;
+    this.streetFrame=THREE.MathUtils.damp(this.streetFrame,this.streetRide,5,dt);
     if (this.shot) {
       const s = this.shot;
       s.t = Math.min(s.duration, s.t + dt);
@@ -121,16 +129,39 @@ export class FollowCamera {
     }
     // 焦点跟随玩家（稍有延迟，镜头不生硬）
     const goal = this.tmp.copy(this.target.position);
+    if(this.frameOpponent)goal.lerp(this.frameOpponent,.46);
     goal.y += this.lookH();
     this.focus.lerp(goal, 1 - Math.exp(-dt * 12));
 
     // 遮挡检测：从焦点射向理想镜头位置
     let want0 = this.baseDist || (this.real ? (this.indoor ? REAL.indoor : REAL.dist) : (this.indoor ? 3.4 : DIST)); // 室内拉近
+    want0+=.50*this.streetFrame;
+    if(this.frameOpponent){
+      // Fit both silhouettes after knockback, at the player's chosen orbit.
+      const tanV=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*.92;
+      const tanH=tanV*this.camera.aspect;
+      const sy=Math.sin(this.yaw),cy=Math.cos(this.yaw),cp=Math.cos(this.pitch),sp=Math.sin(this.pitch);
+      for(const pos of [this.target.position,this.frameOpponent]){
+        const x=pos.x-this.focus.x,z=pos.z-this.focus.z,along=x*sy+z*cy;
+        const width=(Math.abs(x*cy-z*sy)+.40)/tanH;
+        for(const height of [.04,1.80]){
+          const y=pos.y+height-this.focus.y;
+          const vertical=(Math.abs(y*cp-along*sp)+.08)/tanV;
+          want0=Math.max(want0,along*cp+y*sp+Math.max(width,vertical));
+        }
+      }
+    }
     if(this.frameTouchBoat){
       // Fit a 4.2 m oar span plus room for the near blade when orbiting.
       // Horizontal field of view is narrower after rotating a phone upright.
       const halfWidth=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*this.camera.aspect;
       want0=Math.max(want0,2.25/halfWidth+.42);
+    }
+    if(this.frameBalloon){
+      // Include the canopy and basket even in narrow portrait flight. Obstacle
+      // avoidance below still has priority when there is a wall behind the eye.
+      const tanHalf=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5));
+      want0=Math.max(want0,4.85/tanHalf+2.2,3.15/(tanHalf*this.camera.aspect)+2.1);
     }
     let allowed = want0;
     if (this.occluders.length) {
@@ -142,7 +173,7 @@ export class FollowCamera {
       if (hit) allowed = Math.max(MIN_DIST, hit.distance - 0.3);
     }
     // 拉近要快（不能穿墙），退回要慢
-    const rate = allowed < this.dist ? 20 : this.baseDist ? 0.6 : 3; // 坐下时拉远得很慢
+    const rate = allowed < this.dist ? 20 : this.frameOpponent ? 8 : this.baseDist ? 0.6 : 3;
     this.dist += (allowed - this.dist) * (1 - Math.exp(-dt * rate));
 
     const followPos = this.desired(this.dist, this.tmp);

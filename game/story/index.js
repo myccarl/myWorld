@@ -11,9 +11,9 @@ import s08 from './s08_night.js';
 import s09 from './s09_daybreak.js';
 
 export const meta = {
-  title: '风停之前',
-  subtitle: '海边小镇的一天一夜',
-  subtitleDawn: '风停了。',
+  title: '灰闸旧账',
+  subtitle: '伯明翰 · 1924 · 一笔欠了七年的工钱',
+  subtitleDawn: '第二十七只薪袋。',
   map: 'town' // 3D 模式加载的地图：assets/town.glb（Codex 用 Blender 生成；旧的测试地图 world_test.glb 保留，网址加 ?map=world_test 可以切回去）
 };
 

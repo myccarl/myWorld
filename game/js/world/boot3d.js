@@ -1,3 +1,14 @@
+import {addWorksSmoke} from './works_smoke.js';
+import {StaticInstanceView} from './static_instance_view.js';
+import {batchArchitectureShadows} from './architecture_shadows.js';
+import {batchRigidView} from './rigid_view.js';
+import {GroundContacts} from './ground_contacts.js';
+import {ViewIndices} from './view_indices.js';
+import {makeQuayApron,finishQuaySurfaces} from './quay_approach.js';
+import {prepareMobileView,prepareResident} from './prepare_view.js';
+import {loadTerrainArchive,matchingTerrainMasks} from './terrain_masks.js';
+import {HarbourBeacon} from './harbour_beacon.js';
+import {HarbourNight,harbourWorkLight} from './harbour_night.js';
 // 3D 模式启动：建世界、读地图、放玩家，把剧情引擎的 hub 节点和场景事件接到 3D 世界上。
 // 任何一步失败都会抛出错误，由 main.js 退回文字模式。
 
@@ -13,6 +24,7 @@ import { StoryWorld } from './interact.js';
 import { Cast } from './npc.js';
 import castDefs, { playerDef, playerVariants } from '../../story/cast.js';
 import { getConfig } from '../config.js';
+import { getFlag } from '../state.js';
 import { loadGltfCharacter } from './character.js';
 import { Weather } from './weather.js';
 import { Storm3D } from './storm3d.js';
@@ -31,32 +43,49 @@ import { dressHouses } from './house_dress.js';
 
 const $ = (s) => document.querySelector(s);
 
-function webglAvailable() {
-  try {
-    const c = document.createElement('canvas');
-    return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
-  } catch {
-    return false;
-  }
-}
-
 export async function boot3d({ ui, engine, mapName, onProgress }) {
-  if (!webglAvailable()) throw new Error('这台设备不支持 WebGL');
-
   document.body.classList.add('mode-3d');
   const world = new World($('#world3d'), detectQuality());
-  const lighting = new Lighting(world);
-  try { await world.setupPost(); } catch (e) { console.warn('[3D] 后期处理没能启用，继续用普通画面', e); }
+  const touch=navigator.maxTouchPoints>0;
+  const variant=playerVariants[(getConfig()||{}).player];
+  const loadActor=def=>loadGltfCharacter(`assets/${def.model}`,{height:def.height,faceFix:def.faceFix??Math.PI,castShadow:world.castsShadow('player'),fightWear:true});
+  const playerRequest=playerDef.model?(variant&&variant!==playerDef?loadActor(variant).catch(()=>loadActor(playerDef)):loadActor(playerDef))
+    .catch(e=>{console.warn('[角色] 玩家模型未就绪，使用占位角色',e);return null;}):Promise.resolve(null);
+  const lighting = new Lighting(world,{deferEnvironment:true});
+  world.onGraphicsRestore=()=>{
+    if(!lighting.deferEnvironment)world.env?.update(lighting.cur,true);
+    world.onGraphicsInterruption?.();
+  };
+  const postReady=world.setupPost().catch(e=>console.warn('[3D] 后期处理没能启用，继续用普通画面',e));
 
+  const maskRequest=mapName==='town'?loadTerrainArchive():null;
   const res = await loadWorld(`assets/${mapName}.glb`, {
     onProgress,
     lambert: !world.realism, // 写实模式保留物理材质
     castShadow: world.castsShadow('building'),
     architectureShadows: world.realism && world.qualityName === 'medium',
     receiveShadow: world.q.shadows !== 'none',
-    dress: world.stylized ? dressHouses : null
+    dress: world.stylized || world.foundry ? dressHouses : null
   });
+  await postReady;
   world.scene.add(res.root);
+  // The town is stationary. Leave authored moving subtrees and their
+  // ancestor traversal live; rigid leaves keep their initial world matrices.
+  if(mapName==='town'){
+    res.root.updateWorldMatrix(true,true);
+    function freezeRigid(node){
+      if(node.isBone||node.isSkinnedMesh||/^(dyn_|npc_|hs_|water_)/.test(node.name))return true;
+      let moving=false;
+      for(const child of node.children)if(freezeRigid(child))moving=true;
+      node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=moving;
+      return moving;
+    }
+    freezeRigid(res.root);
+    if(world.qualityName==='medium')batchArchitectureShadows(world.renderer,world.scene,res.walkables);
+  }
+  const instanceView=new StaticInstanceView(world.q.far);
+  const viewIndices=new ViewIndices(world.scene);
+  if(res.trim)instanceView.add(res.trim.mesh,res.trim.ranges);
   if (world.qualityName === 'medium') {
     const cap = Math.min(4, world.renderer.capabilities.getMaxAnisotropy());
     res.root.traverse(o => {
@@ -70,23 +99,33 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     const s = (m) => { m.geometry.computeBoundingBox(); const v = m.geometry.boundingBox.getSize(new THREE.Vector3()); return v.x * v.z; };
     return s(b) - s(a);
   })[0];
+  const masks=seaMesh?matchingTerrainMasks(await maskRequest,res.walkables,seaMesh.getWorldPosition(new THREE.Vector3()).y):null;
   let ocean = null;
   if (seaMesh) {
-    try { ocean = new Ocean({ world, sea: seaMesh, walkables: res.walkables, tideProfile: res.tideProfile }); } catch (e) { console.warn('[海] 没能启用动态海面，用原来的平面', e); seaMesh.visible = true; }
+    try { ocean = new Ocean({ world, sea: seaMesh, walkables: res.walkables, tideProfile: res.tideProfile,bakedShore:masks?.shore, canal:!!res.district,viewIndices }); } catch (e) { console.warn('[海] 没能启用动态海面，用原来的平面', e); seaMesh.visible = true; }
   }
   lighting.setWaters(ocean ? [ocean.near, ...res.anchors.waters.filter((m) => m !== seaMesh)] : res.anchors.waters);
   // 礁石（R4）：沿海岸线的浅水里
-  const rocksReady = addRocks({ world, map: { anchors: res.anchors }, ocean }).catch((e) => console.warn('[礁石] 加载失败', e));
+  const rocksReady = addRocks({ world, map: { anchors: res.anchors }, ocean, instanceView }).catch((e) => console.warn('[礁石] 加载失败', e));
   console.log(`[3D] 地图 ${mapName}.glb：网格 ${res.stats.meshesBefore} → ${res.stats.meshesAfter}\n` + describeAnchors(res.anchors));
 
-  const map = { name: mapName, anchors: res.anchors, zones: res.anchors.zones, colliders: res.anchors.colliders };
+  const map = { name: mapName, district:res.district, anchors: res.anchors, zones: res.anchors.zones, colliders: res.anchors.colliders };
   const player = new Player(world.scene, { castShadow: world.castsShadow('player') });
-  player.ground = new Ground(res.walkables, { staticMap: true });
+  const walkables=[...res.walkables,...res.districtMeshes];
+  const crossing=res.quaySurface?makeQuayApron(res.quaySurface,res.lightmapped.get('street')??[]):null;
+  if(crossing){
+    world.scene.add(crossing.apron);walkables.push(crossing.apron);
+  }
+  player.ground = new Ground(walkables, { staticMap: true });
+  const contacts=world.q.shadows==='none'?new GroundContacts(world.scene,player.ground):null;
+  const worksSmoke=addWorksSmoke(world,res.districtMeshes,player.ground);
   const cast = new Cast({
     scene: world.scene,
     ground: player.ground,
     anchors: res.anchors,
     defs: castDefs,
+    mobile: navigator.maxTouchPoints > 0,
+    prepareResident:root=>prepareResident(world,root),
     check: engine.check,
     castShadow: world.castsShadow('player')
   });
@@ -105,14 +144,25 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     world, player, follow, input, map, lighting, ui, cast,
     els: { surface: $('#hud3d'), bar: $('#roamBar'), caption: $('#roamCaption'), interactBtn: $('#interactBtn3d'), sitLine: $('#sitLine') }
   });
+  world.onGraphicsInterruption=()=>{input.reset();input.keys.clear();};
 
   const weather = new Weather(world, lighting);
   const storm = new Storm3D({ world, player, follow, input, map, cast, ui, sw });
   engine.setSystemOverride('storm', (node, ctx, fallback) => storm.run(node, ctx, fallback));
-  const lights = new TownLights({ scene: world.scene, anchors: res.anchors, root: res.root });
-  let leisure = null;
+  const lights = new TownLights({ scene: world.scene, anchors: res.anchors, root: res.root,
+    batchPanes:mapName==='town'&&world.foundry });
+  let leisure = null, harbourNight = null, harbourBeacon = null;
+  world.canRefineView=()=>world.presented&&!lighting.transitioning&&
+    !leisure?.spar.duel&&!leisure?.boarding&&!leisure?.action&&!leisure?.ride;
+  // Keep the town's light count stable across dusk, dawn and story/roam
+  // switches. Turning on the harbour lamp changes only its intensity.
+  const workLight=mapName==='town'?harbourWorkLight(world.scene):null;
   sw.startFreeRoam = () => {
     if (!leisure) {
+      if(mapName==='town'){
+        harbourNight=new HarbourNight(world.scene,player.ground,workLight);
+        harbourBeacon=new HarbourBeacon(world,ocean,player.ground);
+      }
       leisure = new FreeRoam({ world, sw, player, follow, input, map, lighting, cast, ocean, lights, grass, audio, ui });
       rocksReady.then(result => {
         const obstacles = [];
@@ -134,34 +184,45 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   sw.stopFreeRoam = () => leisure?.stop();
   Object.defineProperty(sw, 'leisure', { get: () => leisure });
   // 烘焙光照（美术样片）：有就挂上，没有就跳过
-  // 风格化（默认）：配色要在烘焙光照挂完以后上（挂光照时会复制材质）
   const stylizeNow = () => { if (world.stylized) stylizeMap(res.root); };
-  if (res.lightmapped && res.lightmapped.size) applyLightmaps(res.lightmapped).then((lm) => {
-    lights.setLightmaps(lm);
-    // 烘焙反弹光跟着时段变强变弱（timeofday 每次更新颜色时调用）
-    lighting.onGI = (k) => { for (const g of Object.values(lm)) if (g.setDay) g.setDay(k); };
-    lighting.onGI(lighting.cur.gi);
-    stylizeNow();
+  const mobileBakes=mapName==='town' && navigator.maxTouchPoints>0 && world.qualityName!=='high';
+  let bakesReady=Promise.resolve();
+  if(res.lightmapped?.size){
+    const attach=lm=>{
+      lights.setLightmaps(lm);
+      lighting.onGI=k=>{for(const group of Object.values(lm))group.setDay?.(k);};
+    };
+    bakesReady=applyLightmaps(res.lightmapped,{
+      mobile:mobileBakes,
+      rigid:new Set(res.walkables),
+      prepare:mobileBakes&&world.stylized?stylizeNow:null,
+      groupReady:mobileBakes?(group,lm)=>{attach(lm);group.setDay?.(lighting.cur.gi);}:null
+    }).then(lm=>{
+      attach(lm);lighting.onGI(lighting.cur.gi);
+      if(!mobileBakes)stylizeNow();
+    });
+  } else stylizeNow();
+  if(crossing)bakesReady=bakesReady.then(()=>{
+    finishQuaySurfaces(res.root,res.quaySurface);
+    if(crossing.streetMesh)crossing.apron.material=crossing.streetMesh.material;
   });
-  else stylizeNow();
+  if(touch&&mapName==='town'&&world.qualityName!=='high'){
+    bakesReady=bakesReady.then(()=>batchRigidView(world.scene,res.walkables,viewIndices));
+  }
   if (world.stylized) rocksReady.then(() => stylizeVegetation(world.scene));
   // 玩家的真模型（有的话）
   // 按朋友分男女版（配置里的 player: 'm' | 'f'），男版加载不到就退回默认那个
-  const variant = playerVariants[(getConfig() || {}).player] || null;
-  const loadPlayer = (def) => loadGltfCharacter(`assets/${def.model}`, { height: def.height, faceFix: def.faceFix ?? Math.PI, castShadow: world.castsShadow('player') });
-  if (playerDef.model) {
-    // 真模型加载完之前不显示代码拼的占位小人（不然进游戏头几秒是个方块人）
-    player.ch.object.visible = false;
-    (variant ? loadPlayer(variant).catch(() => { console.warn('[角色] 没有 ' + variant.model + '，用默认玩家模型'); return loadPlayer(playerDef); }) : loadPlayer(playerDef))
-      .then((ch) => player.setCharacter(ch))
-      .catch((e) => { player.ch.object.visible = true; console.warn('[角色] 玩家模型加载失败，继续用占位小人', e); });
-  }
+  const playerReady=playerRequest.then(ch=>{
+    if(ch)player.setCharacter(ch);
+    else player.ch.object.visible=true;
+  });
+  if(playerDef.model)player.ch.object.visible=false;
   const night = new Night3D({ player, follow, cast });
   const props = new Props({ root: res.root, scene: world.scene });
   // 草地（R4）
   let grass = null;
   let isGrass = null;
-  try { isGrass = makeTopMask(world, res.walkables); } catch (e) { console.warn('[草] 俯视草地图没能生成', e); }
+  try { isGrass = makeTopMask(world, res.walkables,masks?.grass); } catch (e) { console.warn('[草] 俯视草地图没能生成', e); }
   try { grass = new Grass({ world, walkables: res.walkables, props, isGrass }); } catch (e) { console.warn('[草] 没能启用', e); }
   // 树和灌木（R4，EZ-Tree）
   let trees = null;
@@ -236,12 +297,20 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   const first = res.anchors.spawns.get('spawn_dawn') || [...res.anchors.spawns.values()][0];
   if (first) sw.placeAt(first);
 
-  world.onUpdate((dt) => {
+  let lastEyeState, lastPlayerModel;
+  world.onUpdate(()=>{
+    const injured=!!getFlag('lost_left_eye');
+    if(injured!==lastEyeState||lastPlayerModel!==player.ch){
+      player.ch.setLeftEyeCovered?.(injured);lastEyeState=injured;lastPlayerModel=player.ch;
+    }
+  });
+
+  world.onUpdate((dt,time) => {
     input.update();
     const look = input.takeLook();
     if (look.dx || look.dy) follow.addLook(look.dx, look.dy);
     if(leisure?.active){leisure.net.pose.reset();leisure.mail.pose.reset();leisure.kite.resetPoses();leisure.beacon.pose.reset();}
-    cast.update(dt, player.position);
+    cast.update(dt, player.position, world.camera, !!follow.shot);
     const move = sw.autoMove || input.move; // 辅助模式自动走
     const colliders = map.colliders.concat(cast.colliders());
     if (!leisure?.update(dt, colliders, look)) {
@@ -260,18 +329,25 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     }
     follow.indoor = inside;
     lights.fromInside = inside; // 在屋里时，小屋那扇窗不发光（从里往外看是夜色）
+    follow.streetRide=leisure?.active && leisure.ride==='bike' ? lighting.streetAir : 0;
     follow.update(dt);
+    if(world.presented)instanceView.update(world.camera);
     lighting.update(dt, player.position);
     weather.update(dt);
+    worksSmoke?.(dt,lighting.cur.sunI);
     lights.update(dt);
+    const roamMood=leisure?.active?lighting.name:null;
+    harbourNight?.update(dt,roamMood,player.position,inside);
+    harbourBeacon?.update(dt,roamMood,world.camera);
     props.setTime(lighting.name);
     setWet(lighting.name === 'storm');
     if (ocean) { ocean.setTime(lighting.name); ocean.update(dt, world.camera); }
     if (grass) grass.update(dt, world.camera);
     if (trees) trees.update(dt, world.camera);
-    props.update(dt, world.clock.elapsedTime);
+    props.update(dt,time);
     sound(dt, inside);
     lookTargets();
+    contacts?.update(player,leisure);
     // 景深（写实 + 画质高）：对话和预设镜头时，对焦在看的那个点上，背景虚掉；自由走动时不虚化
     if (world.bokeh) {
       const look = follow.shot ? follow.shotLook : follow.focus;
@@ -383,20 +459,107 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     const el = document.createElement('div');
     el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:20;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:#9f9;font:12px/1.4 monospace;pointer-events:none';
     document.body.append(el);
-    let frames = 0, acc = 0, worst = 0, last = performance.now();
-    document.addEventListener('visibilitychange', () => { last = performance.now(); frames = acc = worst = 0; });
-    world.onUpdate(() => {
-      const now = performance.now(), dt = (now - last) / 1000;
-      last = now;
-      frames++; acc += dt; worst = Math.max(worst, dt);
-      if (acc >= 1) {
-        el.textContent = `${Math.round(frames / acc)} fps · 最慢一帧 ${Math.round(worst * 1000)}ms · 画质 ${world.q.label} · 像素比 ${world.renderer.getPixelRatio()}`;
-        frames = 0; acc = 0; worst = 0;
+    el.id='frameReadout';
+    const samples=[];
+    let acc=0,last=0,resume=-1,previousPhase='',wasFighting=false,openingUntil=0,impactUntil=0;
+    const peaks=new Map();
+    const labelPeaks=()=>Array.from(peaks,([name,ms])=>name+' '+Math.round(ms)).join(' / ');
+    el.style.whiteSpace='pre-line';
+    world.onUpdate(()=>{
+      const now=performance.now(),fight=leisure?.spar;
+      if(!world.presented||resume!==world.resumeCount){
+        resume=world.resumeCount;samples.length=0;acc=0;last=now;previousPhase='';return;
       }
+      const ms=now-last;last=now;
+      if(fight && !fight.onHeavyImpact)fight.onHeavyImpact=()=>{impactUntil=performance.now()+180;};
+      if(fight?.duel && !wasFighting){
+        peaks.clear();openingUntil=now+600;impactUntil=0;previousPhase='开打';
+      }
+      wasFighting=!!fight?.duel;
+      if(previousPhase)peaks.set(previousPhase,Math.max(peaks.get(previousPhase)||0,ms));
+      previousPhase=wasFighting?(now<impactUntil?'重拳':fight.fall?'倒地起身':now<openingUntil?'开打':''):'';
+      samples.push(ms);acc+=ms;
+      if(acc<2000)return;
+      samples.sort((a,b)=>a-b);
+      const p95=samples[Math.ceil(samples.length*.95)-1],canvas=world.renderer.domElement;
+      el.textContent=`${Math.round(1000*samples.length/acc)} fps · P95 ${p95.toFixed(1)} ms · 峰值 ${Math.round(samples.at(-1))} ms · ${world.q.label} ${canvas.width}×${canvas.height}`;
+      if(peaks.size)el.textContent+='\n本局峰值 (ms)  '+labelPeaks();
+      samples.length=0;acc=0;
     });
   }
 
-  world.start();
+  async function prepareEntry(){
+    const atYard=leisure?.active && !leisure.ride && leisure.spar.near();
+    if(touch||atYard){
+      audio.prepare();
+      await Promise.all([playerReady,bakesReady,rocksReady,trees?.ready?.catch(()=>{}),harbourNight?.ready?.catch(()=>{})]);
+      try{
+        // Evaluate the actual first camera, roster and active light counts
+        // before linking the same shaders used during play.
+        for(const fn of world.updaters)fn(1/60,0);
+        lighting.startEnvironment();
+        const roots=[player.ch.object,leisure?.rides.bike.root,leisure?.rides.boat.root];
+        const textures=res.quaySurface?[res.quaySurface]:[];
+        const effects=[lighting.stars,weather.rain,lights.dust,lights.halos??lights.windows[0]?.glow,props.lamps[0]?.glow,contacts?.mesh,
+          harbourNight?.pool,harbourBeacon?.shaft,harbourBeacon?.flare].filter(Boolean);
+        if(atYard)await leisure.spar.warmView(roots,textures,effects);
+        else{
+          const cameras=[world.camera];
+          if(leisure?.ride==='balloon'){
+            // snap() starts close to the basket. A few seconds later the
+            // chase camera has pulled back far enough to see the entire yard.
+            const wide=world.camera.clone();
+            follow.desired(follow.baseDist,wide.position);
+            wide.lookAt(follow.focus);wide.updateMatrixWorld();cameras.push(wide);
+          }
+          if(leisure?.harbourRide && leisure.ride==='bike'){
+            // The towpath bends west, then the rider turns north onto the deck.
+            const boat=leisure.rides.boat.root.position;
+            for(const [eye,aim] of [[[0,2,30],[boat.x,1,35]],[[boat.x+2,2,42],[boat.x,1,boat.z]]]){
+              const c=world.camera.clone();c.fov+=12;c.updateProjectionMatrix();
+              c.position.fromArray(eye);c.lookAt(...aim);c.updateMatrixWorld();cameras.push(c);
+            }
+          }
+          const frusta=cameras.map(c=>new THREE.Frustum().setFromProjectionMatrix(
+            new THREE.Matrix4().multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)));
+          const residents=await cast.prepareResidents(player.position,frusta);
+          const appearances=[];
+          const kite=leisure?.active&&leisure.kite;
+          if(kite?.active&&['wind','fall','loose'].includes(kite.stage)&&player.position.distanceTo(kite.home)<13.5){
+            // On an arrival directly at the beach the helper is about to walk
+            // in. Exercise his skin and masked hair while the entry is covered.
+            await cast.loadModel(kite.hero);
+            const root=kite.hero.ch.object;
+            if(!root.visible)appearances.push({root,at:kite.home});
+          }
+          await prepareMobileView(world,[...roots,...residents],textures,{cameras,effects,appearances});
+        }
+        world.clock.getDelta();world.tick();
+        await new Promise(done=>requestAnimationFrame(done));
+      }catch(e){console.warn('[3D] 预编译不可用，交给常规渲染',e);}
+    }
+    lighting.startEnvironment();
+  }
+  let presentation,roamPrepared=false;
+  async function showEntry(){
+    world.setSuspended('entry',true);world.presented=false;
+    try{await prepareEntry();}
+    finally{
+      world.presented=true;
+      world.setSuspended('menu',document.getElementById('menu')?.hidden===false);
+      world.setSuspended('entry',false);world.start();
+    }
+  }
+  sw.present=()=>{
+    const firstRoam=touch && leisure?.active && !roamPrepared;
+    if(!presentation || firstRoam){
+      roamPrepared||=!!firstRoam;
+      // The title can finish before the player chooses free roam. At that
+      // point its residents and vehicles have just entered the scene.
+      presentation=presentation?presentation.then(showEntry):showEntry();
+    }
+    return presentation;
+  };
   window.__world3d = { rocksReady, ocean, grass, trees, world, player, follow, input, map, sw, lighting, cast, weather, storm, lights, night, props }; // 调试用
   return sw;
 }

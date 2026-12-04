@@ -138,6 +138,14 @@ class TownSurface extends T.MeshStandardMaterial {
       roughness='roughnessFactor=mix(.87,.36,damp*(.46+.54*brickFace));';
       shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',
         '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=1.+damp*.85;');
+    } else if(this.finish==='brickFoot'){
+      // Mapped brick plinths and drain edging sit below the older plaster
+      // facade treatment. Retain the scan's own roughness and dry chimneys.
+      colour=`
+        float footLine=.49+.12*sin(vTownPosition.x*1.23+vTownPosition.z*.57);
+        float footDamp=1.-smoothstep(.04,footLine,vTownPosition.y);
+        diffuseColor.rgb*=1.-.20*footDamp;`;
+      roughness='roughnessFactor*=1.-.28*footDamp;';
     } else if(this.finish==='setts' && this.streetWear){
       shader.uniforms.streetWear={value:this.streetWear};
       shader.fragmentShader='uniform sampler2D streetWear;\n'+shader.fragmentShader;
@@ -243,11 +251,13 @@ class VergeLambert extends T.MeshLambertMaterial {
 
 export async function loadCoastTextures() {
   const load=name=>new T.TextureLoader().loadAsync('assets/shore/'+name+'.webp').catch(()=>null);
-  const [strand,panes,wood]=await Promise.all([load('strand'),load('window_panes'),load('driftwood')]);
+  const [strand,panes,wood,relief]=await Promise.all([load('strand'),load('window_panes'),load('driftwood'),
+    lookName()==='foundry'?load('greylock_relief'):null]);
   if(strand)strand.flipY=false; // Row zero is inland; +Z points seaward.
   if(panes)panes.colorSpace=T.SRGBColorSpace;
   if(wood)wood.colorSpace=T.SRGBColorSpace;
-  return {strand,panes,wood};
+  if(relief){relief.flipY=false;relief.anisotropy=2;}
+  return {strand,panes,wood,relief};
 }
 
 function fitSash(mesh,atlas,variant) {
@@ -443,9 +453,21 @@ export function finishTownSurfaces(root,textures,realism) {
   root.traverse(o=>{if(o.material?.name==='dirt_gravel_road')gravelMaterial=o.material;});
   const gravel=gravelMaterial?.map;
   const paint=new Map();
+  let districtRelief;
   root.traverse(o=>{
     if(!o.isMesh||!o.material?.isMeshStandardMaterial)return;
     const m=o.material;
+    // These four authored meshes mix masonry and timber in a colour atlas.
+    // The companion map is flat over ink, glass and iron. Standalone signs
+    // and distant silhouettes keep the original material entirely.
+    if(foundry&&realism&&textures?.relief&&m.name==='Greylock yard atlas'&&!m.normalMap&&!m.bumpMap&&!m.roughnessMap&&
+        (['bank','works','crossings'].includes(o.userData.greylockSection)||o.name==='Computer')){
+      if(!districtRelief){
+        districtRelief=m.clone();districtRelief.bumpMap=textures.relief;
+        districtRelief.bumpScale=.012;districtRelief.roughnessMap=textures.relief;
+      }
+      o.material=districtRelief;return;
+    }
     const sash=/(?:^win_|_sash_)(\d+)$/i.exec(o.name);
     if(sash&&textures?.panes)fitSash(o,textures.panes,Number(sash[1])%4);
     const setts=o.parent?.name==='Old_street_paving'&&m.name==='stone_pave_road'&&m.map;
@@ -483,7 +505,7 @@ export function finishTownSurfaces(root,textures,realism) {
       }
       return;
     }
-    const finish=foundry && m.userData.greylockBrick?'brick':setts?'setts':o===sand&&textures?.strand?'sand':m.name==='grass_ground'?'field':m.name==='dirt_gravel_road'?'gravel':m.name==='plaster_wall_blue'?'blue':m.name==='plaster_wall_old'?'lime':null;
+    const finish=foundry && m.userData.greylockBrick?'brick':foundry&&m.name==='brick_wall_salt'?'brickFoot':setts?'setts':o===sand&&textures?.strand?'sand':m.name==='grass_ground'?'field':m.name==='dirt_gravel_road'?'gravel':m.name==='plaster_wall_blue'?'blue':m.name==='plaster_wall_old'?'lime':null;
     if(!finish)return;
     if(!paint.has(m)){
       const s=new TownSurface().copy(m);s.finish=finish;s.strandMask=textures?.strand;s.userData.coalDistrict=foundry;

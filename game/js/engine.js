@@ -18,6 +18,9 @@ import * as state from './state.js';
 import * as ui from './ui.js';
 import { getConfig, fill } from './config.js';
 import { scenes } from '../story/index.js';
+import { spokenChoice } from './voice_choice.js';
+import { voiceOf } from './voice.js';
+import { audio } from './audio/audio.js';
 import clues from '../story/clues.js';
 
 // 所有 flag 写入都走这里：拿到新线索时提示"笔记本 +1"，并刷新笔记本按钮。
@@ -46,7 +49,7 @@ export function setMoodListener(fn) { onMood = fn; }
 let onNode = () => {};
 export function setNodeListener(fn) { onNode = fn; }
 // 额外的监听者（声音用）：addListener('scene' | 'mood' | 'node', fn)，和上面三个一起调用
-const extra = { scene: [], mood: [], node: [] };
+const extra = { scene: [], mood: [], node: [], line: [] };
 export function addListener(kind, fn) { extra[kind].push(fn); }
 export function firstSceneId() { return scenes[0] && scenes[0].id; }
 
@@ -97,7 +100,7 @@ export async function startScene(id, nodeId = null, stack = [], mood = null) {
   ui.hideText();
   ui.setNotebookVisible(!!state.getFlag('notebook_open'));
   ui.setMood((nodeId && mood) || s.mood || 'day');
-  const sceneOpts = { resumed: !!nodeId, mood: ui.getMood() };
+  const sceneOpts = { resumed: !!nodeId, nodeId, mood: ui.getMood() };
   onScene(s, sceneOpts);
   extra.scene.forEach((f) => f(s, sceneOpts));
   if (s.title) await ui.sceneTitle(s.title);
@@ -123,7 +126,8 @@ async function run(startId, token) {
     if (!node) { await fail(`场景 ${scene.id} 里找不到节点 ${id}`); return; }
 
     if (node.mood) { ui.setMood(node.mood); onMood(node.mood); extra.mood.forEach((f) => f(node.mood)); }
-    onNode(node, scene);
+    const preparing=onNode(node, scene);
+    if(preparing){await preparing;if(token!==runToken)return;}
     extra.node.forEach((f) => f(node, scene));
     state.savePosition(scene.id, id, returnStack, ui.getMood());
     if (node.set) applySet(node.set);
@@ -149,6 +153,7 @@ async function run(startId, token) {
     returning = false;
     for (let i = 0; i < lines.length; i++) {
       const [who, text] = lines[i];
+      for(const listener of extra.line)listener(lines[i],node,scene);
       const isLast = i === lines.length - 1;
       // 最后一句后面紧跟选项时，不需要再点一下
       await ui.say(who, text, { waitTap: !(isLast && willChoose) });
@@ -162,6 +167,12 @@ async function run(startId, token) {
       if (token !== runToken) return;
       if (pick.kind === 'choice') {
         const c = choices[pick.index];
+        const reply=spokenChoice(c,scene.nodes);
+        if(reply && audio.canSpeak() && voiceOf('me',reply)){
+          for(const listener of extra.line)listener(['me',reply],node,scene);
+          await ui.say('me',reply,{waitTap:false});
+          if(token!==runToken)return;
+        }
         if (c.set) applySet(c.set);
         id = c.goto;
       } else {

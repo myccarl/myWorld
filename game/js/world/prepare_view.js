@@ -90,6 +90,9 @@ export async function prepareMobileView(world, additionalRoots=[], additionalTex
   // program is first drawn. Rehearse offscreen before handing over the yard.
   const buffer=world.composer?.readBuffer;
   if(rehearsal && !world.presented){
+    // Both resident LODs use the same skeleton but can select different skin,
+    // cloth and shadow programs. Draw the alternate meshes only in rehearsal.
+    const alternates=additionalRoots.filter(o=>o?.userData.rehearseActor&&!o.parent);
     const previous=renderer.getRenderTarget();
     // Low quality renders directly to the sRGB canvas. Exercise that actual
     // output variant too; a linear dummy target would link different programs.
@@ -99,6 +102,7 @@ export async function prepareMobileView(world, additionalRoots=[], additionalTex
     const flags=rehearsal.effects.map(o=>[o.visible,o.frustumCulled]);
     const staged=(rehearsal.appearances??[]).map(({root,at})=>({root,at,position:root.position.clone(),visible:root.visible}));
     try{
+      for(const root of alternates)scene.add(root);
       if(buffer){buffer.viewport.set(0,0,2,2);buffer.scissor.set(0,0,2,2);buffer.scissorTest=true;}
       else{renderer.setViewport(0,0,2,2);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);}
       for(const o of rehearsal.effects){o.visible=true;o.frustumCulled=false;}
@@ -116,6 +120,7 @@ export async function prepareMobileView(world, additionalRoots=[], additionalTex
         }finally{scene.overrideMaterial=original;world.ao.restoreVisibility();}
       }
     }finally{
+      for(const root of alternates)root.removeFromParent();
       for(const {root,position,visible} of staged){
         root.position.copy(position);root.visible=visible;root.updateMatrixWorld(true);
       }

@@ -13,6 +13,7 @@
 import * as state from '../state.js';
 import { fill, speakerName } from '../config.js';
 import { audio } from '../audio/audio.js';
+import { playCue } from '../voice.js';
 
 const frame = () => new Promise((r) => requestAnimationFrame(r));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -212,11 +213,13 @@ async function climb(node, o, assist) {
 export async function run(node) {
   const assist = !!state.getSetting('assist');
   const o = buildOverlay();
+  const stopVoice=node.shout&&playCue(...node.shout);
   try {
     if (node.stage === 1) await waves(node, o, assist);
     else if (node.stage === 2) await hold(node, o, assist);
     else await climb(node, o, assist);
   } finally {
+    stopVoice?.();
     o.root.remove();
   }
   return node.done;

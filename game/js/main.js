@@ -140,7 +140,9 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   const excerpt = !RELEASE && params.get('excerpt') === 'greylock';
   const configKey = getConfigKey() || 'default';
-  state.init(excerpt ? configKey + ':greylock-excerpt' : configKey);
+  const mailPreview = !RELEASE && params.has('explore') && params.get('outing')==='letter' && params.get('preview')==='mail';
+  const slot = mailPreview ? ':old-street-letter' : excerpt ? ':greylock-excerpt' : '';
+  state.init(configKey+slot);
   document.title = meta.title;
 
   // 网址参数（测试用）：
@@ -188,7 +190,9 @@ async function boot() {
     return;
   }
   if(excerpt){
-    state.newGame();ui.hideTitle();engine.startScene('s05_warning','n1');return;
+    const moment=params.get('moment');
+    const start=moment==='ledger'?'n2':moment==='door'?'turn':'n1';
+    state.newGame();ui.hideTitle();engine.startScene('s05_warning',start);return;
   }
   if(params.get('play')==='greylock'){
     if(state.hasSave())continueGame();

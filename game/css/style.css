@@ -309,6 +309,13 @@ button { font: inherit; cursor: pointer; }
 }
 .qd-bar { width: min(320px, 100%); height: 2px; background: rgba(255, 255, 255, 0.08); }
 .qd-bar i { display: block; height: 100%; background: rgba(255, 210, 190, 0.7); transform-origin: left; }
+body.weigh-room .quickdraw {
+  pointer-events:auto;gap:10px;padding:16px 16px max(14px,env(safe-area-inset-bottom));
+  background:linear-gradient(to top,#171310f5,rgba(23,19,16,.68) 20%,transparent 49%);
+}
+body.weigh-room .qd-line { font-size:16px; text-shadow:0 1px 4px #120e0c; }
+body.weigh-room .qd-actions { flex-direction:row; width:min(460px,100%); gap:8px; }
+body.weigh-room .qd-btn { flex:1; min-height:44px; font-size:16px; background:#483329ed; }
 
 /* ---------- B 面 ---------- */
 .bside {
@@ -1187,6 +1194,15 @@ body:has(#menu:not([hidden])) #leisure { visibility:hidden; }
 .leisure-caption strong { display:block; font-family:Georgia,serif; font-size:16px; }
 #mailNote { display:block; width:fit-content; margin-top:4px; padding:4px 9px; border-radius:5px; color:#fff1d5; background:#3d3428ec; font-size:12px; }
 #netSpeech { position:fixed; bottom:10%; left:50%; transform:translateX(-50%); width:max-content; max-width:min(68vw,540px); margin:0; padding:9px 16px; border-radius:6px; background:#19211df0; color:#fff1d5; font-size:15px; line-height:1.45; }
+#leisure.mail-shot :is(.leisure-caption,.leisure-actions,.roam-vitals,#mailNote) { display:none; }
+#leisure.mail-shot #netSpeech {
+  bottom:max(3.5%,env(safe-area-inset-bottom)); max-width:min(72vw,620px);
+  padding:4px 11px; border-radius:3px; background:#151310b8; color:#fff4df;
+  line-height:1.4; text-align:center; text-shadow:0 1px 3px #130e08;
+}
+@media (orientation:portrait) {
+  #leisure.mail-shot #netSpeech { bottom:calc(86px + env(safe-area-inset-bottom)); max-width:85vw; }
+}
 .leisure-caption span { display:block; margin-top:3px; font-size:12px; line-height:1.45; color:#e0ddcf; }
 .roam-vitals { display:flex; flex-wrap:wrap; gap:4px 9px; margin-top:4px; padding:5px 9px; background:#232923eb; border-radius:6px; }
 .roam-vitals label { display:inline-flex; align-items:center; gap:3px; font-size:12px; }

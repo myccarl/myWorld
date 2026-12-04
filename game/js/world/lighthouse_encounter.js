@@ -17,7 +17,8 @@ function spillTexture(){
 }
 
 export class LighthouseEncounter {
-  constructor(parent,ground,cast){
+  constructor(parent,ground,cast,speech){
+    this.speech=speech;
     this.ground=ground;this.cast=cast;this.hero=cast.actors.get('hero');
     this.root=new T.Group();parent.add(this.root);
     const map=spillTexture();
@@ -38,13 +39,13 @@ export class LighthouseEncounter {
     this.wrench=new T.Mesh(new T.BoxGeometry(.026,.036,.17),new T.MeshStandardMaterial({color:0xb3ac99,metalness:.62,roughness:.34}));
     this.root.add(this.wrench);this.wrench.visible=false;
     this.pose=new ContactPose();this.hand=V();this.pole=V();this.workAt=V();
-    this.active=false;this.held=false;this.progress=0;this.line='';this.lineUntil=0;this.lastCommit=-10;
+    this.active=false;this.held=false;this.progress=0;this.lastCommit=-10;
   }
   floor(x,z){return this.ground.probe(x,z,1.5,4)?.y??.23;}
   age(l){return l.vitals.lampFixedAt===null?-1:Math.max(0,l.vitals.townTime-l.vitals.lampFixedAt);}
   finished(l){return this.age(l)>=DONE;}
   get fraction(){return this.progress/HOLD;}
-  say(l,line){this.line='他：「'+line+'」';this.lineUntil=l.time+5;}
+  say(l,line){this.speech.show(this,'他',line,l.time,5);}
   intro(l){
     l.visit('bike');l.interact();
     const bike=l.rides.bike.root;bike.position.set(-106.22,.23,31.9);bike.rotation.set(0,Math.PI,0);
@@ -64,7 +65,7 @@ export class LighthouseEncounter {
   leave(){
     if(!this.active)return;
     this.pose.reset();this.active=false;this.held=false;this.progress=0;
-    this.lineUntil=0;this.wrench.visible=false;
+    this.speech.clear(this);this.wrench.visible=false;
     this.hero.hideOnArrive=false;this.cast.sceneCast.hero=this.baseHero||[];this.cast.refresh();
   }
   // The kite scene uses the same actor. Release our reservation before a fast-travel arrival there.
@@ -79,7 +80,7 @@ export class LighthouseEncounter {
     if(age>=0){
       if(l.time-this.lastCommit<1.2)return;
       if(age<DONE)this.say(l,'这盏稳了。我把后面两处也收拾好，你先走。');
-      else{if(l.vitals.remember('lampReturn'))l.save();this.line='三盏引路灯都装好了，箱子也收走了。天暗时，沿堤的路会亮起来。';this.lineUntil=l.time+5;}
+      else{if(l.vitals.remember('lampReturn'))l.save();this.speech.show(this,null,'三盏引路灯都装好了，箱子也收走了。天暗时，沿堤的路会亮起来。',l.time,5);}
       return;
     }
     l.action='braceLamp';l.actionTime=0;l.player.speed=0;l.previousYaw=l.follow.yaw;l.actionCameraMoved=false;

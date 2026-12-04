@@ -38,7 +38,7 @@ function batch(g) {
     if(!geo.index)geo.setIndex(Array.from({length:geo.attributes.position.count},(_,i)=>i));
     geo.applyMatrix4(m.matrix);
     let material=m.material;
-    if(solidPalette.has(material)){
+    if(solidPalette.has(material)&&!material.map){
       const colour=material.color,metal=material.metalness;
       const rgb=new Float32Array(geo.attributes.position.count*3);
       for(let i=0;i<rgb.length;i+=3)colour.toArray(rgb,i);
@@ -104,12 +104,22 @@ export function lampToolbox() {
 }
 
 export function harbourWood(scene) {
-  let grain=null;
-  scene.traverse(o=>{if(!grain&&o.material?.name==='wood_plank_oak')grain=o.material.map;});
-  if(grain)for(const c of [wood,0x8f7656]) {
-    const m=mat(c);m.map=grain;m.color.setHex(0xe6c49b);m.needsUpdate=true;
+  let source=null;
+  scene.traverse(o=>{if(!source&&o.material?.name==='wood_plank_oak'&&o.material.map)source=o.material;});
+  const grain=source?.map||null;
+  if(grain)oakScans.set(grain,source);
+  for(const c of [wood,0x8f7656]) {
+    const m=mat(c);m.map=grain;m.color.setHex(grain?0xe6c49b:c);
+    addOakRelief(m,grain);m.needsUpdate=true;
   }
   return grain;
+}
+
+const oakScans=new WeakMap();
+function addOakRelief(m,grain){
+  const scan=grain&&oakScans.get(grain);
+  m.normalMap=scan?.normalMap??null;m.roughnessMap=scan?.roughnessMap??null;
+  if(m.normalMap)m.normalScale.copy(scan.normalScale).multiplyScalar(.66);
 }
 
 export function bicycle() {
@@ -196,6 +206,7 @@ export function rowboat(grain) {
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
   geo.setIndex(indices);geo.computeVertexNormals();
   const hullMaterial=new T.MeshStandardMaterial({map:grain||null,vertexColors:true,roughness:.86});
+  addOakRelief(hullMaterial,grain);
   hullMaterial.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       #ifdef USE_MAP
@@ -205,6 +216,7 @@ export function rowboat(grain) {
   };
   function boatTimber(colour){
     const m=new T.MeshStandardMaterial({color:colour,map:grain||null,roughness:.87,side:T.DoubleSide});
+    addOakRelief(m,grain);
     m.onBeforeCompile=hullMaterial.onBeforeCompile;
     return m;
   }

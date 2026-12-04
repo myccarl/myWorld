@@ -13,6 +13,7 @@
 
 import * as state from '../state.js';
 import { fill, speakerName } from '../config.js';
+import { playVoice, voiceOf, voiceReady } from '../voice.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -41,9 +42,11 @@ function build() {
 // 文字淡出 → 换内容 → 淡入
 async function showLine(o, l) {
   if (!l) return;
+  const revision = o.revision = (o.revision || 0) + 1;
   const [who, text] = l;
   o.line.classList.remove('show');
   await wait(600);
+  if (revision !== o.revision || !o.root.isConnected) return;
   o.line.replaceChildren();
   o.line.dataset.who = who === 'narr' ? 'narr' : 'other';
   const name = speakerName(who);
@@ -88,6 +91,26 @@ async function sitting(o, node) {
   let nextLineIn = 0;
   let afterIdx = 0;
   let afterIn = afterEvery;
+  let cue;
+
+  function endCue() {
+    const previous = cue;
+    cue = null;
+    previous?.stop?.();
+  }
+
+  function enterCue(line) {
+    endCue();
+    const [who, text, fallbackMs = 3500] = line;
+    const current = cue = { who, ready: false, playing: false };
+    nextLineIn = fallbackMs;
+    showLine(o, line).then(async () => {
+      if (who !== 'narr' && voiceOf(who, text) === undefined) await voiceReady();
+      if (cue !== current || leaving || !o.root.isConnected) return;
+      current.clip = who === 'narr' ? null : voiceOf(who, text);
+      current.ready = true;
+    });
+  }
 
   leave.addEventListener('click', () => { leaving = true; });
   o.root.addEventListener('pointerdown', (e) => {
@@ -103,6 +126,7 @@ async function sitting(o, node) {
     last = now;
 
     if (leaving) {
+      endCue();
       const spoke = stage >= 2;
       state.setFlags(spoke ? { night_stayed: true, night_left: false } : { night_left: true, night_stayed: false });
       return spoke ? node.done_stay : node.done_leave;
@@ -121,12 +145,23 @@ async function sitting(o, node) {
     }
     if (stage === 2) {
       nextLineIn -= dt;
-      if (nextLineIn <= 0) {
+      if (cue?.ready && cue.clip) {
+        const current = cue;
+        const clip = current.clip;
+        current.clip = null;
+        current.playing = true;
+        current.stop = playVoice(clip, current.who, reason => {
+          if (cue !== current) return;
+          current.playing = false;
+          if (reason === 'ended') nextLineIn = 0;
+        });
+      }
+      if (nextLineIn <= 0 && (!cue || (cue.ready && !cue.playing))) {
         const l = speech[speechIdx++];
         if (l) {
-          showLine(o, l);
-          nextLineIn = l[2] || 3500;
+          enterCue(l);
         } else {
+          endCue();
           stage = 3;
         }
       }
@@ -139,6 +174,7 @@ async function sitting(o, node) {
       }
     }
   }
+  endCue();
   return undefined; // 被移除（回到标题）
 }
 

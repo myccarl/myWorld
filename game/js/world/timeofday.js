@@ -8,6 +8,7 @@
 // 剧情里每个场景的 mood 就是它的时段；节点上的 mood 可以在场景中途换时段。
 
 import * as THREE from 'three';
+import {distanceToCanal} from './greylock_waterway.js';
 
 // dir：太阳从哪个方向照过来（指向太阳），会归一化
 export const TIMES = {
@@ -308,7 +309,7 @@ export class Lighting {
     for (const m of this.waters) m.color.copy(c.sea);
   }
 
-  update(dt, playerPos) {
+  update(dt, playerPos, indoors=false) {
     if (this.t < DURATION) {
       this.t = Math.min(DURATION, this.t + dt);
       const s = smooth(this.t / DURATION);
@@ -333,6 +334,21 @@ export class Lighting {
     // 闪电（weather.js 设置 flash）：叠加在当前光照上
     const f = this.flash || 0;
     this.hemi.intensity = this.cur.hemiI * this.hemiScale() + air*this.cur.gi*.25 + f * 1.6;
+    if(this.world.foundry&&this.district&&playerPos){
+      // Brick bounce in the lane, blue-grey return from open water, and
+      // reduced skylight beneath a roof. Existing night lamps and baked GI
+      // retain their own colour and intensity.
+      const water=1-THREE.MathUtils.smoothstep(distanceToCanal(this.district,playerPos.x,playerPos.z),1,14);
+      this.shelter=THREE.MathUtils.damp(this.shelter||0,indoors?1:0,3.6,dt);
+      const day=this.cur.gi,s=this.shelter;
+      this.hemi.color.copy(this.cur.hemiSky);
+      this.hemi.color.b*=1+.10*water*day;
+      this.hemi.groundColor.copy(this.cur.hemiGround);
+      this.hemi.groundColor.r*=1+(.19*air-.11*water+.09*s)*day;
+      this.hemi.groundColor.g*=1+(.035*air+.07*water)*day;
+      this.hemi.groundColor.b*=1+(.22*water-.10*air-.13*s)*day;
+      this.hemi.intensity*=1+(.11*water-.32*s)*day;
+    }
     this.sun.intensity = this.cur.sunI * this.sunScale() + f * 0.9;
     // 云慢慢飘（风暴时快）
     this.sky.material.uniforms.drift.value += dt * (this.name === 'storm' ? 0.0012 : 0.00025);

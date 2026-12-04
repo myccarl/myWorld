@@ -16,6 +16,7 @@ import { advanceDrive, BicycleDrive, RowboatDrive } from './ride_controls.js';
 import { BicycleContact, BackingSteps } from './bicycle_contact.js';
 import { HarbourLife } from './harbour_life.js';
 import { FishingNet } from './fishing_net.js';
+import { RoamSpeech } from './roam_speech.js';
 import { StreetMail } from './street_mail.js';
 import { BeachKite } from './beach_kite.js';
 import { LighthouseEncounter } from './lighthouse_encounter.js';
@@ -79,10 +80,11 @@ export class FreeRoam {
     this.sternFacing=new T.Quaternion().setFromAxisAngle(T.Object3D.DEFAULT_UP,Math.PI);
     this.strokeQ=new T.Quaternion();this.jointQ=new T.Quaternion();this.rowUp=vec();
     this.pose=new ContactPose();this.life=new HarbourLife(this.root,this.sea,(x,z)=>this.surface(x,z));
-    this.net=new FishingNet(this.root,player.ground,cast);
-    this.mail=new StreetMail(this.root,cast);
-    this.kite=new BeachKite(this.root,player.ground,cast);
-    this.beacon=new LighthouseEncounter(this.root,player.ground,cast);
+    this.speech=new RoamSpeech();
+    this.net=new FishingNet(this.root,player.ground,cast,this.speech);
+    this.mail=new StreetMail(this.root,cast,this.speech);
+    this.kite=new BeachKite(this.root,player.ground,cast,this.speech);
+    this.beacon=new LighthouseEncounter(this.root,player.ground,cast,this.speech);
     this.wake=new BoatWake(ocean);
     this.puffs=Array.from({length:7},()=>{const puff=new T.Sprite(new T.SpriteMaterial({map:this.puffMap ||= smokeTexture(),color:0xc9c6bd,transparent:true,depthWrite:false}));
       puff.visible=false;this.root.add(puff);return puff;});
@@ -277,12 +279,14 @@ export class FreeRoam {
     this.spar.leave();this.spar.clearFall();this.spar.clearMarks();this.spar.spray.clear();this.spar.notice='';
     this.save();
     this.audio.setShoreDistance(null);
-    this.net.pose.reset();this.net.lineUntil=0;
-    this.mail.pose.reset();this.mail.lineUntil=0;this.mail.invited=false;
+    this.net.pose.reset();
+    this.mail.pose.reset();this.mail.performance.clear();this.mail.invited=false;
     this.player.ground.extraMeshes.delete(this.net.stone);
     this.grass?.uniforms?.uClearPatch?.value.set(0,0,-1,-1);
     this.cancelAction();this.leavePose();this.ride=null;this.root.visible=false;this.active=false;
     this.wake.clear();
+    this.speech.clear();
+    this.audio.setVoicePaused(false,'roamMenu');this.audio.setVoicePaused(false,'roamChart');
     this.chart.close();this.chart.restoreGuide(null,null);
     this.kite.stop();
     this.beacon.leave();
@@ -330,6 +334,7 @@ export class FreeRoam {
     // Never pause a half-finished action behind a panel of disabled buttons.
     if(open&&this.action)this.cancelAction();
     this.brakeHeld=false;
+    this.audio.setVoicePaused(open,'roamMenu');
     this.menu.hidden=!open;this.panel.querySelector('[data-do="menu"]').setAttribute('aria-expanded',String(open));
     if(!keepInput){this.input.keys.clear();this.input.reset();}
     this.draw();
@@ -912,7 +917,7 @@ export class FreeRoam {
     this.harbourElapsed+=dt;
     const updateWharf=!distantWharf || this.harbourElapsed>=.10;
     this.net.update(this,updateWharf);
-    this.mail.update(this);
+    this.mail.update(this,dt);
     if(this.beacon.active&&this.beacon.outside(this.player.position))this.beacon.leave();
     if(!this.beacon.active)this.kite.update(this,dt);
     this.beacon.update(this,dt);
@@ -934,6 +939,7 @@ export class FreeRoam {
   draw(){
     if(!this.active)return;
     const k=this.ride,near=!k&&this.nearest(),act=this.action;
+    this.panel.classList.toggle('mail-shot',act==='takeMail'||act==='giveMail'||act==='readMail');
     this.panel.classList.toggle('yard-hud',this.spar.stance||near==='sparring'||near==='bag');
     const set=(el,t)=>{if(el.textContent!==t)el.textContent=t;};
     const mailStage=this.mail.state(this.vitals),mailLabel=this.mail.label(this.vitals);
@@ -987,11 +993,9 @@ export class FreeRoam {
     const mailNote=$('#mailNote');
     mailNote.toggleAttribute('hidden',mailStage!=='carrying');set(mailNote,'行囊里有一封信 · 送给旧街条纹雨棚下的玛莎太太');
     const speech=$('#netSpeech');
-    let voice=this.mail.lineUntil>this.net.lineUntil?this.mail:this.net;
-    if(this.kite.lineUntil>voice.lineUntil)voice=this.kite;
-    if(this.beacon.lineUntil>voice.lineUntil)voice=this.beacon;
-    speech.toggleAttribute('hidden',this.time>=voice.lineUntil);
-    if(!speech.hidden)set(speech,voice.line);
+    const caption=this.speech.caption(this.time);
+    speech.toggleAttribute('hidden',!caption);
+    if(caption)set(speech,caption);
     if(near==='sleep'&&!act)hint=this.vitals.bedtime?`${tap}「睡到清晨」上床`:`${tap}「小睡」上床休息半个时段`;
     if(near==='sleep'&&!act&&this.dayTrip&&this.vitals.coastTrip==='home'&&!this.vitals.bedtime)hint=`${tap}「等到黄昏」，再上床过夜`;
     if(near==='kite'&&!act)hint=this.kite.stage==='ready'?`风筝线接好了，${tap}右侧按钮帮小孩举起来。`:`河滩上的红风筝。${tap}右侧按钮。`;
@@ -1037,7 +1041,8 @@ export class FreeRoam {
     const netButton=act==='net'?(this.net.canPin(this.player)?'放好吊货网':'松手'):this.net.stage==='mend'?'帮忙拉网':'和老乔聊';
     const localAction=!act&&near==='bag'?'打沙袋':!act&&near==='sparring'?'切磋':act==='braceLamp'?'扶稳':act==='kiteLift'?(this.kite.canRelease()?'松手放飞':'举稳'):act==='net'?netButton:null;
     const nearbyLabels={bike:'骑车',boat:'上船',balloon:'登篮',meal:'吃饭',shower:'洗澡',letter:mailLabel,kite:this.kite.label(),zhou:netButton,beacon:this.beacon.label(this),sleep:this.vitals.bedtime?'睡到清晨':this.dayTrip&&this.vitals.coastTrip==='home'?'等到黄昏':'小睡'};
-    set(this.input.el.interactBtn,localAction||(act?(this.services[act]?'取消':'收起'):k?({bike:this.besideBoat()?'停车换船':'下车',boat:'上岸',balloon:this.landed?'出吊篮':this.flight?.site?.safe?'着陆':'找落点'}[k]):nearbyLabels[near]||'交互'));
+    const endAction=this.panel.classList.contains('mail-shot')?'离开':this.services[act]?'取消':'收起';
+    set(this.input.el.interactBtn,localAction||(act?endAction:k?({bike:this.besideBoat()?'停车换船':'下车',boat:'上岸',balloon:this.landed?'出吊篮':this.flight?.site?.safe?'着陆':'找落点'}[k]):nearbyLabels[near]||'交互'));
     this.brakeButton.toggleAttribute('hidden',k!=='bike'&&k!=='boat');set(this.brakeButton,k==='boat'?'压桨':'刹车');
     $('#flightControls').toggleAttribute('hidden',k!=='balloon');this.panel.querySelector('[data-do="return"]').toggleAttribute('hidden',!k);
     for(const b of this.menu.querySelectorAll('[data-onfoot]'))b.toggleAttribute('disabled',!!k||!!act);

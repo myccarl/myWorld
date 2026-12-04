@@ -9,6 +9,7 @@ registerHooks({resolve(id,ctx,next){
 }});
 const {Vector3}=await import('three');
 const {StreetMail}=await import('../game/js/world/street_mail.js');
+const {RoamSpeech}=await import('../game/js/world/roam_speech.js');
 const {FreeRoam}=await import('../game/js/world/free_roam.js');
 
 const records=new Map();
@@ -50,7 +51,7 @@ const l=Object.assign(Object.create(FreeRoam.prototype),{
 });
 l.save(); // last regular save was by the bed
 l.player.position.set(12,.09,5.5);
-const mail=Object.assign(Object.create(StreetMail.prototype),{cast:{
+const mail=Object.assign(Object.create(StreetMail.prototype),{speech:new RoamSpeech(),cast:{
   actors:new Map([['granny',{ch:{object:{position:l.player.position.clone(),visible:true}}}]]),gesture(){}
 }});
 mail.begin(l);

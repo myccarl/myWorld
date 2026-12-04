@@ -83,6 +83,9 @@ export class FollowCamera {
   }
 
   snap() {
+    // An explicit spawn has no continuous line of sight to the previous
+    // shot. Keeping its aim would sweep the camera through unrelated rooms.
+    if(!this.shot){this.blendBack=0;this.shotLook=null;}
     this.focus.copy(this.target.position).y += this.lookH();
     this.camera.position.copy(this.desired(this.dist, this.tmp));
     this.camera.lookAt(this.focus);

@@ -73,7 +73,8 @@ class Cord {
 }
 
 export class BeachKite {
-  constructor(parent,ground,cast) {
+  constructor(parent,ground,cast,speech) {
+    this.speech=speech;
     this.ground=ground;this.cast=cast;
     this.kid=cast.actors.get('kid');this.hero=cast.actors.get('hero');
     this.home=BEACH.clone();this.home.y=this.floor(this.home);
@@ -89,11 +90,11 @@ export class BeachKite {
     spar(this.reel,V(-.065,0,0),V(.065,0,0),.033,thread);
     for(const s of [-1,1])spar(this.reel,V(s*.062,0,0),V(s*.073,0,0),.05,wood);
     this.kidPose=new ContactPose();this.heroPose=new ContactPose();
-    this.stage='';this.age=0;this.active=false;this.line='';this.lineUntil=0;
+    this.stage='';this.age=0;this.active=false;
     this.spool=V();this.bridle=V();this.endA=V();this.endB=V();this.temp=V();this.pole=V();this.from=V();
   }
   floor(p){return this.ground.probe(p.x,p.z,2.4,5)?.y??0;}
-  say(text,l,seconds=3){this.line=text;this.lineUntil=l.time+seconds;}
+  say(who,text,l,seconds=3){this.speech.show(this,who,text,l.time,seconds);}
   resetPoses(){this.kidPose.reset();this.heroPose.reset();}
   setStage(stage){this.stage=stage;this.age=0;}
   entry(pos,anim){const base=this.cast.anchorPos('sit_bench_beach').p;return [{at:'sit_bench_beach',offset:[pos.x-base.x,0,pos.z-base.z],anim}];}
@@ -113,7 +114,7 @@ export class BeachKite {
   }
   stop(){
     if(!this.active)return;
-    this.active=false;this.root.visible=false;this.resetPoses();this.lineUntil=0;
+    this.active=false;this.root.visible=false;this.resetPoses();this.speech.clear(this);
     this.flightShot=false;
     this.hero.hideOnArrive=false;
     this.cast.sceneCast.kid=this.baseKid||[];this.cast.sceneCast.hero=this.baseHero||[];
@@ -129,14 +130,14 @@ export class BeachKite {
   handle(l){
     if(this.stage==='take')return;
     if(this.stage==='launch'){
-      if(!this.canRelease()){this.say('内尔：「等我跑开，听我喊！」',l,2);return;}
+      if(!this.canRelease()){this.say('内尔','等我跑开，听我喊！',l,2);return;}
       this.from.copy(this.sail.position);this.setStage('rising');
       l.vitals.kiteProgress='flown';l.vitals.remember('kiteFly');l.save();
       l.cancelAction();
       this.kid.homeHeading=angle(this.kid.ch.object.position,this.from);
       const eye=this.home.clone().add(V(1.5,2.4,-7)),aim=this.home.clone().add(V(2.0,2.4,2));
       l.follow.setShot(eye,aim);this.flightShot=l.follow.shot;
-      this.say('内尔：「飞起来了！别放太高——阿尔夫说的！」',l,4);return;
+      this.say('内尔','飞起来了！别放太高——阿尔夫说的！',l,4);return;
     }
     if(this.stage==='ready'){
       l.action='kiteLift';l.actionTime=0;l.previousYaw=l.follow.yaw;l.actionCameraMoved=false;l.player.speed=0;
@@ -144,13 +145,13 @@ export class BeachKite {
       if(outward.lengthSq()<.001)outward.set(0,0,-1);
       this.stand=this.home.clone().addScaledVector(outward.normalize(),.97);
       this.setStage('take');this.called=false;
-      this.say('内尔：「你举高一点！等我跑开，喊放你再松手。」',l,4);return;
+      this.say('内尔','你举高一点！等我跑开，喊放你再松手。',l,4);return;
     }
-    if(this.stage==='sky'||this.stage==='rising')this.say('内尔：「你看！这回线结没松！」',l);
-    else if(this.stage==='wind')this.say('内尔：「你看那条尾巴，风都快把它抻直了！」',l);
-    else if(this.stage==='repair')this.say('他低着头，把两截线头叠在一起。',l);
-    else if(this.stage==='return')this.say('内尔：「等等我，再来一次！」',l);
-    else this.say('内尔：「我的风筝线断了。修线的阿尔夫说他会来。」',l);
+    if(this.stage==='sky'||this.stage==='rising')this.say('内尔','你看！这回线结没松！',l);
+    else if(this.stage==='wind')this.say('内尔','你看那条尾巴，风都快把它抻直了！',l);
+    else if(this.stage==='repair')this.say(null,'他低着头，把两截线头叠在一起。',l);
+    else if(this.stage==='return')this.say('内尔','等等我，再来一次！',l);
+    else this.say('内尔','我的风筝线断了。修线的阿尔夫说他会来。',l);
   }
   canRelease(){return this.stage==='launch'&&this.age>.9&&this.kid.mode!=='goto';}
   abort(l){
@@ -170,7 +171,7 @@ export class BeachKite {
         const k=Math.min(1,dt*1.65/d);
         p.tryMove(dx*k,dz*k,dt,l.map.colliders.concat(l.cast.colliders()));
         p.ch.heading=p.heading=Math.atan2(-dx,-dz);p.ch.play('walk');p.ch.update(dt);
-        if(this.age>3.5){l.cancelAction();this.say('内尔：「到我这边来，这里好接住！」',l);}
+        if(this.age>3.5){l.cancelAction();this.say('内尔','到我这边来，这里好接住！',l);}
         return;
       }
       p.heading=angle(p.position,this.home);this.from.copy(this.sail.position);this.setStage('launch');
@@ -204,7 +205,7 @@ export class BeachKite {
       sail.copy(high);rotation.set(-.2,.1,.15*Math.sin(clock*1.8));
       if(near&&(l.player.ch.locomote&&this.kid.ch.locomote||t>12)){this.witness+=dt;if(this.witness>2.7){
         this.witness=0;this.from.copy(sail);this.setStage('fall');l.vitals.kiteProgress='broken';l.vitals.remember('kiteBreak');l.save();
-        this.say('内尔：「哎！线断了！」',l);
+        this.say('内尔','哎！线断了！',l);
       }}break;
     case 'fall':{
       const u=ease(t,0,1.9);sail.lerpVectors(this.from,this.fell,u);sail.x+=.33*Math.sin(Math.PI*u);
@@ -222,7 +223,7 @@ export class BeachKite {
       sail.copy(this.fell);rotation.set(-1.43,.52,0);
       if(this.hero.mode!=='goto'&&near){
         this.hero.homeHeading=angle(hero,this.home);this.kid.homeHeading=angle(kid,hero);
-        this.setStage('repair');this.say('阿尔夫在内尔身边蹲下，捡起了拖在沙上的线头。',l,3);
+        this.setStage('repair');this.say(null,'阿尔夫在内尔身边蹲下，捡起了拖在沙上的线头。',l,3);
       }break;
     case 'repair':{
       const u=ease(t,0,1.2), bob=Math.sin(Math.min(3,Math.max(0,(t-1.2)/1.75))*Math.PI*2);
@@ -235,14 +236,14 @@ export class BeachKite {
       }
       if(t>7.0&&near){
         l.vitals.kiteProgress='fixed';l.vitals.remember('kiteFix');l.save();
-        this.setStage('ready');this.say('他：「好了。打了三个结。风大，别放太高。」',l,4);
+        this.setStage('ready');this.say('他','好了。打了三个结。风大，别放太高。',l,4);
         this.cast.walkTo('hero',LEAVE,'idle',{speed:1.5,hide:true});
       }break;
     }
     case 'take':
     case 'ready':
       sail.copy(kid).add(V(-.38,.80,.20));rotation.set(-.15,.10,.11*Math.sin(clock*1.5));
-      if(this.stage==='ready'&&near&&t>4.5&&!this.invited){this.invited=true;this.say('内尔：「你帮我举着，我一跑你就松手！」',l,4);}
+      if(this.stage==='ready'&&near&&t>4.5&&!this.invited){this.invited=true;this.say('内尔','你帮我举着，我一跑你就松手！',l,4);}
       break;
     case 'launch':{
       const p=l.player,dir=V(-Math.sin(p.heading),0,-Math.cos(p.heading));
@@ -258,7 +259,7 @@ export class BeachKite {
         l.pose.pinchLetter(side,pt,reach.normalize(),this.pole,ease(t,0,.63));
       }
       if(this.canRelease()&&!this.called){
-        this.called=true;this.kid.homeHeading=angle(kid,p.position);this.say('内尔：「放——！」',l,5);
+        this.called=true;this.kid.homeHeading=angle(kid,p.position);this.say('内尔','放——！',l,5);
       }
       break;
     }

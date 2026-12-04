@@ -119,6 +119,10 @@ export class World {
       compact ? null : import('three/addons/postprocessing/OutputPass.js')
     ]);
     const c = new EffectComposer(this.renderer);
+    const dialogueDepth=compact&&this.foundry&&this.renderer.capabilities.isWebGL2;
+    if(dialogueDepth)for(const target of [c.renderTarget1,c.renderTarget2]){
+      target.depthTexture=new THREE.DepthTexture(target.width,target.height,THREE.UnsignedIntType);
+    }
     // Composer sizes below are already in physical pixels.
     c.setPixelRatio(1);
     c.addPass(new RenderPass(this.scene, this.camera));
@@ -144,9 +148,10 @@ export class World {
     c.addPass(this.bloom);
     if(!compact)c.addPass(new outputModule.OutputPass());
     this.grade = new ShaderPass({
-      defines: compact ? {COMPACT_DISPLAY:1} : {},
+      defines: {...(compact?{COMPACT_DISPLAY:1}:{}),...(dialogueDepth?{DIALOGUE_DEPTH:1}:{})},
       uniforms: {
         ...(compact ? {bloomNear:{value:null},bloomWide:{value:null},bloomGain:{value:0}} : {}),
+        ...(dialogueDepth?{sceneDepth:{value:null},storyFocus:{value:0},clipRange:{value:new THREE.Vector2()}}:{}),
         tDiffuse: { value: null }, vignette: { value: this.stylized ? 0.22 : this.realism ? 0.29 : 0.32 }, saturation: { value: this.foundry ? .73 : this.stylized ? 1.28 : 0.96 }, styl: { value: this.stylized ? 1 : 0 }, lift: { value: new THREE.Vector3(0.012, 0.012, 0.02) },
         // Display-space edge filtering and grading use the actual render resolution.
         real: { value: this.realism ? 1 : 0 }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }
@@ -166,6 +171,13 @@ export class World {
           return l;
           #endif
         }
+        #ifdef DIALOGUE_DEPTH
+        uniform sampler2D sceneDepth;uniform float storyFocus;uniform vec2 clipRange;
+        float viewDepth(vec2 p){
+          float z=texture2D(sceneDepth,p).x;
+          return clipRange.x*clipRange.y/(clipRange.y-z*(clipRange.y-clipRange.x));
+        }
+        #endif
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main(){
           vec2 d = vUv - 0.5;
@@ -187,6 +199,22 @@ export class World {
             }
           }
           #ifdef COMPACT_DISPLAY
+          #ifdef DIALOGUE_DEPTH
+          if(storyFocus>0.){
+            float z=viewDepth(vUv);
+            float radius=clamp(abs(4.*(z-storyFocus)/z)-.64,0.,2.8)*res.y/600.;
+            if(radius>.3){
+              float total=1.;
+              for(int i=0;i<7;i++){
+                float k=float(i)+.5;
+                vec2 uv=vUv+vec2(cos(k*2.39996),sin(k*2.39996))*sqrt(k/7.)*radius/res;
+                float w=1.-smoothstep(.03,.23,z-viewDepth(uv));
+                c.rgb+=texture2D(tDiffuse,uv).rgb*w;total+=w;
+              }
+              c.rgb/=total;
+            }
+          }
+          #endif
           if(bloomGain>0.)c.rgb+=bloomGain*(texture2D(bloomNear,vUv).rgb*.80+texture2D(bloomWide,vUv).rgb*1.45);
           #ifdef TONE_MAPPING
           c.rgb=toneMapping(c.rgb);
@@ -292,12 +320,22 @@ export class World {
       if(next!==this.renderScale){this.renderScale=next;this.resize();}
     }
     const dt = Math.min(elapsed, 0.05);
+    if(this.storyStage){
+      this.frameTimer.begin();
+      try{this.storyStage.render(this.paused?0:dt);}finally{this.frameTimer.end();}
+      return;
+    }
     if (!this.paused){
       this.time+=dt;
       for (const fn of this.updaters) fn(dt,this.time);
     }
     if (this.grade) {
       this.grade.uniforms.time.value=this.time;
+      if(this.grade.uniforms.sceneDepth){
+        this.grade.uniforms.sceneDepth.value=this.composer.readBuffer.depthTexture;
+        this.grade.uniforms.clipRange.value.set(this.camera.near,this.camera.far);
+        this.grade.uniforms.storyFocus.value=this.focusDist!=null&&this.focusDist<12?this.focusDist:0;
+      }
       if(this.grade.uniforms.bloomGain)this.grade.uniforms.bloomGain.value=this.bloom.enabled?this.bloom.strength:0;
     }
     // 景深：有对焦距离时打开（对话、预设镜头），否则关掉省性能

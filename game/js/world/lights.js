@@ -157,6 +157,18 @@ export class TownLights {
       if (toward.lengthSq() > 1e-4) toward.normalize();
       this.screen.position.copy(sp).addScaledVector(toward, 0.35);
       if (!this.screen.parent) scene.add(this.screen);
+      // In the 1924 map the screen mesh is a paper ledger. Use its idle light
+      // slot for diffuse daylight just inside the workshop's actual window.
+      if(this.paperLedger&&this.hutWindow&&this.lampMesh){
+        this.hutWindow.mesh.getWorldPosition(this.screen.position);
+        toward.copy(this.lamp.position).sub(this.screen.position).setY(0).normalize();
+        this.screen.position.addScaledVector(toward,.24);
+        this.windowPosition=this.screen.position.clone();
+        this.wallBounce=hs?hs.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,1.0,0)):this.lamp.position.clone();
+        this.windowColour=new THREE.Color(0xd7e5ed);this.wallColour=new THREE.Color(0xeac69b);
+        this.screen.color.copy(this.windowColour);this.screen.distance=5.2;
+        this.windowDaylight=true;
+      }
       this.screenOn = false;
       this.cursorT = 0;
     }
@@ -297,7 +309,7 @@ export class TownLights {
   // 当前亮着几扇（调试用）
   litCount() { return this.windows.filter((w) => w.level > 0.5).length; }
 
-  update(dt) {
+  update(dt,daylight=0,interior=false) {
     if (this.queue) {
       this.t += dt;
       for (const q of this.queue) if (!q.done && this.t >= q.at) { q.w.target = 1; q.done = true; }
@@ -362,7 +374,18 @@ export class TownLights {
         this.dust.geometry.attributes.position.needsUpdate = true;
       }
     }
-    this.screen.intensity += ((this.paperLedger?0:this.screenTarget*1.6) - this.screen.intensity) * k;
+    let screenLevel=this.paperLedger?0:this.screenTarget*1.6;
+    if(this.windowDaylight){
+      const windowLight=daylight*4.6;
+      const wallLight=interior?this.lampLevel*.95*(1-THREE.MathUtils.clamp(daylight,0,1)):0;
+      screenLevel=windowLight+wallLight;
+      if(screenLevel>0){
+        const warm=wallLight/screenLevel;
+        this.screen.position.lerpVectors(this.windowPosition,this.wallBounce,warm);
+        this.screen.color.copy(this.windowColour).lerp(this.wallColour,warm);
+      }
+    }
+    this.screen.intensity += (screenLevel-this.screen.intensity)*k;
     if (this.lampMat && this.lampMat.emissive) this.lampMat.emissive.setRGB(1, 0.75, 0.38).multiplyScalar(0.25 + this.lampLevel * 1.2);
   }
 }

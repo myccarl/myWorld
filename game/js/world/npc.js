@@ -34,8 +34,8 @@ const turn = (cur, want, k) => {
 };
 
 export class Cast {
-  constructor({ scene, ground, anchors, defs, check, castShadow = false, mobile = false, prepareResident = null }) {
-    Object.assign(this, { scene, ground, anchors, check, castShadow, mobile, prepareResident });
+  constructor({ scene, ground, anchors, defs, check, castShadow = false, mobile = false, prepareResident = null, world=null }) {
+    Object.assign(this, { scene, ground, anchors, check, castShadow, mobile, prepareResident, world });
     this.loading = 0;
     this.frustum = new THREE.Frustum();
     this.projection = new THREE.Matrix4();
@@ -78,13 +78,17 @@ export class Cast {
     const queue=selected.slice();
     const worker=async()=>{while(queue.length)await this.loadModel(queue.shift());};
     await Promise.all([worker(),worker()]);
-    return selected.map(a=>a.ch.object);
+    const alternate=await Promise.all(selected.map(a=>
+      a.ch.appearance?.entryMeshes(Math.min(a.viewDistance??Infinity,a.ch.object.position.distanceTo(playerPos)))));
+    return [...selected.map(a=>a.ch.object),...alternate.filter(Boolean)];
   }
   async fetchModel(actor) {
     actor.modelState = 'loading';
     this.loading++;
     try {
-      const real = await loadGltfCharacter(`assets/${actor.def.model}`, { height: actor.def.height || 1.7, faceFix: actor.def.faceFix ?? Math.PI, castShadow: this.castShadow });
+      const real = await loadGltfCharacter(`assets/${actor.def.model}`, { height: actor.def.height || 1.7, faceFix: actor.def.faceFix ?? Math.PI, castShadow: this.castShadow,
+        world:this.world,initialDistance:actor.viewDistance??Infinity });
+      if(actor.id==='granny')real.setCapVisible?.(actor.entry?.at!=='npc_granny_shop');
       if (this.mobile) {
         // A shared conservative bound covers the complete NPC, including
         // outstretched arms. Three tests it against each render/shadow camera.
@@ -182,7 +186,11 @@ export class Cast {
     a.poseDebt = a.poseDue = 0;
     const obj = a.ch.object;
     if (!e) { obj.visible = false; return; }
+    if(a.id==='granny')a.ch.setCapVisible?.(e.at!=='npc_granny_shop');
     const start = this.anchorPos(e.at || (e.path && e.path[0]));
+    // The timber lip of the shop display crosses the original mark at chin
+    // height. Martha stands on the customer side, clear of the timber.
+    if(start&&a.id==='granny'&&e.at==='npc_granny_shop')start.p.z-=.39;
     if (start && e.offset) start.p.add(new THREE.Vector3(...e.offset));
     if (!start) {
       console.warn(`[角色] 地图里没有站位 ${e.at || (e.path && e.path[0])}，${a.id} 暂不出现`);

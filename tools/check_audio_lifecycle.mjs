@@ -21,7 +21,7 @@ function node(){
     connect(to){this.targets.add(to);return to;},disconnect(){this.targets.clear();}};
 }
 function source(){
-  const out=Object.assign(node(),{start(){this.started=true;},stop(){this.stopped=true;}});
+  const out=Object.assign(node(),{start(when=0,offset=0){this.started=true;this.offset=offset;},stop(){this.stopped=true;}});
   sources.push(out);return out;
 }
 window.AudioContext=class {
@@ -32,7 +32,7 @@ window.AudioContext=class {
     buffers++;const data=Array.from({length:channels},()=>new Float32Array(frames));
     return {getChannelData:i=>data[i]};
   }
-  decodeAudioData=async()=>({});
+  decodeAudioData=async()=>({duration:4.8,sampleRate:8000,length:38400,numberOfChannels:1,getChannelData:()=>new Float32Array(38400)});
   suspend=async()=>{this.state='suspended';};
   resume=async()=>{this.state='running';};
 };
@@ -83,6 +83,23 @@ const spoken=sources.at(-1);assert.ok(spoken.started);
 audio.setEnabled(false);assert.ok(spoken.stopped);
 audio.setEnabled(true);
 assert.equal(audio.music.gain.value,audio.channelGain('music'));
+const reasons=[];
+audio.speak('pause.mp3',{onFinish:r=>reasons.push(r)});
+await new Promise(done=>setImmediate(done));
+const prePause=sources.at(-1),staleEnd=prePause.onended;
+audio.ctx.currentTime+=.75;audio.setVoicePaused(true);assert.ok(prePause.stopped);
+audio.ctx.currentTime+=5;staleEnd();assert.deepEqual(reasons,[]);
+audio.setVoicePaused(true,'roamChart');audio.setVoicePaused(true,'roamMenu');
+audio.setVoicePaused(false);
+assert.equal(sources.at(-1),prePause);
+audio.setVoicePaused(false,'roamMenu');
+assert.equal(sources.at(-1),prePause);
+audio.setVoicePaused(false,'roamChart');
+const resumed=sources.at(-1);assert.notEqual(resumed,prePause);assert.equal(resumed.offset,.75);
+resumed.onended();assert.deepEqual(reasons,['ended']);assert.equal(audio.voiceHandle,null);
+globalThis.fetch=async()=>({ok:false,status:404});
+audio.speak('missing.mp3',{onFinish:r=>reasons.push(r)});await new Promise(done=>setImmediate(done));
+assert.deepEqual(reasons,['ended','unavailable']);
 for(let i=0;i<3;i++){audio.setEnabled(false);audio.setEnabled(true);}
 assert.deepEqual([contexts,buffers,intervals.size],[1,2,2]);
 audio.setEnabled(false);

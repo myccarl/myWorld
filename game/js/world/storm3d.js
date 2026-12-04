@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 import { audio } from '../audio/audio.js';
+import { playCue } from '../voice.js';
 import * as state from '../state.js';
 import { fill, speakerName } from '../config.js';
 
@@ -78,12 +79,14 @@ export class Storm3D {
       return fallback();
     }
     this.root.hidden = false;
+    const stopVoice=node.shout&&playCue(...node.shout);
     let result;
     try {
       if (node.stage === 1) result = await this.waves(node);
       else if (node.stage === 2) result = await this.hold(node);
       else result = await this.climb(node);
     } finally {
+      stopVoice?.();
       this.cleanup();
     }
     return result === 'aborted' ? undefined : node.done;

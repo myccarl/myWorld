@@ -133,7 +133,9 @@ node tools/check_map.mjs game/assets/town.glb
 
 ### 手机画面试玩
 
-《灰闸旧账》设在 1924 年伯明翰的虚构运河街区。用 `?mode=3d&quality=medium&play=greylock` 开始或继续九场主线。开发试玩版的 `?mode=3d&quality=medium&excerpt=greylock` 从四月闸房事件开始，每次重新打开这段都会从章节开头播放，使用独立存档。三种听证结果和主角的面部枪伤会保留到通关后的自由活动中。
+秤房人物、工资蓝联与窗光已接入实时演出。加 `&moment=ledger` 到第五章独立试玩链接即从读账开始。普通漫游中的人类角色也按镜头距离加载精细网格，旧街、运河和小屋各自保留当地光照。中档在对话镜头使用景深，骑行与划船时保持可操作范围清晰。
+
+《灰闸旧账》设在 1924 年伯明翰的虚构运河街区。用 `?mode=3d&quality=medium&play=greylock` 开始或继续九章主线。开发试玩版的 `?mode=3d&quality=medium&excerpt=greylock` 使用独立存档，每次打开都从第五章秤房发薪日开始。跟着对白看账、秤台和门边的人。限时抉择可以拔枪、挡枪或等到时间耗尽，三种结果各有一段现场演出。挡枪线的面部枪伤会随存档保留到通关后的自由活动中。
 
 用 `?mode=3d&quality=medium&explore=1&outing=mobileride` 可从午后的旧街骑车到栈桥换船；这条入口使用独立临时进度。普通自由漫游仍保留当前位置和车辆。
 

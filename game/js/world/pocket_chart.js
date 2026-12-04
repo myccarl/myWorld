@@ -42,7 +42,7 @@ export class PocketChart {
     this.dialog.addEventListener('cancel',e=>{e.preventDefault();this.close();});
     this.dialog.addEventListener('close',()=>{
       if(this.dialog.open)return;
-      this.clearGestures();leisure.input.reset();leisure.input.keys.clear();leisure.world.setSuspended('chart',false);leisure.draw();
+      this.clearGestures();leisure.input.reset();leisure.input.keys.clear();leisure.world.setSuspended('chart',false);leisure.audio.setVoicePaused(false,'roamChart');leisure.draw();
       if(leisure.active)leisure.panel.querySelector('[data-do=menu]').focus({preventScroll:true});
     });
     new ResizeObserver(()=>{if(this.isOpen)this.paint();}).observe(this.canvas);
@@ -115,7 +115,7 @@ export class PocketChart {
     if(this.active==='pin')this.pin=this.activePin.slice();
     this.select.value=this.active||this.select.value;this.syncOptions();
     this.recentre();this.l.setMenu(false);this.setJournal(notes);this.dialog.showModal();this.paint();
-    this.l.world.setSuspended('chart',true);
+    this.l.world.setSuspended('chart',true);this.l.audio.setVoicePaused(true,'roamChart');
   }
   close(){if(this.isOpen)this.dialog.close();}
   atSea(target){

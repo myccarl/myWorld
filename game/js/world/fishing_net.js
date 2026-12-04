@@ -24,7 +24,8 @@ function twine(){
 }
 
 export class FishingNet {
-  constructor(root,ground,cast){
+  constructor(root,ground,cast,speech){
+    this.speech=speech;
     this.ground=ground;this.cast=cast;this.pose=new ContactPose();
     this.work=WORK.clone();this.work.y=this.floor(this.work);
     this.rock=ROCK.clone();this.rock.y=this.floor(this.rock);
@@ -75,7 +76,7 @@ export class FishingNet {
     lineGeo.setAttribute('position',this.rope);
     const line=new T.Line(lineGeo,new T.LineBasicMaterial({color:0x695032}));line.frustumCulled=false;root.add(line);
     this.dummy=new T.Object3D();this.point=V();this.hand=V();this.pole=V();
-    this.stage=null;this.line='';this.lineUntil=0;
+    this.stage=null;
   }
 
   floor(p){return this.ground.probe(p.x,p.z,3,6)?.y??0;}
@@ -90,7 +91,7 @@ export class FishingNet {
     const stage=this.status(v);
     if(stage===this.stage&&!force)return;
     this.stage=stage;
-    if(stage==='stowed'||stage==='remember')this.lineUntil=0;
+    if(stage==='stowed'||stage==='remember')this.speech.clear(this);
     const where=stage==='remember'?STREET:stage==='stowed'?this.boatSide:this.work;
     const anchor='sit_bench_beach',base=this.cast.anchorPos(anchor);
     if(!base)return;
@@ -105,7 +106,7 @@ export class FishingNet {
     return a?.ch.object.visible && Math.abs(p.y-a.ch.object.position.y)<1.7 &&
       (flat(p,a.ch.object.position)<2.8||(this.stage==='mend'&&flat(p,this.loose)<2.1));
   }
-  say(text,time){this.line='老乔：「'+text+'」';this.lineUntil=time+6;}
+  say(text,time){this.speech.show(this,'老乔',text,time,6);}
   talk(v,time){
     if(this.stage==='remember'){
       const yesterday=v.day-Math.floor(v.netHelpedAt/DAY)===1;

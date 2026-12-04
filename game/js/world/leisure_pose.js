@@ -212,6 +212,36 @@ export class ContactPose {
     return tip;
   }
 
+  pinchPaper(side,point,inward,normal,pole,weight) {
+    const digit=name=>[1,2,3].map(i=>this.bones[name+'_0'+i+'_'+side]);
+    const index=digit('index'),thumb=digit('thumb'),frame=this.handFrames[side];
+    if(!frame||!thumb.every(Boolean)||!index.every(Boolean))
+      return this.pinchLetter(side,point,inward,pole,weight);
+    // A pinch sits between the two knuckles. Bringing a straight index to
+    // the page first would leave a shorter thumb several centimetres away.
+    const hand=this.bones['hand_'+side];
+    const thumbward=normal.clone().addScaledVector(T.Object3D.DEFAULT_UP,.5).normalize();
+    const q=palmFrame(inward,thumbward).multiply(frame);
+    const span=thumb[0].getWorldPosition(v()).sub(index[0].getWorldPosition(v()))
+      .applyQuaternion(hand.getWorldQuaternion(new T.Quaternion()).invert()).applyQuaternion(q);
+    const base=point.clone().addScaledVector(span,-.47).addScaledVector(inward,-.034);
+    this.placePalm(side,index[0],base,q,pole,weight);
+    // Hold both pads against opposite faces, following the hand if the
+    // arm has reached its limit. The fingertips extend along the page.
+    const contact=index[0].getWorldPosition(v()).addScaledVector(span,.47).addScaledVector(inward,.034);
+    for(const [chain,sign] of [[index,-1],[thumb,1]]){
+      const pad=contact.clone().addScaledVector(normal,sign*.006).addScaledVector(inward,-.006);
+      const target=chain[2].getWorldPosition(v()).lerp(pad,weight);
+      const guide=pad.clone().addScaledVector(normal,sign*.035).addScaledVector(inward,-.02);
+      this.solveChain(...chain,target,guide);
+      const end=chain[2],current=end.getWorldQuaternion(new T.Quaternion());
+      const distal=this.tipAxes[end.name].clone().applyQuaternion(current);
+      this.orient(end,current.premultiply(new T.Quaternion().setFromUnitVectors(distal,inward)),weight);
+    }
+    return index[2].getWorldPosition(v()).add(thumb[2].getWorldPosition(v())).multiplyScalar(.5)
+      .addScaledVector(inward,.006);
+  }
+
   gripBar(side,centre,forward,right,pole,up=T.Object3D.DEFAULT_UP){
     const frame=this.handFrames[side];
     if(!frame){this.solve(side,false,centre,pole);return;}

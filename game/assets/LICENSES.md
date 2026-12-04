@@ -271,7 +271,7 @@ SOFTWARE.
 
 老周补网事件的网眼纹理、浮子、梭子和系网木桩由项目内程序生成。晒网礁石沿用地图中已登记的海岸岩石材质。
 
-旧街送信事件中的信封、邮戳、信纸、收音机和调频刻度均由项目内程序生成。信中文字取自既有旧街剧情，收音机外壳沿用已登记的橡木贴图。
+旧街来信、邮票与邮戳、眼镜、柜台书写垫、杂货罐标与价签、木壳双旋钮无线电接收机均为项目原创。信件的英文手写内容据旧街剧情改编。纸纤维、封口压痕、商品商标、木纹和刻度盘共用原创图集 `shore/greylock_mail.webp`，由 `tools/build_mail_print.py` 生成。字体以字栅格图写入图集。接收机外形参考 1924 年英国刊物《Radio Times》中的 [Gecophone 广告](https://worldradiohistory.com/UK/BBC/Radio-Times/20s/24/Radio-Times-1924-01-18.pdf#page=38)。模型和图集均为自行制作。
 
 海滩风筝事件的红纸燕纹、竹骨、尾带、线轴与连接线均由项目内程序生成。小孩与主角的对话沿用旧街的修风筝支线。
 
@@ -311,3 +311,17 @@ SOFTWARE.
 ## 灰闸街区 · 人物衣装与步态
 
 七个人物沿用已登记的 Microsoft Rocketbox 模型和已获准的 Mixamo 动作。平顶帽、钟形帽、头巾、工帽、邮差制服帽、翻领、口袋边、衣扣、分叉外套和剧情用眼部遮护及颧颊敷料均为本项目原创几何；衣料以原模型的身体 UV 和原纹理明暗重新着色，细斜纹与人字纹由程序生成。步行动作以上述 walk 片段为底，对七根上身骨骼调整姿态。制作入口为 `tools/build_brummie_wardrobe.py`。未使用电视剧画面、剧照、演员脸模、对白或配乐。
+
+秤房排队工人 `shore/weigh_workers.glb` 与 `shore/weigh_workers.webp` 由本项目已登记的 `rb_postman`、`rb_male_02`、`rb_gardener`、`rb_female_14`、`rb_hero_10` 和 `rb_granny` 派生。人物原型来自 Microsoft Rocketbox Avatar Library（MIT），服装沿用本项目对应人物条目。以已登记的站立和交谈动作取样，另行摆手臂与双足，离线烘成十七个固定站姿。
+
+正式游戏与读账核样共用 `shore/weigh_workers.glb`。此版保留十七个站姿的原始衣装网格，并为镜头前六名工人的衣领、手指、脸及帽沿增加曲面采样。
+
+`shore/weigh_counterfoil.webp` 是项目原创工资蓝联的正面、背面透印和纸纤维高度图集。`shore/greylock_relief.webp` 配合项目原创灰闸厂区图集记录砖缝、石岸和橡木的高度与粗糙度，生成脚本为 `tools/previews/coast/build_greylock_relief.py`。
+
+八份 `characters/detail/rb_*.glb` 为上述已登记角色及码头工人版的中近景几何衍生物。曲面、手部、帽冠和少量散发沿用对应角色的作者来源、UV 与原骨架；运行时复用原贴图和动作。生成工具为 `tools/build_character_detail.mjs`。
+
+秤房反射贴图 `shore/weigh_window_ibl.bin.gz` 是本项目依据窗格尺寸及室内配色生成的半浮点环境光贴图。可用 `tools/previews/weigh_still/bake_window.py` 重新生成。
+
+秤房章节埃尔西、维克托和阿尔夫的英国英语对白位于 `voice/en-GB/`。英文改编自本项目剧本，使用火山引擎豆包语音合成 2.0 的 Charlotte、Knightley 和 Russell 音色生成。逐句英文、表演提示和音色编号见 `tools/voice/weigh_uk.mjs`。
+
+九章剧情、玩家对话选项及运河沿岸四个自由漫游事件的英国英语对白也保存在 `voice/en-GB/`。本项目改编英文台本并逐句配写表演指导。配音使用火山引擎豆包语音合成 2.0 的 Charlotte、Knightley、Russell 和 Alfred 基础声线，同声线的角色另设年龄、语气和节奏。玩家按模型配置使用对应的男女录音。台本位于 `tools/voice/story_*_uk.mjs`、`choices_uk.mjs` 和 `roam_uk.mjs`，生成入口为 `node tools/voice/build_voices.mjs --story-uk`。[服务音色目录](https://docs.volcengine.com/docs/doubao-voice/tone-list-3?lang=zh)

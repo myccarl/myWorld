@@ -38,6 +38,7 @@ const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 class AudioEngine {
   constructor() {
+    this.voicePauses=new Set();
     this.ctx = null;
     this.unlocked = false;
     this.mood = 'day';
@@ -117,6 +118,7 @@ class AudioEngine {
     if(run&&this.wantMusic!==this.musicName)this.playMusic(this.wantMusic);
     this.seq?.setActive(run);
     this.syncRecording();
+    this.voiceHandle?.sync();
   }
 
   // Allocate the mixer and convolution buffers during the yard's loading
@@ -190,44 +192,107 @@ class AudioEngine {
   // 解码好的语音缓存（url → Promise<AudioBuffer>）
   preloadVoice(url) {
     if(!this.ctx||!this.enabled())return Promise.resolve(null);
-    this.voiceCache = this.voiceCache || new Map();
-    if (!this.voiceCache.has(url)) {
-      this.voiceCache.set(url, fetch(url).then((r) => {
+    const cache=this.voiceCache??=new Map();
+    let pending=cache.get(url);
+    if(pending)cache.delete(url);
+    else{
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),10000);
+      pending=fetch(url,{signal:controller.signal}).then((r) => {
         if (!r.ok) throw new Error(url + ' ' + r.status);
         return r.arrayBuffer();
       }).then((buf) => {
         if(this.enabled())return this.ctx.decodeAudioData(buf);
-        this.voiceCache.delete(url);return null;
+        if(cache.get(url)===pending)cache.delete(url);
+        return null;
       }).catch((e) => {
-        this.voiceCache.delete(url);
+        if(cache.get(url)===pending)cache.delete(url);
         throw e;
-      }));
+      }).finally(()=>clearTimeout(timer));
     }
-    return this.voiceCache.get(url);
+    cache.set(url,pending);
+    if(cache.size>8)cache.delete(cache.keys().next().value);
+    return pending;
   }
 
-  // 播一句台词；说话时音乐压低一点。返回 stop()
-  speak(url, { radio = false } = {}) {
+  canSpeak(){return !!this.active&&this.ctx?.state==='running'&&this.enabled();}
+
+  async activateSpeech(){
+    this.start();
+    if(this.canSpeak()||!this.ctx||!this.enabled())return this.canSpeak();
+    // Some browsers settle resume() after the click handler returns, and
+    // some deny it entirely. In either case the subtitle stays actionable.
+    let timer;
+    try{
+      await Promise.race([this.ctx.resume(),new Promise(done=>{timer=setTimeout(done,1200);})]);
+    }catch{ /* A denied activation remains a readable, tappable line. */ }
+    finally{clearTimeout(timer);}
+    return this.canSpeak();
+  }
+
+  setVoicePaused(paused, owner='ui'){
+    if(paused)this.voicePauses.add(owner);
+    else this.voicePauses.delete(owner);
+    this.voicePaused=this.voicePauses.size>0;
+    this.voiceHandle?.sync();
+  }
+
+  // Only the source's natural end advances dialogue. Pausing a one-shot
+  // Web Audio source requires restarting it at its saved audio-clock offset.
+  speak(url, { radio = false,onFinish } = {}) {
     this.stopVoice();
-    if (!this.active) return () => {};
+    if(!this.canSpeak()){onFinish?.('unavailable');return ()=>{};}
     const c = this.ctx;
-    let src = null, stopped = false;
-    const handle = { stop: () => {
-      if(stopped)return;
-      stopped=true;if(src){try{src.stop();}catch{ /* source never started */ }}
-      if(this.voiceHandle===handle)this.duck(false);
-    } };
+    let source=null,buffer=null,offset=0,started=0,finished=false;
+    const filters=[];
+    const detach=()=>{
+      if(!source)return;
+      source.onended=null;
+      try{source.stop();}catch{ /* It may already have ended. */ }
+      source.disconnect();source=null;
+      for(const f of filters)f.disconnect();
+      filters.length=0;this.duck(false);
+    };
+    const finish=reason=>{
+      if(finished)return;
+      finished=true;clearTimeout(timeout);detach();
+      if(this.voiceHandle===handle)this.voiceHandle=null;
+      onFinish?.(reason);
+    };
+    const sync=()=>{
+      if(finished||!buffer)return;
+      if(this.voicePaused||!this.active||document.hidden){
+        if(source){offset+=Math.max(0,c.currentTime-started);detach();}
+        return;
+      }
+      if(source)return;
+      if(offset>=buffer.duration){finish('ended');return;}
+      try{begin();}catch{finish('unavailable');}
+    };
+    // Sample a short window of the decoded dialogue only; room sound and music
+    // must never animate a face. No analyser node or per-frame allocation.
+    let pcm=null;
+    const opening=()=>{
+      if(!source||!buffer)return 0;
+      pcm??=buffer.getChannelData(0);
+      const at=Math.floor((offset+c.currentTime-started)*buffer.sampleRate);
+      const end=Math.min(at+Math.round(buffer.sampleRate*.024),pcm.length);
+      if(at<0||at>=end)return 0;
+      let power=0,count=0;
+      for(let i=at;i<end;i+=8){power+=pcm[i]*pcm[i];count++;}
+      return Math.min(1,Math.max(0,(Math.sqrt(power/count)-.004)*6.5));
+    };
+    const handle={stop:()=>finish('stopped'),sync,opening};
+    const timeout=setTimeout(()=>finish('unavailable'),12000);
     this.voiceHandle = handle;
-    this.preloadVoice(url).then((buffer) => {
-      if (!buffer || stopped || this.voiceHandle !== handle) return;
+    const begin=()=>{
       if (!this.voiceBus) {
         this.voiceBus = c.createGain();
         this.voiceBus.gain.value = VOL.voice ?? 1.0;
         this.voiceBus.connect(this.master);
       }
-      src = c.createBufferSource();
-      src.buffer = buffer;
-      let node = src;
+      source=c.createBufferSource();source.buffer=buffer;
+      let node=source;
       if (radio) {
         // 小喇叭：只留中频，再稍微削一点顶
         const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
@@ -237,16 +302,23 @@ class AudioEngine {
         for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }
         shaper.curve = curve;
         node.connect(hp); hp.connect(lp); lp.connect(shaper); node = shaper;
+        filters.push(hp,lp,shaper);
       }
       node.connect(this.voiceBus);
-      src.onended = () => { if (this.voiceHandle === handle) this.duck(false); };
+      const playing=source;
+      source.onended=()=>{if(source===playing)finish('ended');};
       this.duck(true);
-      src.start();
-    }).catch((e) => console.warn('[配音] 播放失败', e.message));
+      started=c.currentTime;source.start(0,offset);
+    };
+    this.preloadVoice(url).then(decoded=>{
+      if(finished)return;
+      if(!decoded){finish('unavailable');return;}
+      clearTimeout(timeout);buffer=decoded;sync();
+    }).catch(()=>finish('unavailable'));
     return handle.stop;
   }
 
-  stopVoice() { if (this.voiceHandle) { this.voiceHandle.stop(); this.voiceHandle = null; } }
+  stopVoice() { this.voiceHandle?.stop(); }
 
   // 说话时音乐降到 45%
   duck(on) {

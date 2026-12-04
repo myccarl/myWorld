@@ -19,3 +19,12 @@ export function waterColumnTop(district,x,z,level){
   }
   return 22;
 }
+
+// Distance outside the authored bank pair. The lighting blends across the
+// towpaths too, before returning to the open fields beyond the freight yard.
+export function distanceToCanal(district,x,z){
+  const bank=district.bank,near=district.nearBank;
+  const clamped=Math.max(near[0][0],Math.min(near.at(-1)[0],x));
+  const gap=Math.max(0,edgeAt(near,clamped)-z,z-edgeAt(bank,clamped));
+  return Math.hypot(x-clamped,gap);
+}

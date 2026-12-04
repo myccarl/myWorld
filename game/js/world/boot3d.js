@@ -3,6 +3,7 @@ import {StaticInstanceView} from './static_instance_view.js';
 import {batchArchitectureShadows} from './architecture_shadows.js';
 import {batchRigidView} from './rigid_view.js';
 import {GroundContacts} from './ground_contacts.js';
+import {CharacterBounce} from './character_bounce.js';
 import {ViewIndices} from './view_indices.js';
 import {makeQuayApron,finishQuaySurfaces} from './quay_approach.js';
 import {prepareMobileView,prepareResident} from './prepare_view.js';
@@ -30,6 +31,7 @@ import { Weather } from './weather.js';
 import { Storm3D } from './storm3d.js';
 import { TownLights } from './lights.js';
 import { Night3D } from './night3d.js';
+import { StoryMail } from './story_mail.js';
 import { Bside3D } from './bside3d.js';
 import { Props } from './props.js';
 import { Ocean } from './ocean.js';
@@ -48,12 +50,13 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   const world = new World($('#world3d'), detectQuality());
   const touch=navigator.maxTouchPoints>0;
   const variant=playerVariants[(getConfig()||{}).player];
-  const loadActor=def=>loadGltfCharacter(`assets/${def.model}`,{height:def.height,faceFix:def.faceFix??Math.PI,castShadow:world.castsShadow('player'),fightWear:true});
+  const loadActor=def=>loadGltfCharacter(`assets/${def.model}`,{height:def.height,faceFix:def.faceFix??Math.PI,castShadow:world.castsShadow('player'),fightWear:true,world});
   const playerRequest=playerDef.model?(variant&&variant!==playerDef?loadActor(variant).catch(()=>loadActor(playerDef)):loadActor(playerDef))
     .catch(e=>{console.warn('[角色] 玩家模型未就绪，使用占位角色',e);return null;}):Promise.resolve(null);
   const lighting = new Lighting(world,{deferEnvironment:true});
   world.onGraphicsRestore=()=>{
     if(!lighting.deferEnvironment)world.env?.update(lighting.cur,true);
+    world.storyStage?.restoreGraphics();
     world.onGraphicsInterruption?.();
   };
   const postReady=world.setupPost().catch(e=>console.warn('[3D] 后期处理没能启用，继续用普通画面',e));
@@ -68,6 +71,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     dress: world.stylized || world.foundry ? dressHouses : null
   });
   await postReady;
+  lighting.district=res.district;
   world.scene.add(res.root);
   // The town is stationary. Leave authored moving subtrees and their
   // ancestor traversal live; rigid leaves keep their initial world matrices.
@@ -120,6 +124,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   const contacts=world.q.shadows==='none'?new GroundContacts(world.scene,player.ground):null;
   const worksSmoke=addWorksSmoke(world,res.districtMeshes,player.ground);
   const cast = new Cast({
+    world,
     scene: world.scene,
     ground: player.ground,
     anchors: res.anchors,
@@ -218,6 +223,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   });
   if(playerDef.model)player.ch.object.visible=false;
   const night = new Night3D({ player, follow, cast });
+  const storyMail=new StoryMail({world,player,cast,follow,audio});
   const props = new Props({ root: res.root, scene: world.scene });
   // 草地（R4）
   let grass = null;
@@ -253,9 +259,46 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     follow.setShot(pos, look, { pushTo: pos.clone().addScaledVector(look.clone().sub(pos).normalize(), 8), duration: 16 });
   };
 
-  // 节点上的 fx3d：{ camera: 'cam_xxx' | 'release', windows: 'cascade' | 'off' | 'some' | 'hut' | 'all', lamp: true / false, lid, leave: { who, to } }
-  engine.setNodeListener((node) => {
+  let roomRequest,roomGeneration=0,roomCue=null;
+  function leaveWeighRoom(){
+    if(!roomCue)return;
+    roomGeneration++;roomCue=null;
+    const old=roomRequest;roomRequest=null;world.storyStage=null;
+    old?.then(room=>room.dispose()).catch(()=>{});
+    document.body.classList.remove('weigh-room');
+    world.sunShadowDirty=true;world.renderer.shadowMap.needsUpdate=true;
+  }
+  function showWeighRoom(cue){
+    roomCue=cue;
+    if(world.storyStage){world.storyStage.enter(cue);return;}
+    const generation=roomGeneration;
+    roomRequest??=import('./weigh_room.js').then(async({createWeighRoom})=>{
+      const room=createWeighRoom(world);await room.ready;return room;
+    });
+    return roomRequest.then(room=>{
+      if(generation!==roomGeneration||!roomCue)return;
+      const firstFrame=world.storyStage!==room;
+      world.storyStage=room;room.enter(roomCue);document.body.classList.add('weigh-room');
+      // A save can resume directly on the timed decision. Pay the first GPU
+      // upload before handing its countdown to the player.
+      if(firstFrame&&!world.contextUnavailable)room.render(0);
+    }).catch(error=>{
+      if(generation===roomGeneration)leaveWeighRoom();
+      console.warn('[秤房] 场景未能载入',error);
+    });
+  }
+  engine.addListener('line',(line,node)=>{
+    storyMail.line(line,node);
+    if(world.storyStage&&line[2]?.beat)world.storyStage.enter(line[2].beat);
+    world.storyStage?.line(line[0],line[1]);
+  });
+  ui.onReset(leaveWeighRoom);
+  ui.onReset(()=>storyMail.leave());
+  engine.setNodeListener((node,scene) => {
+    storyMail.enter(node,scene);
     const fx = node.fx3d;
+    if(fx?.weigh)return showWeighRoom(fx.weigh);
+    leaveWeighRoom();
     if (!fx) return;
     if (fx.camera === 'release') { follow.clearShot(); lighting.fogScale = 1; }
     else if (fx.camera) camShot(fx.camera);
@@ -292,6 +335,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   res.root.traverse((o) => {
     if (/^dyn_.*roof/i.test(o.name || '')) roofs.push({ obj: o, box: new THREE.Box3().setFromObject(o) });
   });
+  const bounce=world.foundry&&res.district?new CharacterBounce(player.ground,roofs,res.district):null;
 
   // 先放到默认出生点，标题画面背后就是这个世界
   const first = res.anchors.spawns.get('spawn_dawn') || [...res.anchors.spawns.values()][0];
@@ -309,15 +353,17 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     input.update();
     const look = input.takeLook();
     if (look.dx || look.dy) follow.addLook(look.dx, look.dy);
-    if(leisure?.active){leisure.net.pose.reset();leisure.mail.pose.reset();leisure.kite.resetPoses();leisure.beacon.pose.reset();}
+    if(leisure?.active){leisure.net.pose.reset();leisure.mail.pose.reset();leisure.mail.performance.restore();leisure.kite.resetPoses();leisure.beacon.pose.reset();}
+    if(storyMail.actor)storyMail.restore();
     cast.update(dt, player.position, world.camera, !!follow.shot);
     const move = sw.autoMove || input.move; // 辅助模式自动走
     const colliders = map.colliders.concat(cast.colliders());
     if (!leisure?.update(dt, colliders, look)) {
       player.update(dt, move, sw.autoMove ? false : input.runAmount, follow.yaw, colliders);
     }
+    if(storyMail.actor)storyMail.frame(dt);
     // 屋顶：玩家在屋里、镜头却在屋顶上方或屋外时才藏起来；镜头也在屋里时保留（看得到天花板）
-    let inside = false;
+    let inside = false,roomOnCamera=false;
     const cam = world.camera.position;
     for (const r of roofs) {
       const p = player.position;
@@ -326,16 +372,27 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
       // 预设镜头（标题、片尾、深夜、B 面）是专门构好图的：屋顶一直保留
       r.obj.visible = follow.shot ? true : !inRoof || under(cam);
       inside = inside || inRoof;
+      roomOnCamera ||= inRoof&&under(cam);
     }
     follow.indoor = inside;
     lights.fromInside = inside; // 在屋里时，小屋那扇窗不发光（从里往外看是夜色）
     follow.streetRide=leisure?.active && leisure.ride==='bike' ? lighting.streetAir : 0;
     follow.update(dt);
     if(world.presented)instanceView.update(world.camera);
-    lighting.update(dt, player.position);
+    lighting.update(dt, player.position,roomOnCamera);
+    if(bounce){
+      bounce.remaining=2;
+      bounce.update(player.ch,player.position,1.76,lighting.cur,dt);
+      if(leisure?.active){
+        const partner=leisure.spar.partner;
+        bounce.update(partner,partner.object.position,1.76,lighting.cur,dt);
+      }
+      for(const a of cast.actors.values())if(a.ch.object.visible)
+        bounce.update(a.ch,a.ch.object.position,a.def.height||1.7,lighting.cur,dt);
+    }
     weather.update(dt);
     worksSmoke?.(dt,lighting.cur.sunI);
-    lights.update(dt);
+    lights.update(dt,world.foundry&&inside?lighting.cur.sunI*lighting.cur.gi:0,inside);
     const roamMood=leisure?.active?lighting.name:null;
     harbourNight?.update(dt,roamMood,player.position,inside);
     harbourBeacon?.update(dt,roamMood,world.camera);
@@ -349,7 +406,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     lookTargets();
     contacts?.update(player,leisure);
     // 景深（写实 + 画质高）：对话和预设镜头时，对焦在看的那个点上，背景虚掉；自由走动时不虚化
-    if (world.bokeh) {
+    if (world.bokeh || world.grade?.uniforms.storyFocus) {
       const look = follow.shot ? follow.shotLook : follow.focus;
       world.focusDist = follow.shot && look ? world.camera.position.distanceTo(look) : null; // 只在预设镜头里虚化背景（风暴这类玩的时候不糊）
     }
@@ -451,6 +508,8 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     lighting.fogScale = 1;
     sw.enterScene(scene, opts);
     lights.applyScene(scene, opts.mood);
+    const opening=scene.nodes[opts.nodeId||scene.start]?.fx3d?.weigh;
+    if(opening)showWeighRoom(opening);
   });
   engine.setMoodListener((mood) => sw.setMood(mood));
 
@@ -499,12 +558,25 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
         for(const fn of world.updaters)fn(1/60,0);
         lighting.startEnvironment();
         const roots=[player.ch.object,leisure?.rides.bike.root,leisure?.rides.boat.root];
+        roots.push(await player.ch.appearance?.entryMeshes(world.camera.position.distanceTo(player.position)));
         const textures=res.quaySurface?[res.quaySurface]:[];
         const effects=[lighting.stars,weather.rain,lights.dust,lights.halos??lights.windows[0]?.glow,props.lamps[0]?.glow,contacts?.mesh,
           harbourNight?.pool,harbourBeacon?.shaft,harbourBeacon?.flare].filter(Boolean);
+        if(sw.scene?.indoor&&!leisure?.active)for(const {obj} of roofs)effects.push(obj);
         if(atYard)await leisure.spar.warmView(roots,textures,effects);
         else{
           const cameras=[world.camera];
+          if(leisure?.active&&leisure.mail.previewRoute){
+            cameras.push(...leisure.mail.rehearsalCameras(world.camera));
+            roots.push(leisure.mail.letter);
+          }
+          if(sw.scene?.indoor&&!leisure?.active){
+            // The chase arm retracts indoors. Cover both the initial eye and
+            // the settled view beside the furniture before the first line.
+            const c=world.camera.clone();
+            follow.desired(1.7,c.position);c.lookAt(follow.focus);c.fov+=10;
+            c.updateProjectionMatrix();c.updateMatrixWorld();cameras.push(c);
+          }
           if(leisure?.ride==='balloon'){
             // snap() starts close to the basket. A few seconds later the
             // chase camera has pulled back far enough to see the entire yard.
@@ -523,12 +595,29 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
           const frusta=cameras.map(c=>new THREE.Frustum().setFromProjectionMatrix(
             new THREE.Matrix4().multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)));
           const residents=await cast.prepareResidents(player.position,frusta);
+          if(leisure?.active&&leisure.mail.previewRoute){
+            // The shop is 29 m from the bicycle spawn. Rehearsing its camera
+            // does not on its own request the close-up mesh at that distance.
+            const martha=cast.actors.get('granny');
+            if(martha?.entry)roots.push(await martha.ch.appearance?.entryMeshes(1.4));
+          }
+          if(leisure?.ride==='boat'){
+            // The first strokes rotate the chase camera back toward the
+            // towpath. Exercise the shore materials before giving up control.
+            const shop=res.anchors.hotspots.get('hs_shop');
+            if(shop){
+              const shoreView=world.camera.clone();
+              shoreView.lookAt(shop.getWorldPosition(new THREE.Vector3()));
+              shoreView.updateMatrixWorld();cameras.push(shoreView);
+            }
+          }
           const appearances=[];
           const kite=leisure?.active&&leisure.kite;
           if(kite?.active&&['wind','fall','loose'].includes(kite.stage)&&player.position.distanceTo(kite.home)<13.5){
             // On an arrival directly at the beach the helper is about to walk
             // in. Exercise his skin and masked hair while the entry is covered.
             await cast.loadModel(kite.hero);
+            roots.push(await kite.hero.ch.appearance?.entryMeshes(player.position.distanceTo(kite.home)));
             const root=kite.hero.ch.object;
             if(!root.visible)appearances.push({root,at:kite.home});
           }

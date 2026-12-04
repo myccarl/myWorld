@@ -17,10 +17,11 @@ export default {
   start: 'n1',
   nodes: {
     n1: {
+      fx3d: { weigh: 'entry' },
       say: [
         ["narr", "四月十一日，发薪日。秤房里挤了五十多个人，鞋底的煤泥把地板踩成一片黑。"],
         ["narr", "你大衣右边的口袋往下坠。那把从法国带回来的左轮，你答应过埃尔西今天不带。"],
-        ["narr", "维克托坐在你们小时候分面包的那把椅子上。看见你，他先站起来，伸出手。"],
+        ["narr", "维克托坐在你们小时候分面包的那把椅子上。看见你，他先站起来，伸出手。", { beat: 'greet' }],
         ["维克托", "瘦了。前线的伙食还是那么糟？我托人给你寄过两回烟，听说一包也没到。"],
         ["维克托", "坐。今天大家来领钱，我们来谈钱。分清楚了，就不伤和气。"]
       ],
@@ -30,12 +31,14 @@ export default {
       ]
     },
     n1_stand: {
+      fx3d: { weigh: 'stand' },
       say: [
         ['维克托', '还是这个脾气。好，站着谈。站着的人，一般谈得快。']
       ],
       next: 'n2'
     },
     n1_sit: {
+      fx3d: { weigh: 'sit' },
       say: [
         ['narr', '你坐下。椅子腿还是短一截，垫的还是那块木楔。'],
         ['维克托', '你看，有些东西七年也没变。']
@@ -44,6 +47,7 @@ export default {
     },
 
     n2: {
+      fx3d: { weigh: 'ledger' },
       say: [
         ["埃尔西", "上联「暂存」，下联「领讫」。下联是你的字。二十七只袋，一只没到。"],
         ["维克托", "那年银行要收拖轮。我把工钱先垫进去，本来只借一个礼拜。煤价再也没涨回来。"],
@@ -58,6 +62,7 @@ export default {
       ]
     },
     n2_refuse: {
+      fx3d: { weigh: 'ledger' },
       say: [
         ['me', '一半，就是把另一半再欠七年。'],
         ['维克托', '那就连一半也没有了。'],
@@ -66,6 +71,7 @@ export default {
       next: 'turn'
     },
     n2_ask: {
+      fx3d: { weigh: 'ledger' },
       say: [
         ['narr', '屋里静了一下。老乔先开的口。'],
         ['老乔', '一半是他给。另一半谁给？他儿子？'],
@@ -75,6 +81,7 @@ export default {
       next: 'turn'
     },
     n2_elsie: {
+      fx3d: { weigh: 'ledger' },
       say: [
         ['埃尔西', '三月十九号。下午四点。你在修理间睡觉。'],
         ['me', '你没告诉我。'],
@@ -84,22 +91,24 @@ export default {
     },
 
     turn: {
+      fx3d: { weigh: 'door' },
       say: [
         ["narr", "维克托看了一眼门边。一个穿灰大衣的男人从人后面走出来，没摘帽子。"],
         ["维克托", "斯拉特，把账念给大家听。"],
         ["斯拉特", "二十七只。每只三镑四先令。合计八十六镑八先令。今天发：零。"],
         ["维克托", "下班，清场。"],
         ["narr", "书记员低下头，把在场的人全记作早退。"],
-        ["hero", "等一下。"],
+        ["hero", "等一下。", { beat: 'paper' }],
         ["narr", "{heroName}举起那张蓝联，往人前走了一步。他很少走到人前面。"],
         ["hero", "这些袋子是我装的。头一只的封绳——"],
-        ["narr", "斯拉特的手从大衣里出来。枪口抬起来，对着{heroName}的胸口。"]
+        ["narr", "斯拉特的手从大衣里出来。枪口抬起来，对着{heroName}的胸口。", { beat: 'threat' }]
       ],
       next: 'draw'
     },
 
     // ---- 三秒 ----
     draw: {
+      fx3d: { weigh: 'threat' },
       system: 'quickdraw',
       seconds: 3.5,
       prompt: ['narr', '你的右手已经在口袋里，摸到了枪柄。'],
@@ -114,6 +123,7 @@ export default {
 
     // ==== 拔枪 ====
     shot: {
+      fx3d: { weigh: 'shot' },
       sfx: 'pistolReport',
       set: { brum_killed: true },
       say: [
@@ -160,6 +170,7 @@ export default {
 
     // ==== 挡枪 ====
     gunshot: {
+      fx3d: { weigh: 'gunshot' },
       sfx: 'pistolReport',
       set: { facial_gunshot: true, lost_left_eye: true },
       say: [
@@ -199,6 +210,7 @@ export default {
 
     // ==== 没动 ====
     froze: {
+      fx3d: { weigh: 'froze' },
       sfx: 'pistolReport',
       set: { brum_hero_hand: true },
       say: [

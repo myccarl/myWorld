@@ -221,7 +221,7 @@ export class YardSparring {
   }
   load(){
     if(this.request)return this.request;
-    return this.request=loadGltfCharacter('assets/characters/rb_male_02.glb',{height:1.76,castShadow:this.l.world.castsShadow('player'),fightWear:true}).then(ch=>{
+    return this.request=loadGltfCharacter('assets/characters/rb_male_02.glb',{height:1.76,castShadow:this.l.world.castsShadow('player'),fightWear:true,world:this.l.world}).then(ch=>{
       ch.object.position.copy(this.partner.object.position);ch.heading=this.partner.heading;
       ch.object.visible=this.partner.object.visible;
       this.opponentBoxer.clear();this.root.remove(this.partner.object);this.partner=ch;this.root.add(ch.object);
@@ -246,7 +246,8 @@ export class YardSparring {
     this.playerBoxer.pose.bind(player.ch);
     this.opponentBoxer.pose.bind(this.partner);
     const effects=[...ambientEffects,...this.playerBoxer.gloves,...this.opponentBoxer.gloves,this.chalk,this.spray.mesh,this.spray.spots];
-    await prepareMobileView(world,[...roots,...residents,this.partner.object],textures,{cameras:[camera],effects});
+    const alternate=await this.partner.appearance?.entryMeshes(camera.position.distanceTo(this.partner.object.position));
+    await prepareMobileView(world,[...roots,...residents,this.partner.object,alternate],textures,{cameras:[camera],effects});
   }
   near(){const p=this.l.player.position;return !this.fall && flat(p,this.partner.object.position)<2.05 && Math.abs(p.y-this.home.y)<.8;}
   nearBag(){return flat(this.l.player.position,this.bagBase)<1.55 && Math.abs(this.l.player.position.y-this.bagBase.y)<.75;}

@@ -2,7 +2,7 @@
 
 import * as state from './state.js';
 import { fill, speakerName } from './config.js';
-import { voiceOf, playVoice } from './voice.js';
+import { voiceOf, voiceReady, playVoice } from './voice.js';
 import { audio } from './audio/audio.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -11,8 +11,7 @@ const SPEED_LABELS = { slow: '慢', normal: '中', fast: '快', instant: '瞬间
 const SPEED_ORDER = ['slow', 'normal', 'fast', 'instant'];
 const DARK_MOODS = new Set(['dusk', 'storm', 'night']);
 
-let tapResolver = null; // 等待"点击屏幕继续"
-let typing = null;      // 正在打字：{ finish() }
+let currentLine=null;
 let frontBg = 'A';
 let callbacks = {};
 
@@ -21,6 +20,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export function init(cb) {
   callbacks = cb || {};
   $('#app').addEventListener('click', onTap);
+  $('#hud3d')?.addEventListener('click',e=>{if(currentLine?.waitingGesture())onTap(e);});
+  document.addEventListener('visibilitychange',syncLinePause);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { isMenuOpen() ? closeMenu() : openMenu(); return; }
     if ((e.key === ' ' || e.key === 'Enter') && !isMenuOpen() && !isTitleOpen()) {
@@ -55,13 +56,14 @@ export function toast(text) {
 }
 
 function onTap(e) {
-  if (e && e.target.closest('button, .menu, .title-screen, .notebook')) return;
-  if (typing) { typing.finish(); return; }
-  if (tapResolver) {
-    const r = tapResolver;
-    tapResolver = null;
-    r();
-  }
+  if(document.hidden||isMenuOpen()||(e&&e.target.closest('button, .menu, .title-screen, .notebook')))return;
+  currentLine?.tap();
+}
+
+function syncLinePause(){
+  const paused=document.hidden||isMenuOpen();
+  audio.setVoicePaused(paused);
+  if(!paused)currentLine?.check();
 }
 
 // 清掉所有等待中的输入（回到标题、切换场景时）。
@@ -69,10 +71,9 @@ const resetHooks = [];
 export function onReset(fn) { resetHooks.push(fn); }
 export function reset() {
   resetHooks.forEach((fn) => fn());
-  if (typing) { typing.cancel(); typing = null; }
-  tapResolver = null;
+  currentLine?.cancel();
   clearChoices();
-  document.querySelectorAll('.notebook, .storm, .silence, .bside, .letter, .credits').forEach((n) => n.remove());
+  document.querySelectorAll('.notebook, .storm, .quickdraw, .silence, .bside, .letter, .credits').forEach((n) => n.remove());
 }
 
 // ---------- 背景 ----------
@@ -95,6 +96,7 @@ export function setMood(mood) {
 // ---------- 文本 ----------
 export function hideText() {
   $('#textbox').hidden = true;
+  currentLine?.cancel();
   audio.stopVoice();
 }
 
@@ -103,10 +105,11 @@ const sayHooks = [];
 export function onSay(fn) { sayHooks.push(fn); }
 
 export function say(who, rawText, { waitTap = true } = {}) {
-  // 配音（js/voice.js）：有就播；文字打字的速度跟着语音走
+  currentLine?.cancel();
   const voice = voiceOf(who, rawText);
-  if (voice) playVoice(voice, who); else audio.stopVoice();
-  sayHooks.forEach((fn) => fn(who, voice ? voice.ms / 1000 : null));
+  const listen=audio.canSpeak()&&voice!==null;
+  const firstGesture=waitTap&&!audio.unlocked&&audio.enabled()&&voice!==null;
+  sayHooks.forEach((fn) => fn(who,listen&&voice ? voice.ms/1000 : null));
   const text = fill(rawText);
   const name = speakerName(who);
   const box = $('#textbox');
@@ -124,30 +127,64 @@ export function say(who, rawText, { waitTap = true } = {}) {
   return new Promise((resolve) => {
     const chars = [...text];
     let delay = SPEEDS[state.getSetting('textSpeed')] ?? SPEEDS.normal;
-    // 有配音时：字大约在语音说完前出完（"瞬间"设置不变）
-    if (voice && delay > 0 && chars.length) delay = Math.max(14, Math.min(110, (voice.ms * 0.85) / chars.length));
-    let i = 0;
-    let timer = null;
-
-    const finish = () => {
-      clearInterval(timer);
-      typing = null;
-      textEl.textContent = text;
-      if (waitTap) {
-        box.classList.add('done');
-        tapResolver = resolve;
-      } else {
-        resolve();
+    if(listen&&voice&&delay&&chars.length)delay=Math.max(14,Math.min(110,voice.ms*.85/chars.length));
+    let sound=listen?(voice?'voiced':'index'):firstGesture?'gesture':'silent',written=false,timer=null,i=0;
+    const reveal=()=>{
+      written=true;clearInterval(timer);textEl.textContent=text;
+      box.classList.toggle('done',waitTap||sound==='voiced');
+    };
+    const finish=()=>{
+      if(currentLine!==line)return;
+      line.cancel();resolve();
+    };
+    const line={
+      cancel(){currentLine=null;clearInterval(timer);audio.stopVoice();},
+      waitingGesture(){return sound==='gesture';},
+      check(){
+        if(document.hidden||isMenuOpen())return;
+        if(sound==='ended'){reveal();finish();}
+        else if(sound==='silent'&&written&&!waitTap)finish();
+      },
+      tap(){
+        if(sound==='gesture'){
+          // A direct link can arrive before the browser has a trusted input.
+          // Use the first tap for the line currently visible; a second can skip.
+          sound='activating';reveal();
+          const unlocked=audio.activateSpeech();
+          Promise.all([unlocked,voiceReady()]).then(([ok])=>startSpeech(ok&&voiceOf(who,rawText)));
+          return;
+        }
+        if(sound==='voiced'||written){reveal();finish();}
+        else{reveal();line.check();}
       }
     };
-
-    if (delay === 0 || chars.length === 0) { finish(); return; }
-    typing = { finish, cancel: () => clearInterval(timer) };
-    timer = setInterval(() => {
-      i++;
-      textEl.textContent = chars.slice(0, i).join('');
-      if (i >= chars.length) finish();
-    }, delay);
+    currentLine=line;
+    const startSpeech=clip=>{
+      if(currentLine!==line)return;
+      if(!clip||!audio.canSpeak()){
+        sound='silent';line.check();return;
+      }
+      sound='voiced';
+      playVoice(clip,who,reason=>{
+        if(currentLine!==line)return;
+        sound=reason==='ended'?'ended':'silent';
+        line.check();
+      });
+    };
+    if(listen){
+      if(voice)startSpeech(voice);
+      else voiceReady().then(()=>startSpeech(voiceOf(who,rawText)));
+    }else if(firstGesture&&voice===undefined){
+      voiceReady().then(()=>{
+        if(currentLine===line&&sound==='gesture'&&!voiceOf(who,rawText)){sound='silent';line.check();}
+      });
+    }
+    if(!delay||!chars.length){reveal();line.check();return;}
+    timer=setInterval(()=>{
+      if(document.hidden||isMenuOpen())return;
+      textEl.textContent=chars.slice(0,++i).join('');
+      if(i>=chars.length){reveal();line.check();}
+    },delay);
   });
 }
 
@@ -333,12 +370,13 @@ export function openMenu() {
   explore.hidden=!action;
   if(action){explore.textContent=action.label;explore.onclick=()=>{closeMenu();action.run();};}
   $('#menu').hidden = false;
+  syncLinePause();
   callbacks.onMenu?.(true);
   $('#menuResume').focus();
 }
 export function closeMenu() {
   if($('#menu').hidden)return;
-  $('#menu').hidden=true;callbacks.onMenu?.(false);
+  $('#menu').hidden=true;syncLinePause();callbacks.onMenu?.(false);
 }
 
 // ---------- 标题画面 ----------

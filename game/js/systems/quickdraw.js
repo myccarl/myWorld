@@ -19,7 +19,7 @@ function el(tag, cls, text) {
 
 function isPaused() {
   const menu = document.querySelector('#menu');
-  return document.hidden || (menu && !menu.hidden);
+  return document.hidden || (menu && !menu.hidden) || document.getElementById('graphicsStatus')?.hidden===false;
 }
 
 export async function run(node, ctx) {
@@ -41,10 +41,12 @@ export async function run(node, ctx) {
     line.append(el('span', null, fill(text)));
   }
 
+  let last=performance.now();
+  const resetClock=()=>{last=performance.now();};
+  document.addEventListener('visibilitychange',resetClock);
   try {
     return await new Promise((resolve) => {
       let left = total;
-      let last = performance.now();
       let raf = 0;
       const finish = (target) => { cancelAnimationFrame(raf); resolve(target); };
       for (const a of node.actions || []) {
@@ -55,6 +57,7 @@ export async function run(node, ctx) {
         actions.append(b);
       }
       const tick = (now) => {
+        if(!root.isConnected){finish(null);return;}
         const dt = now - last;
         last = now;
         if (!isPaused()) left -= dt;
@@ -65,6 +68,7 @@ export async function run(node, ctx) {
       raf = requestAnimationFrame(tick);
     });
   } finally {
+    document.removeEventListener('visibilitychange',resetClock);
     root.remove();
   }
 }

@@ -13,6 +13,8 @@
 
 import * as THREE from 'three';
 import { fightStains } from './fight_blood.js';
+import {characterAppearance,characterDetailId} from './character_detail.js';
+import {applyCharacterBounce} from './character_bounce.js';
 import { lookName, stylizedOn } from './realism.js';
 import { stylizeCharacter } from './stylize.js';
 
@@ -284,7 +286,8 @@ export const GAIT = { walk: 1.09, jog: 1.94, run: 4.47 };
 export const SPEEDS = { walk: 1.4, jog: 2.6, run: 6.0 };
 const W_FADE = 0.25;
 
-export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, castShadow = false, fightWear=false } = {}) {
+export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, castShadow = false, fightWear=false,
+  world=null,role='native',costume=null,stage=false,initialDistance=0,viewCamera=null } = {}) {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   const model = gltf.scene;
@@ -493,6 +496,7 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
         }
       }
       mixer.update(dt);
+      this.appearance?.update();
       object.rotation.y = this.heading;
       object.rotation.z = -this.lean;
       object.rotation.x = this.pitch;
@@ -527,5 +531,12 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
   };
   ch.play('idle', true);
   ch.update(0);
+  costume?.(ch);
+  if(!stage&&world&&lookName()==='foundry')ch.townBounce=applyCharacterBounce(model);
+  const detailId=characterDetailId(url);
+  if(detailId){
+    ch.appearance=characterAppearance(ch,detailId,url,{world,role,stage,initialDistance,viewCamera});
+    await ch.appearance.ready;
+  }
   return ch;
 }

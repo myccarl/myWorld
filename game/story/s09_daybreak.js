@@ -11,6 +11,7 @@ export default {
   windows: 'off',
   lamp: true, // 天亮了，台灯还亮着
   cast: {
+    elsie: [{ at: 'npc_granny_shop', offset: [-.97,0,-.47], anim: 'idle' }],
     hero: [{ ifNot: ['brum_v_killed'], at: 'npc_hero_desk', anim: 'slump' }] // 趴在桌上睡着了（灰闸之主结局里，他不在了）
   },
   start: 'n1',

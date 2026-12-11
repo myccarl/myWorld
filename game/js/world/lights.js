@@ -272,6 +272,16 @@ export class TownLights {
     });
   }
 
+  setDeskFill(position) {
+    if(position){
+      if(!this.deskLightHome)this.deskLightHome={p:this.screen.position.clone(),c:this.screen.color.clone()};
+      this.deskFill=position;
+    }else if(this.deskLightHome){
+      this.screen.position.copy(this.deskLightHome.p);this.screen.color.copy(this.deskLightHome.c);
+      this.deskFill=null;this.deskLightHome=null;
+    }
+  }
+
   setLamp(on, screenOn = on) {
     this.lampTarget = on ? 1 : 0;
     this.screenTarget = screenOn ? 1 : 0;
@@ -384,6 +394,11 @@ export class TownLights {
         this.screen.position.lerpVectors(this.windowPosition,this.wallBounce,warm);
         this.screen.color.copy(this.windowColour).lerp(this.wallColour,warm);
       }
+    }
+    if(this.deskFill){
+      this.screen.position.copy(this.deskFill);
+      this.screen.color.setHex(0xffcf9f);
+      screenLevel=this.lampLevel*3.6;
     }
     this.screen.intensity += (screenLevel-this.screen.intensity)*k;
     if (this.lampMat && this.lampMat.emissive) this.lampMat.emissive.setRGB(1, 0.75, 0.38).multiplyScalar(0.25 + this.lampLevel * 1.2);

@@ -737,6 +737,29 @@ body.weigh-room .qd-btn { flex:1; min-height:44px; font-size:16px; background:#4
   opacity: 0;
 }
 #textbox.done .more { animation: blink 1.4s ease-in-out infinite; }
+body.mode-3d #stage:has(.choice) { padding:4px 12px 10px; }
+body.mode-3d #choices:not(:has(.hotspot)) { gap:6px; }
+body.mode-3d #choices .choice { min-height:44px; padding:7px 12px; line-height:1.35; font-size:16px; }
+body.mode-3d #stage:has(.choice) + #textbox { min-height:0; padding:10px 14px; }
+body.mode-3d #stage:has(.choice) + #textbox #text { min-height:0; max-height:3.1em; overflow-y:auto; line-height:1.5; }
+@media (orientation:landscape) and (min-width:640px) {
+  body.mode-3d #choices:has(.choice:nth-child(2)):not(:has(.hotspot)) {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,28vw),1fr));
+    width:fit-content; min-width:min(590px,92vw); max-width:min(940px,94vw);
+  }
+}
+#skipVoice {
+  display:block; margin:3px 0 -5px auto; padding:4px 9px; border:1px solid var(--panel-border);
+  border-radius:4px; background:transparent; color:var(--fg); font:inherit; font-size:13px;
+}
+#skipVoice[hidden] { display:none; }
+@media (orientation:portrait) {
+  body.mode-3d #textbox {
+    min-height:0; width:calc(100% - 20px); padding:13px 12px 9px;
+    margin-bottom:max(7px,env(safe-area-inset-bottom)); border-radius:8px;
+  }
+  body.mode-3d #text { min-height:0; max-height:17dvh; overflow-y:auto; font-size:16px; line-height:1.45; }
+}
 
 /* ---------- 场景标题过场 ---------- */
 #curtain {

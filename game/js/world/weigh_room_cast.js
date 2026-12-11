@@ -60,14 +60,23 @@ function paperEdge(page){
 
 // Short, solid stage silhouettes. Both are passive hand props.
 function stageProp(){
-  const obj=new T.Group(),metal=new T.MeshStandardMaterial({color:0x262527,roughness:.45,metalness:.55});
-  const top=new T.Mesh(new T.BoxGeometry(.033,.039,.145),metal);
-  top.position.set(0,.016,.039);obj.add(top);
-  const grip=new T.Mesh(new T.BoxGeometry(.031,.072,.038),new T.MeshStandardMaterial({color:0x483c31,roughness:.88}));
-  grip.rotation.x=-.22;grip.position.set(0,-.025,-.014);obj.add(grip);return obj;
+  const obj=new T.Group();
+  // A single solid theatrical silhouette, brushed on its exposed edges.
+  const outline=new T.Shape();
+  outline.moveTo(-.049,.025);outline.lineTo(-.034,.042);outline.lineTo(.014,.042);
+  outline.lineTo(.023,.033);outline.lineTo(.119,.033);outline.lineTo(.119,.007);
+  outline.lineTo(.038,.007);outline.quadraticCurveTo(.024,-.026,-.004,-.018);
+  outline.lineTo(-.023,-.086);outline.quadraticCurveTo(-.045,-.094,-.061,-.078);
+  outline.lineTo(-.039,-.008);outline.closePath();
+  const geometry=new T.ExtrudeGeometry(outline,{depth:.028,bevelEnabled:true,
+    bevelThickness:.003,bevelSize:.003,bevelSegments:1,curveSegments:4});
+  geometry.rotateY(-Math.PI/2);geometry.translate(.014,0,0);
+  const body=new T.Mesh(geometry,new T.MeshStandardMaterial({color:0x888680,roughness:.42,metalness:.22}));
+  const grip=new T.Mesh(new T.BoxGeometry(.039,.073,.037),new T.MeshStandardMaterial({color:0x735840,roughness:.76}));
+  grip.rotation.x=-.28;grip.position.set(0,-.043,-.035);obj.add(body,grip);return obj;
 }
 
-function releaseObject(obj){
+export function releaseObject(obj){
   obj.removeFromParent();
   const materials=new Set(),geometry=new Set(),textures=new Set(),skeletons=new Set();
   obj.traverse(o=>{
@@ -135,7 +144,7 @@ function coatHem(body){
   body.parent.add(hem);hem.bind(body.skeleton,body.bindMatrix);hem.frustumCulled=false;hem.castShadow=body.castShadow;
 }
 
-function costume(id,ch){
+export function costume(id,ch){
   if(id==='victor'||id==='elsie')ch.setCapVisible?.(false);
   if(!['victor','slater','elsie'].includes(id))return;
   const body=[],tint={victor:[.40,.48,.60],slater:[1.23,1.24,1.18],elsie:[1.45,.56,.54]}[id];
@@ -315,8 +324,9 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     if(paper)holdCounterfoil(blue,actors.hero,true,cue==='threat'?paperTimeAtThreat+t:t,1,
       actors.victor.bones.spine_03??actors.victor.stage,cue==='threat'?ease(t,.015,.55):0);
     if(cue==='threat'){
-      reach('slater','r',1.18,1.26,-1.15);
-      atHand(sidearm,'slater','r',[1.18,1.26,-1.15],[.04,-.81,0]);
+      reach('slater','r',1.17,1.39,-1.09);
+      atHand(sidearm,'slater','r',[1.17,1.39,-1.09],[.04,-.81,0]);
+      sidearm.translateZ(.064);
     }
     if(cue==='shot'){
       reach('hero','r',-.38,1.03,.40);
@@ -403,7 +413,22 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     flexPage(blue.visible&&(cue==='ledger'||paper),dt);
   }
   pose('entry',0);
-  return {get ready(){return Promise.all([...pending.values()]);},pose,dispose(){
+  function impact(cue,t){
+    // Hold on the instigator and the witness before cutting to the person hurt.
+    // This runs over the threat pose. The next pose rebuilds the skeleton.
+    if(cue==='shot'){
+      reach('player','r',-.51,1.18,.39);
+      atHand(playerProp,'player','r',[-.51,1.18,.39],[.05,2.21,0]);
+      playerProp.translateZ(.064);
+    }else if(cue==='gunshot'){
+      const body=actors.player.stage,k=ease(t,0,.45);
+      body.position.x=T.MathUtils.lerp(-.98,.52,k);
+      body.position.z=T.MathUtils.lerp(.62,-.39,k);body.updateMatrixWorld(true);
+    }
+    const prop=cue==='shot'?playerProp:sidearm;
+    return prop;
+  }
+  return {get ready(){return Promise.all([...pending.values()]);},pose,impact,dispose(){
     if(disposed)return;disposed=true;for(const a of Object.values(actors))a.ch.appearance?.dispose();releaseObject(group);
   }};
 }

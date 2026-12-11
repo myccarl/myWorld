@@ -364,6 +364,7 @@ class AudioEngine {
 
   onNode(node) {
     if (node.music !== undefined) this.playMusic(node.music);
+    if (node.sfx === 'pistolReport' && document.body?.classList.contains('weigh-room')) return;
     if (node.sfx === 'pistolReport' && state.getFlag('facial_gunshot')) return;
     if (node.sfx) this.play(node.sfx);
   }

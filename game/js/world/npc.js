@@ -56,7 +56,7 @@ export class Cast {
       actor.poseDue = 0;
       actor.poseOffset = (this.actors.size * .61803398875) % 1;
       this.actors.set(id, actor);
-      if (def.model && !mobile) this.loadModel(actor);
+      if (def.model && !mobile && !def.defer) this.loadModel(actor);
     }
   }
 
@@ -86,8 +86,9 @@ export class Cast {
     actor.modelState = 'loading';
     this.loading++;
     try {
+      const dress=actor.id==='elsie'?(await import('./weigh_room_cast.js')).costume:null;
       const real = await loadGltfCharacter(`assets/${actor.def.model}`, { height: actor.def.height || 1.7, faceFix: actor.def.faceFix ?? Math.PI, castShadow: this.castShadow,
-        world:this.world,initialDistance:actor.viewDistance??Infinity });
+        world:this.world,initialDistance:actor.viewDistance??Infinity,role:actor.id,costume:dress?ch=>dress('elsie',ch):null });
       if(actor.id==='granny')real.setCapVisible?.(actor.entry?.at!=='npc_granny_shop');
       if (this.mobile) {
         // A shared conservative bound covers the complete NPC, including
@@ -186,6 +187,7 @@ export class Cast {
     a.poseDebt = a.poseDue = 0;
     const obj = a.ch.object;
     if (!e) { obj.visible = false; return; }
+    if(a.def.defer&&!this.mobile&&a.modelState==='waiting')this.loadModel(a);
     if(a.id==='granny')a.ch.setCapVisible?.(e.at!=='npc_granny_shop');
     const start = this.anchorPos(e.at || (e.path && e.path[0]));
     // The timber lip of the shop display crosses the original mark at chin

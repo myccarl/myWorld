@@ -3,7 +3,7 @@
 
 const VERSION = 1;
 const SETTINGS_KEY = 'fengting:settings';
-const DEFAULT_SETTINGS = { textSpeed: 'normal', assist: false, shake: true, sound: true, musicVolume:100, ambVolume:100, sfxVolume:100 };
+const DEFAULT_SETTINGS = { mode:'3d', textSpeed: 'normal', assist: false, shake: true, sound: true, musicVolume:100, ambVolume:100, sfxVolume:100 };
 
 const memory = {};
 // Storage may remain readable after a write fails (notably at quota).
@@ -13,6 +13,7 @@ let prefix = 'fengting:default';
 let progress = freshProgress();
 let meta = { completed: false };
 let settings = { ...DEFAULT_SETTINGS };
+let sessionMode;
 
 function read(k) {
   if(memoryOverrides.has(k))return memory[k]??null;
@@ -50,6 +51,7 @@ export function init(configKey) {
   const m = read(prefix + ':meta');
   meta = { completed: !!(m && m.completed) };
   settings = { ...DEFAULT_SETTINGS, ...(read(SETTINGS_KEY) || {}) };
+  sessionMode=undefined;
 }
 
 // ---- flags ----
@@ -121,12 +123,14 @@ export function setCompleted() {
 }
 
 // ---- 设置（所有链接共用） ----
-export function getSetting(name) { return settings[name]; }
+export function getSetting(name) { return name==='mode' && sessionMode ? sessionMode : settings[name]; }
+export function setSessionMode(mode) { sessionMode=mode; }
 export function channelVolume(bus) {
   const value=settings[bus+'Volume'];
   return Number.isFinite(value) ? Math.max(0,Math.min(100,value)) : 100;
 }
 export function setSetting(name, value) {
+  if(name==='mode')sessionMode=undefined;
   settings[name] = value;
   write(SETTINGS_KEY, settings);
 }

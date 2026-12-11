@@ -32,6 +32,7 @@ import { Storm3D } from './storm3d.js';
 import { TownLights } from './lights.js';
 import { Night3D } from './night3d.js';
 import { StoryMail } from './story_mail.js';
+import {ShopScenes} from './shop_scenes.js';
 import { Bside3D } from './bside3d.js';
 import { Props } from './props.js';
 import { Ocean } from './ocean.js';
@@ -222,8 +223,9 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     else player.ch.object.visible=true;
   });
   if(playerDef.model)player.ch.object.visible=false;
-  const night = new Night3D({ player, follow, cast });
+  const night = new Night3D({ player, follow, cast, lights, input });
   const storyMail=new StoryMail({world,player,cast,follow,audio});
+  const shopScenes=new ShopScenes({world,player,cast,follow,audio});
   const props = new Props({ root: res.root, scene: world.scene });
   // 草地（R4）
   let grass = null;
@@ -272,9 +274,10 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     roomCue=cue;
     if(world.storyStage){world.storyStage.enter(cue);return;}
     const generation=roomGeneration;
-    roomRequest??=import('./weigh_room.js').then(async({createWeighRoom})=>{
-      const room=createWeighRoom(world);await room.ready;return room;
-    });
+    const factory=cue.startsWith('arrival/')
+      ?()=>import('./arrival_room.js').then(m=>m.createPrologue(world))
+      :()=>import('./weigh_room.js').then(m=>m.createWeighRoom(world));
+    roomRequest??=factory().then(async room=>{await room.ready;return room;});
     return roomRequest.then(room=>{
       if(generation!==roomGeneration||!roomCue)return;
       const firstFrame=world.storyStage!==room;
@@ -289,13 +292,20 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   }
   engine.addListener('line',(line,node)=>{
     storyMail.line(line,node);
+    shopScenes.line(line,node);
     if(world.storyStage&&line[2]?.beat)world.storyStage.enter(line[2].beat);
-    world.storyStage?.line(line[0],line[1]);
+    world.storyStage?.line(line[0],line[1],node.say?.indexOf(line));
   });
   ui.onReset(leaveWeighRoom);
+  ui.onReset(()=>night.leave());
   ui.onReset(()=>storyMail.leave());
+  ui.onReset(()=>shopScenes.leave());
   engine.setNodeListener((node,scene) => {
+    night.enterNode(node,scene);
+    const stage=shopScenes.enter(node,scene);
     storyMail.enter(node,scene);
+    if(scene.id==='s01_dawn')return showWeighRoom('arrival/'+Object.keys(scene.nodes).find(k=>scene.nodes[k]===node));
+    if(stage)return stage;
     const fx = node.fx3d;
     if(fx?.weigh)return showWeighRoom(fx.weigh);
     leaveWeighRoom();
@@ -355,6 +365,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     if (look.dx || look.dy) follow.addLook(look.dx, look.dy);
     if(leisure?.active){leisure.net.pose.reset();leisure.mail.pose.reset();leisure.mail.performance.restore();leisure.kite.resetPoses();leisure.beacon.pose.reset();}
     if(storyMail.actor)storyMail.restore();
+    if(shopScenes.active)shopScenes.restore();
     cast.update(dt, player.position, world.camera, !!follow.shot);
     const move = sw.autoMove || input.move; // 辅助模式自动走
     const colliders = map.colliders.concat(cast.colliders());
@@ -362,6 +373,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
       player.update(dt, move, sw.autoMove ? false : input.runAmount, follow.yaw, colliders);
     }
     if(storyMail.actor)storyMail.frame(dt);
+    if(shopScenes.active)shopScenes.frame(dt);
     // 屋顶：玩家在屋里、镜头却在屋顶上方或屋外时才藏起来；镜头也在屋里时保留（看得到天花板）
     let inside = false,roomOnCamera=false;
     const cam = world.camera.position;
@@ -392,7 +404,8 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     }
     weather.update(dt);
     worksSmoke?.(dt,lighting.cur.sunI);
-    lights.update(dt,world.foundry&&inside?lighting.cur.sunI*lighting.cur.gi:0,inside);
+      night.update();
+      lights.update(dt,world.foundry&&inside?lighting.cur.sunI*lighting.cur.gi:0,inside);
     const roamMood=leisure?.active?lighting.name:null;
     harbourNight?.update(dt,roamMood,player.position,inside);
     harbourBeacon?.update(dt,roamMood,world.camera);
@@ -508,6 +521,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     lighting.fogScale = 1;
     sw.enterScene(scene, opts);
     lights.applyScene(scene, opts.mood);
+    if(scene.id==='s08_night')night.enterNode(scene.nodes[opts.nodeId||scene.start],scene);
     const opening=scene.nodes[opts.nodeId||scene.start]?.fx3d?.weigh;
     if(opening)showWeighRoom(opening);
   });

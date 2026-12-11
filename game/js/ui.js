@@ -14,12 +14,14 @@ const DARK_MOODS = new Set(['dusk', 'storm', 'night']);
 let currentLine=null;
 let frontBg = 'A';
 let callbacks = {};
+let refreshMenu;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function init(cb) {
   callbacks = cb || {};
   $('#app').addEventListener('click', onTap);
+  $('#skipVoice').onclick=e=>{e.stopPropagation();if(!isMenuOpen())currentLine?.skip();};
   $('#hud3d')?.addEventListener('click',e=>{if(currentLine?.waitingGesture())onTap(e);});
   document.addEventListener('visibilitychange',syncLinePause);
   document.addEventListener('keydown', (e) => {
@@ -108,7 +110,7 @@ export function say(who, rawText, { waitTap = true } = {}) {
   currentLine?.cancel();
   const voice = voiceOf(who, rawText);
   const listen=audio.canSpeak()&&voice!==null;
-  const firstGesture=waitTap&&!audio.unlocked&&audio.enabled()&&voice!==null;
+  const firstGesture=!audio.unlocked&&audio.enabled()&&voice!==null;
   sayHooks.forEach((fn) => fn(who,listen&&voice ? voice.ms/1000 : null));
   const text = fill(rawText);
   const name = speakerName(who);
@@ -131,14 +133,15 @@ export function say(who, rawText, { waitTap = true } = {}) {
     let sound=listen?(voice?'voiced':'index'):firstGesture?'gesture':'silent',written=false,timer=null,i=0;
     const reveal=()=>{
       written=true;clearInterval(timer);textEl.textContent=text;
-      box.classList.toggle('done',waitTap||sound==='voiced');
+      box.classList.toggle('done',waitTap&&sound==='silent');
     };
     const finish=()=>{
       if(currentLine!==line)return;
       line.cancel();resolve();
     };
     const line={
-      cancel(){currentLine=null;clearInterval(timer);audio.stopVoice();},
+      cancel(){currentLine=null;clearInterval(timer);$('#skipVoice').hidden=true;audio.stopVoice();},
+      skip(){if(sound==='voiced'){reveal();finish();}},
       waitingGesture(){return sound==='gesture';},
       check(){
         if(document.hidden||isMenuOpen())return;
@@ -148,13 +151,14 @@ export function say(who, rawText, { waitTap = true } = {}) {
       tap(){
         if(sound==='gesture'){
           // A direct link can arrive before the browser has a trusted input.
-          // Use the first tap for the line currently visible; a second can skip.
+          // Unlock the current line before interpreting reading gestures.
           sound='activating';reveal();
           const unlocked=audio.activateSpeech();
           Promise.all([unlocked,voiceReady()]).then(([ok])=>startSpeech(ok&&voiceOf(who,rawText)));
           return;
         }
-        if(sound==='voiced'||written){reveal();finish();}
+        if(['voiced','activating','index'].includes(sound)){reveal();return;}
+        if(written){reveal();finish();}
         else{reveal();line.check();}
       }
     };
@@ -165,9 +169,12 @@ export function say(who, rawText, { waitTap = true } = {}) {
         sound='silent';line.check();return;
       }
       sound='voiced';
+      $('#skipVoice').hidden=false;
       playVoice(clip,who,reason=>{
         if(currentLine!==line)return;
         sound=reason==='ended'?'ended':'silent';
+        $('#skipVoice').hidden=true;
+        if(written)reveal();
         line.check();
       });
     };
@@ -317,11 +324,12 @@ function buildMenu() {
   const refresh = () => {
     speed.textContent = `文字速度：${SPEED_LABELS[state.getSetting('textSpeed')] || '中'}`;
     assist.textContent = `辅助模式：${state.getSetting('assist') ? '开' : '关'}`;
-    mode.textContent = `3D 模式（测试中）：${state.getSetting('mode') === '3d' ? '开' : '关'}`;
+    mode.textContent = `画面模式 · ${state.getSetting('mode') === '3d' ? '3D 场景' : '文字'}`;
     shake.textContent = `镜头晃动：${state.getSetting('shake') === false ? '关' : '开'}`;
     shake.hidden = state.getSetting('mode') !== '3d';
     sound.textContent = `声音：${state.getSetting('sound') === false ? '关' : '开'}`;
   };
+  refreshMenu=refresh;
   sound.onclick = (e) => {
     e.stopPropagation();
     const on = state.getSetting('sound') === false;
@@ -366,6 +374,7 @@ function buildMenu() {
 
 export function openMenu() {
   if (isTitleOpen()) return;
+  refreshMenu?.();
   const explore=$('#menuExplore'), action=callbacks.exploreMenu?.();
   explore.hidden=!action;
   if(action){explore.textContent=action.label;explore.onclick=()=>{closeMenu();action.run();};}
@@ -402,9 +411,7 @@ export function showTitle({ title, subtitle, dawn, hasSave, onStart, onContinue,
 
   if (hasSave) {
     add('继续', 'title-btn primary', onContinue);
-    const again = makeButton('', 'title-btn');
-    armed(again, '重新开始', '再点一次，从头开始', onStart);
-    btns.append(again);
+    add('重新开始', 'title-btn', onStart);
   } else {
     add('开始', 'title-btn primary', onStart);
   }

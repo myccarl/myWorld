@@ -101,7 +101,10 @@ function onModeChange() {
   }
   const playing = document.querySelector('#title').hidden;
   try { if (playing && state.hasSave()) sessionStorage.setItem(AUTO_CONTINUE, '1'); } catch { /* 忽略 */ }
-  location.reload();
+  const url=new URL(location.href);
+  if(url.searchParams.has('mode')){
+    url.searchParams.delete('mode');location.replace(url);
+  }else location.reload();
 }
 
 async function presentWorld(){
@@ -127,7 +130,7 @@ async function start3d() {
   } catch (e) {
     console.error('[3D] 启动失败，改用文字模式', e);
     document.body.classList.remove('mode-3d');
-    state.setSetting('mode', 'text');
+    state.setSessionMode('text');
     world3d = null;status.hidden=true;
     setTimeout(() => ui.toast('3D 模式没能启动，已改用文字模式'), 300);
   } finally {
@@ -141,7 +144,8 @@ async function boot() {
   const excerpt = !RELEASE && params.get('excerpt') === 'greylock';
   const configKey = getConfigKey() || 'default';
   const mailPreview = !RELEASE && params.has('explore') && params.get('outing')==='letter' && params.get('preview')==='mail';
-  const slot = mailPreview ? ':old-street-letter' : excerpt ? ':greylock-excerpt' : '';
+  const review = !RELEASE && params.get('preview')==='story-review';
+  const slot = mailPreview ? ':old-street-letter' : excerpt ? ':greylock-excerpt' : review ? ':story-review' : '';
   state.init(configKey+slot);
   document.title = meta.title;
 
@@ -152,7 +156,7 @@ async function boot() {
   //   ?debug                        3D 模式下在左下角显示帧率
   try {
     const m = params.get('mode');
-    if (m === '3d' || m === 'text') state.setSetting('mode', m);
+    if (m === '3d' || m === 'text') state.setSessionMode(m);
     const q = params.get('quality');
     if (['high', 'medium', 'low'].includes(q)) localStorage.setItem('fengting:quality', q);
   } catch { /* 忽略 */ }

@@ -17,6 +17,10 @@ export const playerVariants = {
 };
 
 export default {
+  elsie: {
+    speaker:'埃尔西',kind:'human',height:1.65,model:'characters/rb_female_14.glb',
+    colors:{top:0x743c39,skin:0xe0bda8,hair:0x443026},defer:true
+  },
   hero: {
     speaker: 'hero',
     kind: 'human',

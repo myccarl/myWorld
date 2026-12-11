@@ -5,7 +5,7 @@
 // 杂货店里反复出现的选项
 const shopChoices = [
   { text: '借收货簿和复写纸，留一份底账。', if: ['got_parts'], ifNot: ['brum_copy'], goto: 'copy_book' },
-  { text: '我要一卷铜线，一个保险丝。', ifNot: ['got_parts'], goto: 'buy1' },
+  { text: '把丹的扣薪条同收货簿对一对。', ifNot: ['got_parts'], goto: 'buy1' },
   { text: '门口那几个箱子，要帮您搬进去吗？', ifNot: ['kind_boxes'], goto: 'boxes' },
   { text: '这收音机声音挺好。', ifNot: ['radio_talked'], goto: 'radio1' },
   { text: '玛莎太太，邮递员让我捎来一封信。', if: ['carry_letter'], ifNot: ['side_letter'], goto: 'gletter1' },
@@ -27,13 +27,14 @@ export default {
       { text: '煤栈的风吹来，带着湿麻绳的气味。远处，码头上那座铁架子还歪着。' }
     ]
   },
-  // 3D：谁在哪。他买完零件后才出现在街口，靠着电线杆等你
+  // got_parts 是旧存档已有的进度键；现在表示已核实丹的签收记录。
   cast: {
+    elsie: [{ at: 'npc_granny_shop', offset: [-.97,0,-.47], anim: 'idle' }],
     granny: [{ at: 'npc_granny_shop', anim: 'idle', face: 'player' }],
     cat: [{ at: 'npc_cat_street', wander: 3 }],
     hero: [
       { if: ['got_parts'], at: 'npc_hero_street_end', anim: 'lean', face: 'player' },
-      // 买零件之前：他在拖船道草坡上给小孩修风筝（S0 撞见他）。被撞见以后，他自己走去杂货店
+      // 对账之前，他在拖船道草坡上给小孩修风筝。被撞见以后，他自己走去杂货店。
       { ifNot: ['got_parts', 'saw_hero_kite'], at: 'sit_bench_beach', offset: [-8.2, 0, -2.7], anim: 'crouch' }
     ],
     // 镇上的人（S0 居民支线）
@@ -42,7 +43,7 @@ export default {
       { ifNot: ['kite_fixed'], at: 'sit_bench_beach', offset: [-9, 0, -2], anim: 'idle', face: 'player' }, // 等人修风筝
       { at: 'sit_bench_beach', offset: [-9, 0, -2], wander: 5, moveAnim: 'run', speed: 2.2 }
     ],
-    postman: [{ path: ['spawn_town', 'npc_granny_shop'], wait: 4, anim: 'idle' }]
+    postman: [{ path: ['spawn_town', 'npc_granny_shop'], offset:[.35,0,1.26], wait: 4, anim: 'idle' }]
   },
   start: 'n1',
   nodes: {
@@ -61,13 +62,13 @@ export default {
       hub: true,
       // 现在想做的事（3D 左上角、笔记本顶部）
       goal: [
-        { ifNot: ['got_parts'], text: '去杂货店买铜线和保险丝' },
-        { if: ['got_parts'], text: '带着零件去街口找他' }
+        { ifNot: ['got_parts'], text: '去玛莎杂货店见妹妹，查丹缺勤那天的签名' },
+        { if: ['got_parts'], text: '带着核过的扣薪条去街口碰头' }
       ],
-      say: [['narr', '要买铜线和保险丝。杂货店在街角，门口挂着风铃。']],
+      say: [['narr', '条子上写着「丹·沃德，周六晚班缺勤」。隔街那家店门一开，埃尔西抬头看了一眼。']],
       backSay: [['narr', '旧街上，风一阵一阵地吹。']],
       choices: [
-        { text: '带着零件去街口找他', if: ['got_parts'], goto: 'leave', zone: 'zone_street_end' } // 3D：走到街口就触发
+        { text: '带着核过的扣薪条去街口碰头', if: ['got_parts'], goto: 'leave', zone: 'zone_street_end' }
       ]
     },
 
@@ -146,12 +147,17 @@ export default {
     // ================= 杂货店 =================
     shop: {
       say: [
-        ["narr", "门帘后，埃尔西给你拉来一把椅子。椅背用棉绳捆过，是你们小时候抢过的那把。你伸手去扶账本，她先一步把它收进了抽屉。"],
-        ["埃尔西", "椅子是给你的。账给我管。你可以坐着听。"],
-        ["玛莎太太", "我腾点地方给你们。要喝茶就自己倒，茶壶烫。"],
-        ["narr", "收音机里正放{radioSong}。你坐下，两个人隔着空柜面听了半首。"]
+        ["narr", "埃尔西给你拉来一把椅子。椅背用棉绳捆过，是你们小时候抢过的那把。你伸手去扶账本，她先一步把它收进了抽屉。", { ifNot: ['got_parts'] }],
+        ["埃尔西", "椅子是给你的。账给我管。你可以坐着听。", { ifNot: ['got_parts'] }],
+        ["玛莎太太", "我腾点地方给你们。要喝茶就自己倒，茶壶烫。", { ifNot: ['got_parts'] }],
+        ["narr", "收音机里正放{radioSong}。你坐下。她把杯柄转到你惯用的那边。歌唱到第二遍，你们谁也还没碰茶。", { ifNot: ['got_parts'] }],
+        ['玛莎太太', '还要点什么？', { if: ['got_parts'] }]
       ],
-      choices: shopChoices
+      choices: [
+        { text: '那天你按住了我的笔。我还是签了。对不住。', ifNot: ['got_parts'], goto: 'buy1', set: { brum_reunion_apology: true } },
+        { text: '这些年，你一个人怎么过的？我想听。', ifNot: ['got_parts'], goto: 'buy1', set: { brum_reunion_listen: true } },
+        ...shopChoices.filter(c=>c.goto!=='buy1').map(c=>({...c,if:[...new Set(['got_parts',...(c.if||[])])]}))
+      ]
     },
     copy_book: {
       set: { brum_copy: true },
@@ -166,12 +172,15 @@ export default {
       choices: shopChoices
     },
 
-    // ---- 买零件；他顺手借走背包 ----
+    // ---- 旧节点名保留。查一名工人的在场凭证；整本副账仍须玩家另行抄取。 ----
     buy1: {
       sfx: 'click', // 声音：泵房"咔哒"
       set: { clue_freezer: true },
       say: [
-        ["玛莎太太", "铜线拿去。保险丝我得翻一翻，别付钱，你妹妹上礼拜付过了。"],
+        ['埃尔西', '我在车站等过你一句。那天你上了车，连头都没回。今天我听见了。', { if: ['brum_reunion_apology'] }],
+        ['埃尔西', '头一年，每逢星期六，我多摆一只杯子。后来忙得顾不上了。今天这只是刚洗的。', { if: ['brum_reunion_listen'] }],
+        ['narr', '她喝了第一口茶，才拉开抽屉，让你把丹的扣薪条贴在周六那页旁边。'],
+        ['玛莎太太', '这笔煤是我收的。丹卸的最后一筐，手没擦就签了字，你看那个黑指印。'],
         ["narr", "后巷的排水泵发动，店灯一暗。埃尔西在本子上点了一个小点。收音机先嗡了一声，接着你听见计时铃少敲一记。"],
         ["埃尔西", "我这儿是二点零七。维克托的钟会把整分钟吃掉，最后总有人连一小时也拿不到。"]
       ],
@@ -180,8 +189,8 @@ export default {
     buy2: {
       say: [
         ['narr', '风铃响了一下。是他。'],
-        ['hero', '零件找着了？'],
-        ['me', '铜线有了。保险丝玛莎太太在找。'],
+        ['hero', '周六那一行，有他的名字吗？'],
+        ['me', '有。丹在这儿签了字，秤房却记他没到。'],
         ['narr', '他的目光落在你肩上那条背带上。'],
         ['hero', '包借我一下。']
       ],
@@ -194,15 +203,15 @@ export default {
       say: [
         ['hero', '看一眼。'],
         ['narr', '他拎着你的包出了门，拐进了隔壁的五金铺。'],
-        ['narr', '你站在柜台前，听收音机里的歌放完一首，又换了一首。']
+        ['narr', '你留在柜台。埃尔西念一遍日期和工号，你逐个写在扣薪条背面。']
       ],
       next: 'buy4'
     },
     buy4: {
       set: { got_parts: true, strap_fixed: true, kite_fixed: true }, // 他来杂货店之前，顺路把风筝修好了
       say: [
-        ["玛莎太太", "保险丝找着了，你们一共欠我半杯茶的钱。"],
-        ["narr", "{heroName}把背包放回椅背，带着零件去了街口。埃尔西终于取出收货簿，摊开在她那一边。"],
+        ['玛莎太太', '谁要问这个指印哪来的，你叫他来找我。那筐底下还漏了我一地煤。'],
+        ["narr", "{heroName}把背包放回椅背，先去街口等你。埃尔西捏着收货簿的页角，往前翻了四年。"],
         ["埃尔西", "你走以后，每逢星期六，我先从工钱里给那些人家垫一份煤和面包，再买自己的晚饭。垫了四年。我能让他们吃上饭；那二十七份工资，维克托一份都没补。"],
         ["埃尔西", "你要副本，我来念，你自己抄。账本留在我手里。"]
       ],
@@ -436,7 +445,7 @@ export default {
         ['劳森', '劳森，探长。欢迎回家。灰闸最近不太平，你别让它更不太平。'],
         ['劳森', '面包铺那块牌子挺亮。我路过，看见了。', { if: ['brum_claimed'] }],
         ['narr', '他把报纸夹在胳膊底下，走了。'],
-        ['narr', '他靠在街口的电线杆上，手里转着那卷铜线。'],
+        ['narr', '修铃的人靠在电线杆上，给你让出一块能把纸摊平的地方。'],
         ['hero', '逛完了？']
       ],
       choices: [

@@ -58,6 +58,7 @@ export class StoryMail {
     if(!this.actor)return;
     const index=node.say.indexOf(line);
     if(index>=0)this.lineIndex=index;
+    if(this.node==='gletter2'&&index===3)this.transferTime=0;
     this.who=line[0];
   }
 
@@ -101,7 +102,7 @@ export class StoryMail {
     const time=post?Math.max(this.transferTime,i>0?2.05:0):
       returned?this.transferTime:Math.max(this.transferTime,i>=2?2.5:0);
     if(underRadio){
-      paper.position.copy(this.wireless.position).add(new T.Vector3(-.135,.007,-.079));
+      paper.position.copy(this.wireless.position).add(new T.Vector3(-.135,.007,-.079-.23*(1-smooth(time,0,1.28))));
       paper.rotation.set(-Math.PI/2,0,-.21);
     }else{
       this.mid.copy(p.position).lerp(a.ch.object.position,.5);

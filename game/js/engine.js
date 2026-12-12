@@ -239,6 +239,8 @@ async function runSystem(node) {
   ui.setNotebookVisible(false); // 系统运行时不能翻笔记本（风暴里翻笔记本，浪不会停）
   try {
     const c = ctx();
+    // Nested notebook and silence lines use the same path as node.say in 3D.
+    if (linePerformer) c.playLine = line => playLine(line, node, true);
     const fallback = () => (mod ? mod.run(node, c) : node.done);
     const result = ov ? await ov(node, c, fallback) : await fallback();
     return typeof result === 'string' && result ? result : node.done;

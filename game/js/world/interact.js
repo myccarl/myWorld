@@ -160,7 +160,7 @@ export class StoryWorld {
       bar.hidden = !bar.children.length;
 
       // 左上角：hub 的提示 + 现在想做的事
-      this.setCaption(this.ui.currentText(), info.goal);
+      this.setCaption(document.querySelector('#textbox')?.hidden ? '' : this.ui.currentText(), info.goal);
       this.ui.hideText();
 
       this.roam = { anchored, zoned, resolve, near: null };

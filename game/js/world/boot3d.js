@@ -297,11 +297,13 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     if(world.storyStage&&line[2]?.beat)world.storyStage.enter(line[2].beat);
     world.storyStage?.line(line[0],line[1],node.say?.indexOf(line));
   });
+  const workshop = setupNarration({ world, player, cast, follow, ui, engine, storyMail, shopScenes, props });
   ui.onReset(leaveWeighRoom);
   ui.onReset(()=>night.leave());
   ui.onReset(()=>storyMail.leave());
   ui.onReset(()=>shopScenes.leave());
   engine.setNodeListener((node,scene) => {
+    workshop.leave();
     night.enterNode(node,scene);
     const stage=shopScenes.enter(node,scene);
     storyMail.enter(node,scene);
@@ -374,9 +376,9 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     if (!leisure?.update(dt, colliders, look)) {
       player.update(dt, move, sw.autoMove ? false : input.runAmount, follow.yaw, colliders);
     }
-    workshop.frame(dt);
     if(storyMail.actor)storyMail.frame(dt);
     if(shopScenes.active)shopScenes.frame(dt);
+    workshop.frame(dt);
     // 屋顶：玩家在屋里、镜头却在屋顶上方或屋外时才藏起来；镜头也在屋里时保留（看得到天花板）
     let inside = false,roomOnCamera=false;
     const cam = world.camera.position;
@@ -666,7 +668,6 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     }
     return presentation;
   };
-  const workshop = setupNarration({ world, player, cast, follow, ui, engine });
   window.__world3d = { rocksReady, ocean, grass, trees, world, player, follow, input, map, sw, lighting, cast, weather, storm, lights, night, props }; // 调试用
   return sw;
 }

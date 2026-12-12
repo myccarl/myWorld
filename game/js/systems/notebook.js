@@ -138,11 +138,14 @@ function matches(rule, picked) {
   return true;
 }
 
-async function sayLines(ui, lines) {
-  for (const [who, text] of lines || []) await ui.say(who, text);
+async function sayLines({ ui, playLine }, lines) {
+  for (const line of lines || []) {
+    if (playLine) await playLine(line);
+    else await ui.say(line[0], line[1]);
+  }
 }
 
-export async function run(node, { ui }) {
+export async function run(node, ctx) {
   while (true) {
     const hintsGiven = state.getFlag('notebook_hints') || 0;
     const hintsLeft = (node.hints || []).length - hintsGiven;
@@ -152,22 +155,22 @@ export async function run(node, { ui }) {
 
     if (result.action === 'hint') {
       state.setFlags({ notebook_hints: hintsGiven + 1 });
-      await sayLines(ui, node.hints[hintsGiven]);
+      await sayLines(ctx, node.hints[hintsGiven]);
       continue;
     }
 
     const wrong = state.getFlag('notebook_wrong') || 0;
     if (wrong > 0) state.setFlags({ kind_persist: true });
-    await sayLines(ui, node.trying);
+    await sayLines(ctx, node.trying);
 
     const rule = (node.rules || []).find((r) => matches(r, result.picked));
     if (rule && rule.correct) {
-      await sayLines(ui, rule.say);
+      await sayLines(ctx, rule.say);
       return node.done;
     }
     state.setFlags({ notebook_wrong: wrong + 1 });
     const fallback = node.fallback || [];
     const lines = rule ? rule.say : fallback[wrong % Math.max(fallback.length, 1)];
-    await sayLines(ui, lines);
+    await sayLines(ctx, lines);
   }
 }

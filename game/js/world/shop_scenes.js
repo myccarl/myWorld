@@ -57,7 +57,7 @@ export class ShopScenes{
   }
   line(line,node){
     if(!this.active)return;
-    const i=node.say?.indexOf(line);if(i>=0)this.idx=i;this.who=line[0];
+    const i=node.say?.indexOf(line);if(i>=0)this.idx=i;this.who=line[0];this.elapsed=0;
     if(this.kind==='workshop'&&i===node.say.length-1){this.kind='doorstep';this.stage='';this.frameKey='';}
   }
   restore(){this.face.restore();this.ik.reset();}
@@ -135,12 +135,13 @@ export class ShopScenes{
     this.follow.setShot(best,mid);cam.position.copy(best);this.follow.shotLook.copy(mid);this.shot=this.follow.shot;
   }
   frame(dt){
+    this.elapsed=(this.elapsed||0)+dt;
     const p=this.player,elsie=this.cast.actors.get('elsie'),alf=this.cast.actors.get('hero');
     const arrangeKey=this.kind+'/'+this.id+(this.id==='shop'&&this.idx>=3?' seated':'');
     if(this.stage!==arrangeKey){this.stage=arrangeKey;this.arrange();this.frameKey='';}
     let other=this.kind==='workshop'?alf:elsie;
     if(this.kind==='shop'&&this.who==='玛莎太太')other=this.cast.actors.get('granny');
-    if(this.kind==='shop'&&this.who==='hero'&&alf?.entry)other=alf;
+    if(this.kind==='shop'&&(this.who==='hero'||this.id==='buy2'&&this.idx===0)&&alf?.entry)other=alf;
     headPoint(p.ch,this.a);
     if(other?.entry)headPoint(other.ch,this.b);
     else{this.b.copy(this.cast.anchorPos('npc_hero_desk').p);this.b.y+=.94;}
@@ -150,7 +151,9 @@ export class ShopScenes{
     if(other?.entry&&this.kind!=='workshop')this.face.apply(other.ch,{role:'player',dt,listener:this.a,warmth:this.id==='sister'?.3:.06,opening:this.who===other.def.speaker?voice:0});
     this.face.apply(p.ch,{role:'player',dt,listener:this.b,opening:this.who==='me'?voice:0});
     if(this.id==='shop'&&this.idx===0&&elsie?.entry){
-      const c=this.chairs[0];c.getWorldPosition(this.target);this.target.y+=.78;
+      const c=this.chairs[0];
+      c.position.copy(p.position);c.translateZ(.34+.29*(1-T.MathUtils.smoothstep(this.elapsed,0,1.35)));
+      c.getWorldPosition(this.target);this.target.y+=.78;
       this.pole.copy(elsie.ch.object.position);this.pole.y+=.97;this.pole.z-=.3;
       this.ik.bind(elsie.ch);if(this.ik.bones.hand_r)this.ik.solve('r',false,this.target,this.pole);
     }

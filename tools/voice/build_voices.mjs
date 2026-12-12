@@ -212,6 +212,13 @@ async function storyWork(section, narrationOnly, narrator) {
     if(node&&typeof node==='object')Object.values(node).forEach(visit);
   }
   const first=groups.indexOf(section)*3;
+  // The engine demo is intentionally absent from the playable chapter list.
+  if(first===0){
+    const {default:demo}=await import('../../game/story/s00_demo.js');
+    for(const node of Object.values(demo.nodes)){
+      for(const line of [...(node.say||[]), ...(node.backSay||[])])if(line[0]==='narr')visit(line);
+    }
+  }
   for(const scene of scenes.slice(first,first+3))visit(scene.nodes);
   if(!narrationOnly)for(const id of Object.keys(takes))if(!used.has(id))throw Error('Unmatched translation: '+id);
   return work;

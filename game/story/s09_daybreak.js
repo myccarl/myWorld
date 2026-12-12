@@ -18,14 +18,14 @@ export default {
   nodes: {
     n1: {
       say: [
-        ["narr", "六月二十日，又一个发薪日。你照着那张路图走了一个星期，如今不用伸脚试，也知道秤房门外的路沿有多高。", { if: ['lost_left_eye'] }],
-        ["narr", "六月二十日，又一个发薪日。旧街上还是有人绕开你走，但米勒太太今早隔着街朝你点了点头。", { if: ['brum_killed'] }],
-        ["narr", "六月二十日，又一个发薪日。{heroName}的右手拆了线。这一个星期，他每天早上试着拧一颗螺丝，拧得很慢。", { if: ['brum_hero_hand'] }],
-        ["narr", "六月二十日，又一个发薪日。", { ifNot: ['lost_left_eye', 'brum_killed', 'brum_hero_hand'] }],
-        ["narr", "{heroName}趴在修理台上睡着了。他给你留了一封信，写的是「{callName}」。你把它收到上衣右袋，先去赴与埃尔西的约。", { ifNot: ['brum_v_killed'] }],
-        ["narr", "修理台前没有人。打字机上压着一封信，写的是「{callName}」。警署的人说，他天一亮就去了，说维克托是他推下去的。", { if: ['brum_v_killed'] }],
-        ["narr", "你把信收到上衣右袋，先去赴与埃尔西的约。", { if: ['brum_v_killed'] }],
-        ["narr", "太阳升到计时楼上。她在旧街店门口等着你。"]
+        ["narr", "六月二十日，又一个发薪日。你照着那张路图走了一个星期，如今不用伸脚试，也知道秤房门外的路沿有多高。", { if: ['lost_left_eye'], vo: true }],
+        ["narr", "六月二十日，又一个发薪日。旧街上还是有人绕开你走，但米勒太太今早隔着街朝你点了点头。", { if: ['brum_killed'], vo: true }],
+        ["narr", "六月二十日，又一个发薪日。{heroName}的右手拆了线。这一个星期，他每天早上试着拧一颗螺丝，拧得很慢。", { if: ['brum_hero_hand'], act: { who: 'player', do: 'screw', shot: 'hands' }, vo: true }],
+        ["narr", "六月二十日，又一个发薪日。", { ifNot: ['lost_left_eye', 'brum_killed', 'brum_hero_hand'], cut: true }],
+        ["narr", "{heroName}趴在修理台上睡着了。他给你留了一封信，写的是「{callName}」。你把它收到上衣右袋，先去赴与埃尔西的约。", { ifNot: ['brum_v_killed'], act: 'staged', duration: 1.8, vo: true }],
+        ["narr", "修理台前没有人。打字机上压着一封信，写的是「{callName}」。警署的人说，他天一亮就去了，说维克托是他推下去的。", { if: ['brum_v_killed'], act: 'staged', duration: 1.8, vo: true }],
+        ["narr", "你把信收到上衣右袋，先去赴与埃尔西的约。", { if: ['brum_v_killed'], act: { who: 'player', do: 'pocketLetter', shot: 'hands' }, vo: true }],
+        ["narr", "太阳升到计时楼上。她在旧街店门口等着你。", { act: 'staged', duration: 1.6 }]
       ],
       choices: [
         { text: '读一读刚送来的工价处更正栏', if: ['brum_published'], goto: 'end_public' },
@@ -36,49 +36,49 @@ export default {
     },
     end_public: {
       say: [
-        ['narr', '更正压在报摊最上头：维克托经手那笔工钱，你签过未经核对的收条。七年前替你写「卷逃」的人，今天也得照字号排出这两句。'],
-        ['narr', '等钱的人却还得等。他们把原件留作听证证物，玛莎给赊账的柜子添了一层格子。'],
+        ['narr', '更正压在报摊最上头：维克托经手那笔工钱，你签过未经核对的收条。七年前替你写「卷逃」的人，今天也得照字号排出这两句。', { act: { who: 'player', do: 'correction', shot: 'hands' }, vo: true }],
+        ['narr', '等钱的人却还得等。他们把原件留作听证证物，玛莎给赊账的柜子添了一层格子。', { vo: true }],
         ['埃尔西', '字印出来了。我替人垫出去的四年，不会从报缝里掉回来。'],
         ['me', '星期五我来守店。你去过自己的下午。']
       ], next: 'sister'
     },
     end_pay: {
       say: [
-        ['narr', '拖轮的尾款送到。埃尔西当着二十七个人的面，把最后一只装足的钱袋推到桌沿。最后来取的人还带着那张从鸟笼底下揭出来的收条。'],
-        ['narr', '告示栏上没给你登更正。路过的小孩认出了你的姓，大人把他拉走。你转过头，想解释，最后还是先替老人把钱数准。'],
+        ['narr', '拖轮的尾款送到。埃尔西当着二十七个人的面，把最后一只装足的钱袋推到桌沿。最后来取的人还带着那张从鸟笼底下揭出来的收条。', { act: { who: 'player', do: 'lastPay', shot: 'hands' }, vo: true }],
+        ['narr', '告示栏上没给你登更正。路过的小孩认出了你的姓，大人把他拉走。你转过头，想解释，最后还是先替老人把钱数准。', { act: { who: 'player', do: 'coins', shot: 'hands' }, vo: true }],
         ['埃尔西', '他下星期可以买得起煤了。这件事是真的。']
       ], next: 'sister'
     },
     end_seat: {
       say: [
-        ['narr', '维克托那块黄铜名牌被卸下来。你的合伙股仍抵押在柜里，清偿期还有十一个星期。第一个上门的人把一张空收条放在你面前，等你照旧签。'],
+        ['narr', '维克托那块黄铜名牌被卸下来。你的合伙股仍抵押在柜里，清偿期还有十一个星期。第一个上门的人把一张空收条放在你面前，等你照旧签。', { act: { who: 'player', do: 'receipt', shot: 'hands' }, vo: true }],
         ['me', '把数写满再来。这一联你自己带走。'],
         ['埃尔西', '当班的人先拿钥匙。轮到你，我再交给你。'],
-        ['narr', '你把印放在众人看得见的地方，亲手擦掉桌沿下维克托给自己留的那个小勾。']
+        ['narr', '你把印放在众人看得见的地方，亲手擦掉桌沿下维克托给自己留的那个小勾。', { act: { who: 'player', do: 'stamp', shot: 'hands' } }]
       ], next: 'sister'
     },
     end_legacy: {
-      say: [['narr', '复核会把二十七个工号重新挂上墙，下一回发薪还要当面核对。埃尔西把欠下的几栏保留在账上。']], next: 'sister'
+      say: [['narr', '复核会把二十七个工号重新挂上墙，下一回发薪还要当面核对。埃尔西把欠下的几栏保留在账上。', { vo: true }]], next: 'sister'
     },
     sister: {
       say: [
-        ['narr', '散了人，埃尔西又给你拉来那把椅子。这次她先挪走你左手边的煤筐，给你留足转身的地方。', { if: ['lost_left_eye'] }],
-        ['narr', '散了人，埃尔西又给你拉来那把椅子。这一回，她自己也坐下了。', { ifNot: ['lost_left_eye'] }],
+        ['narr', '散了人，埃尔西又给你拉来那把椅子。这次她先挪走你左手边的煤筐，给你留足转身的地方。', { if: ['lost_left_eye'], act: 'staged', duration: 1.8, vo: true }],
+        ['narr', '散了人，埃尔西又给你拉来那把椅子。这一回，她自己也坐下了。', { ifNot: ['lost_left_eye'], act: 'staged', duration: 1.8 }],
         ['me', '那天你叫我看底联，我还嫌你当着人不给我脸。对不起。'],
         ['埃尔西', '嗯。我听见了。'],
-        ['narr', '她把钥匙放进口袋，账本合上。给你斟茶时，杯子仍放在右边，底下垫着餐巾。你说「礼拜五」，那个音还是带着漏风的轻响。她听懂了。', { if: ['lost_left_eye'] }],
-        ['narr', '她把钥匙放进口袋，账本合上，给你斟了茶。你说「礼拜五」。她听懂了。', { ifNot: ['lost_left_eye'] }],
+        ['narr', '她把钥匙放进口袋，账本合上。给你斟茶时，杯子仍放在右边，底下垫着餐巾。你说「礼拜五」，那个音还是带着漏风的轻响。她听懂了。', { if: ['lost_left_eye'], act: { who: 'player', do: 'tea', shot: 'hands' }, vo: true }],
+        ['narr', '她把钥匙放进口袋，账本合上，给你斟了茶。你说「礼拜五」。她听懂了。', { ifNot: ['lost_left_eye'], act: { who: 'player', do: 'tea', shot: 'hands' }, vo: true }],
         ['埃尔西', '下礼拜你来，椅子还给你留着。']
       ], next: 'district'
     },
     district: {
       say: [
-        ['narr', '秤房的大秤又挂上了霍尔家的砝码。运务社的空招牌，被埃尔西钉成了运输行的门牌。'],
-        ['narr', '你走在旧街上。有人叫你的名字，也有人还是绕着走。账清了，人还在。', { ifNot: ['brum_v_killed'] }],
-        ['narr', '每个礼拜五，你在报摊买一份《邮报》。劳森在第三版里夹着他想知道的事，你在第三版里夹着你愿意告诉他的事。', { if: ['brum_v_police'] }],
-        ['narr', '灰闸很安静。安静得像一笔还没算完的账。', { if: ['brum_v_police'] }],
-        ['narr', '运河上的驳船现在都挂霍尔家的秤砣牌。收账的人见了你，先摘帽子。劳森每个月来喝一杯，从来不问维克托的事。', { if: ['brum_v_killed'] }],
-        ['narr', '修理间的灯，再没在夜里亮过。', { if: ['brum_v_killed'] }]
+        ['narr', '秤房的大秤又挂上了霍尔家的砝码。运务社的空招牌，被埃尔西钉成了运输行的门牌。', { act: { who: 'player', do: 'tally', shot: 'hands' }, vo: true }],
+        ['narr', '你走在旧街上。有人叫你的名字，也有人还是绕着走。账清了，人还在。', { ifNot: ['brum_v_killed'], vo: true }],
+        ['narr', '每个礼拜五，你在报摊买一份《邮报》。劳森在第三版里夹着他想知道的事，你在第三版里夹着你愿意告诉他的事。', { if: ['brum_v_police'], act: { who: 'player', do: 'post', shot: 'hands' }, vo: true }],
+        ['narr', '灰闸很安静。安静得像一笔还没算完的账。', { if: ['brum_v_police'], vo: true }],
+        ['narr', '运河上的驳船现在都挂霍尔家的秤砣牌。收账的人见了你，先摘帽子。劳森每个月来喝一杯，从来不问维克托的事。', { if: ['brum_v_killed'], act: { who: 'player', do: 'tally', shot: 'hands' }, vo: true }],
+        ['narr', '修理间的灯，再没在夜里亮过。', { if: ['brum_v_killed'], vo: true }]
       ],
       choices: [{ text: '坐一会儿，再拆开写给我的信', goto: 'bside' }]
     },

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { scenes, meta } from '../game/story/index.js';
 import demo from '../game/story/s00_demo.js';
 import cast from '../game/story/cast.js';
+import { storyBeats, stagedNode } from '../game/js/world/story_beats.js';
 import { actionSeconds } from '../game/js/world/beat_clock.js';
 import { lineId } from './voice/build_voices.mjs';
 import { takes as early } from './voice/story_01_03_uk.mjs';
@@ -50,12 +51,12 @@ for(const scene of [demo,...scenes]) {
         if(m.vo)stats.both++;
         const a=m.act;
         if(a==='staged'){
-          assert.ok(chapter===1 || node.fx3d?.weigh,where+' 未接入房间演出');
+          assert.ok(stagedNode(scene,key),where+' 未接入房间演出');
           assert.ok(Number.isFinite(m.duration)&&m.duration>0,where+' 动作时长');
         }else{
           const inCast=id=>id==='player' || (Object.hasOwn(cast,id) && scene.cast?.[id]?.length);
           assert.ok(a && inCast(a.who),where+' 角色不在场');
-          assert.ok(Object.hasOwn(actionSeconds,a.do),where+' 未实现动作 '+a.do);
+          assert.ok(Object.hasOwn(actionSeconds,a.do) || Object.hasOwn(storyBeats,a.do),where+' 未实现动作 '+a.do);
           if(a.at)assert.ok(anchors.has(a.at),where+' 锚点 '+a.at);
           if(a.who!=='player')for(const entry of scene.cast[a.who]){
             if(entry.at)assert.ok(anchors.has(entry.at),where+' 站位 '+entry.at);

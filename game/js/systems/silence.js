@@ -69,7 +69,7 @@ function chooseAction(o, node, used, check) {
   });
 }
 
-async function sitting(o, node) {
+async function sitting(o, node, playLine, ui) {
   const pauseAt = node.pauseAt || 30000;
   const speakAt = node.speakAt || 60000;
   const afterEvery = node.afterEvery || 25000;
@@ -92,6 +92,13 @@ async function sitting(o, node) {
   let afterIdx = 0;
   let afterIn = afterEvery;
   let cue;
+  let performing = false;
+  function ambient(line) {
+    if (!playLine) return showLine(o, line);
+    o.line.classList.remove('show');
+    performing = true;
+    return playLine(line).finally(() => { performing = false; });
+  }
 
   function endCue() {
     const previous = cue;
@@ -115,6 +122,7 @@ async function sitting(o, node) {
   leave.addEventListener('click', () => { leaving = true; });
   o.root.addEventListener('pointerdown', (e) => {
     if (e.target === leave) return;
+    if (performing) ui.advance();
     if (stage < 2) idle = 0; // 他开口之前，任何点击都重新计时
   });
 
@@ -126,18 +134,19 @@ async function sitting(o, node) {
     last = now;
 
     if (leaving) {
+      if (performing) ui.advance();
       endCue();
       const spoke = stage >= 2;
       state.setFlags(spoke ? { night_stayed: true, night_left: false } : { night_left: true, night_stayed: false });
       return spoke ? node.done_stay : node.done_leave;
     }
-    if (isPaused()) continue;
+    if (isPaused() || performing) continue;
 
     idle += dt;
     if (stage === 0 && idle >= pauseAt) {
       stage = 1;
       window.dispatchEvent(new CustomEvent('fengting:silence', { detail: 'pause' })); // 声音：他的手停了，键盘声也停
-      showLine(o, node.pauseLine);
+      ambient(node.pauseLine);
     }
     if (stage === 1 && idle >= speakAt) {
       stage = 2;
@@ -169,7 +178,7 @@ async function sitting(o, node) {
     if (stage === 3 && afterIdx < after.length) {
       afterIn -= dt;
       if (afterIn <= 0) {
-        showLine(o, after[afterIdx++]);
+        ambient(after[afterIdx++]);
         afterIn = afterEvery;
       }
     }
@@ -178,11 +187,16 @@ async function sitting(o, node) {
   return undefined; // 被移除（回到标题）
 }
 
-export async function run(node, { ui, check }) {
+export async function run(node, { ui, check, playLine }) {
   const o = build();
   const used = new Set();
   try {
-    showLine(o, node.intro);
+    if (playLine) {
+      o.root.hidden = true;
+      await playLine(node.intro);
+      if (!o.root.isConnected) return;
+      o.root.hidden = false;
+    } else showLine(o, node.intro);
     while (true) {
       const act = await chooseAction(o, node, used, check);
       if (act.id === 'leave') {
@@ -194,12 +208,16 @@ export async function run(node, { ui, check }) {
       used.add(act.id);
       if (act.set) state.setFlags(act.set);
       o.root.hidden = true;
-      for (const [who, text] of act.say || []) await ui.say(who, text);
+      for (const line of act.say || []) {
+        if (playLine) await playLine(line);
+        else await ui.say(line[0], line[1]);
+        if (!o.root.isConnected) return;
+      }
       ui.hideText();
       if (!o.root.isConnected) return undefined;
       o.root.hidden = false;
     }
-    return await sitting(o, node);
+    return await sitting(o, node, playLine, ui);
   } finally {
     o.root.remove();
   }

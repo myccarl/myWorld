@@ -1,5 +1,13 @@
 // Keys identify the exact original subtitle and speaker. Directions are never spoken.
+// British was selected for narration. Keep it lower and more intimate than Elsie's dialogue.
+export const narratorVoices = {
+  knightley: 'en_male_knightley_uranus_bigtts',
+  british: 'en_female_authoritative-british_uranus_bigtts',
+  russell: 'en_male_russell_uranus_bigtts',
+};
+export const narratorDirection = 'A mature, low British voice. Speak quietly to one person beside you. Underplay it.';
 export const cast = {
+  narr: narratorVoices.british,
   '埃尔西': 'en_female_authoritative-british_uranus_bigtts',
   '维克托': 'en_male_knightley_uranus_bigtts',
   hero: 'en_male_russell_uranus_bigtts',
@@ -24,7 +32,7 @@ export const takes = {
   'baeb008f': ["Hang on.", "You rarely speak in a crowd. The words escape before you have decided to speak. Audible, urgent, one breath."],
   '1eb0f973': ["I packed those bags myself. The cord on the first one—", "Gather confidence on the detail you remember with your hands. Someone interrupts you in the middle of the thought."],
   '927d9b69': ["Give me the gun.", "After a terrible noise, keep your voice low and even for the trembling friend in front of you."],
-  '2a26eaeb': ["I'm here, on your right. Give my hand a squeeze.", "Close and tender, speaking into your hurt brother's ear. Steady yourself on the first words so he can follow the little instruction."],
+  '2a26eaeb': ["I'm here, on your right. Give my hand a squeeze.", "Speak directly to your hurt brother. A catch of fear on the first words, then a firm, clear request as you steady him."],
   'c9357155': ["You can still read it.", "In shock. Checking the ink on the paper is the only ordinary thing you can do. A small, distracted observation."],
   'c4760bbb': ["It's all right. Still got my left.", "Trying to spare a friend. A little self-deprecating warmth, though you don't believe it yet."],
   '191c605c': ["Slower than me. Keeps good time, though.", "A watchmaker quietly teasing his apprentice. Let genuine pride through on the final words."],

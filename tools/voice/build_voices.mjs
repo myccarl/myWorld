@@ -5,6 +5,8 @@
 //   node tools/voice/build_voices.mjs --audition   给"他"试几个候选音色（同一句话），放在 tools/voice/audition/
 //   node tools/voice/build_voices.mjs --audition-uk --dry   查看秤房英配选角与英文试词
 //   node tools/voice/build_voices.mjs --audition-uk         合成三句英国英语选角样音
+//   node tools/voice/build_voices.mjs --audition-uk --narration --dry  旁白候选
+//   node tools/voice/build_voices.mjs --story-uk --narration --dry     只列旁白，生成时须明确 --narrator=音色名
 //   node tools/voice/build_voices.mjs --story-uk --dry      统计全剧缺少的英国英语录音
 //   node tools/voice/build_voices.mjs --story-uk            按剧本及漫游事件生成，已核验的成品跳过
 //
@@ -20,7 +22,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
-import { cast as ukCast, takes as ukTakes } from './weigh_uk.mjs';
+import { cast as ukCast, takes as ukTakes, narratorVoices, narratorDirection } from './weigh_uk.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -128,7 +130,7 @@ async function buildWeighUK(dry) {
   const work = new Map();
   for (const node of Object.values(story.nodes)) {
     for (const [who, text] of node.say || []) {
-      if (!Object.hasOwn(ukCast, who)) continue;
+      if (who === 'narr' || !Object.hasOwn(ukCast, who)) continue;
       const id = lineId(who, text);
       if (!ukTakes[id]) throw new Error('Missing British script for ' + id + ' ' + who);
       work.set(id, { speaker: ukCast[who], take: ukTakes[id] });
@@ -157,9 +159,18 @@ const characterVoices = {
   '守闸人': ['en_male_father-christmas_uranus_bigtts','An older lock-keeper, calling from the gate. Plain British speech.'],
 };
 
-async function storyWork(section) {
+// --narration isolates the narrated passages from pending dialogue revisions.
+async function storyWork(section, narrationOnly, narrator) {
   const work=new Map();
   function add(who,zh,take) {
+    // IDs always use the raw Chinese, even when the spoken script omits a name.
+    if (/\{\w+\}/.test(take[0])) throw Error('Unresolved English placeholder: '+lineId(who,zh));
+    if (who==='narr') {
+      if(!narrator)return; // Dialogue builds never select a narrator implicitly.
+      work.set(lineId(who,zh),{speaker:narrator,take:[take[0],narratorDirection+' '+take[1]]});
+      return;
+    }
+    if (narrationOnly) return;
     for(const role of who==='me'?['me','me-f']:[who]) {
       const [speaker,character]=characterVoices[role];
       const direction=[character,take[1]].filter(Boolean).join(' ');
@@ -192,6 +203,8 @@ async function storyWork(section) {
   function visit(node){
     if(Array.isArray(node) && typeof node[1]==='string' && Object.hasOwn(characterVoices,node[0])){
       const [who,zh]=node,id=lineId(who,zh);
+      if (who==='narr' && !node[2]?.vo) return;
+      if (who!=='narr' && narrationOnly) return;
       const take=takes[id]??ukTakes[id];
       if(!take)throw Error('Missing translation: '+id+' '+who+' '+zh);
       add(who,zh,take);used.add(id);return;
@@ -200,11 +213,11 @@ async function storyWork(section) {
   }
   const first=groups.indexOf(section)*3;
   for(const scene of scenes.slice(first,first+3))visit(scene.nodes);
-  for(const id of Object.keys(takes))if(!used.has(id))throw Error('Unmatched translation: '+id);
+  if(!narrationOnly)for(const id of Object.keys(takes))if(!used.has(id))throw Error('Unmatched translation: '+id);
   return work;
 }
 
-async function renderUK(work,dry) {
+async function renderUK(work,dry,argsList=false) {
   const dest = path.join(OUT, 'en-GB');
   const indexPath = path.join(dest, 'index.json');
   const receiptsPath = path.join(HERE, 'en_gb_build.json');
@@ -226,7 +239,7 @@ async function renderUK(work,dry) {
     if(receipts[id]?.recipe===hash && index[id]>0 && fs.existsSync(outFile) &&
         receipts[id].mp3===digest(outFile))return;
     if (!fs.existsSync(cache)) { generated++; characters += text.length; }
-    if (dry) return;
+    if (dry) { if (argsList) console.log(id, text); return; }
     fs.mkdirSync(RAW, { recursive: true });
     fs.mkdirSync(dest, { recursive: true });
     const token = randomUUID();
@@ -259,15 +272,25 @@ async function main() {
   const args = new Set(process.argv.slice(2));
   if(args.has('--story-uk')){
     const part=process.argv.find(a=>a.startsWith('--part='))?.slice(7);
-    for(const section of part?[part]:['01_03','04_06','07_09','roam','choices']){
-      console.log('British dialogue:',section);
-      await renderUK(await storyWork(section),args.has('--dry'));
+    const only=args.has('--narration'),dry=args.has('--dry');
+    const voice=process.argv.find(a=>a.startsWith('--narrator='))?.split('=')[1];
+    if(voice && !Object.hasOwn(narratorVoices,voice)) throw Error('Unknown narrator: '+voice);
+    const narrator=voice?narratorVoices[voice]:dry?ukCast.narr:null;
+    if(only&&!narrator)throw Error('先试听并选定旁白，再指定 --narrator=音色名');
+    const sections=['01_03','04_06','07_09'];
+    if(!only)sections.push('roam','choices');
+    for(const section of part?[part]:sections){
+      if(!sections.includes(section))throw Error('Unknown section: '+section);
+      console.log(only?'British narration:':'British dialogue:',section);
+      await renderUK(await storyWork(section,only,narrator),dry,only);
     }
     return;
   }
   if (args.has('--weigh-uk')) return buildWeighUK(args.has('--dry'));
   if (args.has('--audition-uk')) {
-    const lines = [
+    const sample = "You remember that bottle of ink. Victor dipped the pen and handed it to you.";
+    const lines = args.has('--narration') ? Object.entries(narratorVoices).map(([name,voice]) =>
+      ['narr-'+name,voice,sample,narratorDirection]) : [
       ['01-elsie', 'en_female_authoritative-british_uranus_bigtts',
         "Top copy says 'held'. Bottom copy says 'received'. That's your signature there. Twenty-seven wage packets. Not one of them turned up."],
       ['02-victor', 'en_male_knightley_uranus_bigtts',
@@ -276,9 +299,9 @@ async function main() {
         "Hang on. I packed those bags myself. The cord on the first one—"]
     ];
     const dir = path.join(HERE, 'audition', 'en-GB');
-    for (const [name, voice, text] of lines) {
+    for (const [name, voice, text, direction] of lines) {
       if (args.has('--dry')) { console.log(name, voice, text); continue; }
-      const buf = await synth(text, voice);
+      const buf = await synth(text, voice, direction);
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, name + '.mp3'), buf);
     }

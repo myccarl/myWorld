@@ -1,5 +1,19 @@
 // The original Chinese subtitle and speaker determine the key. Only the English line is spoken.
 export const takes = {
+  // s01_dawn · narration
+  '0c418b63': ["You remember that ink. Victor promised you'd all be paid when the cargo came in. Would you sign the receipt for him now?", "Soft recognition. Recall the easy promise in your own quiet voice."],
+  'b6d14557': ["The paper's worn soft along the fold.", "Close and unhurried. Let the consonants soften on the fold."],
+  '339542f8': ["Seven years ago, that was your signature. You brushed Elsie aside. You told twenty-seven men waiting for their wages you'd answer for Victor's accounts.", "Quiet regret. Take a small breath after signature."],
+  '5072c8c8': ["Next morning the money was gone. So was Victor. You put on a uniform and went to France. That bit of paper stayed here.", "Two short absences. Let the paper outlast them."],
+  '79ecd3f5': ["The men signing on keep their heads down. One looks at you, then looks again. He knows a Hall when he sees one.", "A furtive second glance. Let Hall land quietly."],
+  '7b636b60': ["You duck his swing. That trick you learnt in France comes back quicker than you'd have thought.", "Quick at first. The memory catches you mid-breath."],
+  '9698d1ea': ["He picks up his hat and gives you a long look. Outside, the men part. Then every face turns your way.", "Hold the look for a beat. Lower the last few words."],
+  'f0127840': ["Your last twelve shillings. Slater counts them twice before he lets go.", "Stress last. Wait a beat over the second count."],
+  '49d30048': ["Your dad filed that name into the brass. Three generations of your family worked these scales. In those days, a collector who saw that tally on a counter walked straight past.", "Warm at the memory of your father. A little pride that fades away."],
+  '22eb6424': ["That blue thread was there when you left, seven years ago.", "A familiar detail recognised by touch."],
+  'a94b48e4': ["A coin taps on the counter outside. Someone asks where to collect the late shift's pay. For a long time the footsteps go no further.", "Break off to listen. Let the silence settle."],
+  '13d2247c': ["You linger by the pay window. There's a notice. To claim unpaid wages, please enclose a receipt for wages paid.", "Read the notice with absolute sincerity. Let the absurdity speak for itself."],
+
   // s01_dawn
   '96f9ab55': ["So you have come back. Elsie said if anyone came to borrow her pen again, I was to ask if he'd read the paper himself this time.", "Recognise an old face. The little barb belongs to Elsie."],
   '0c6784b0': ["I remember. I was the weigh-house boy seven years ago. Brought you a bottle of blue ink once.", "Offer the small detail that might help him place you."],

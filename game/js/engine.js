@@ -35,6 +35,19 @@ const byId = new Map(scenes.map((s) => [s.id, s]));
 let scene = null;
 let returnStack = [];
 let runToken = 0;
+// 仅 3D 启动后注册。保留原数组引用，房间演出需要原始序号。
+let linePerformer = null;
+export function setLinePerformer(fn) { linePerformer = fn; }
+
+async function playLine(line, node, waitTap) {
+  for (const listener of extra.line) listener(line, node, scene);
+  if (linePerformer && line[0] === 'narr') {
+    if (line[2]?.cut) { ui.hideText(); return; }
+    return linePerformer(line, node, scene, { waitTap });
+  }
+  return ui.say(line[0], line[1], { waitTap });
+}
+
 let onEnd = () => {};
 
 export function setOnEnd(fn) { onEnd = fn; }
@@ -134,7 +147,13 @@ async function run(startId, token) {
     if (node.complete) state.setCompleted();
 
     if (node.system) {
-      id = await runSystem(node);
+      // 限时选择的旁白在倒计时前播放，文字模式仍由系统显示原提示。
+      const narrate = linePerformer && node.system === 'quickdraw' && node.prompt?.[0] === 'narr';
+      if (narrate) {
+        await playLine(node.prompt, node, true);
+        if (token !== runToken) return;
+      }
+      id = await runSystem(narrate ? { ...node, prompt: null } : node);
       if (token !== runToken) return; // 期间回到了标题
       returning = false;
       if (!id) { await fail(`系统节点 ${node.system} 没有 done`); return; }
@@ -152,11 +171,9 @@ async function run(startId, token) {
       .filter((l) => !(l[2] && typeof l[2] === 'object') || check(l[2]));
     returning = false;
     for (let i = 0; i < lines.length; i++) {
-      const [who, text] = lines[i];
-      for(const listener of extra.line)listener(lines[i],node,scene);
       const isLast = i === lines.length - 1;
       // 最后一句后面紧跟选项时，不需要再点一下
-      await ui.say(who, text, { waitTap: !(isLast && willChoose) });
+      await playLine(lines[i], node, !(isLast && willChoose));
       if (token !== runToken) return;
     }
 

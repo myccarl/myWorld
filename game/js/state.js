@@ -3,7 +3,7 @@
 
 const VERSION = 1;
 const SETTINGS_KEY = 'fengting:settings';
-const DEFAULT_SETTINGS = { mode:'3d', textSpeed: 'normal', assist: false, shake: true, sound: true, musicVolume:100, ambVolume:100, sfxVolume:100 };
+const DEFAULT_SETTINGS = { mode:'3d', textSpeed: 'normal', narration: 'auto', assist: false, shake: true, sound: true, musicVolume:100, ambVolume:100, sfxVolume:100 };
 
 const memory = {};
 // Storage may remain readable after a write fails (notably at quota).

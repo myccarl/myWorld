@@ -52,7 +52,7 @@ export class MailHandoff {
     this.grip(pose,ch,'l',this.supportPad,this.along,1,this.outgoing);
   }
 
-  pose(letter,mid,flow,giver,taker,gp,rp,t,taking,readReach=taking?.31:.255) {
+  pose(letter,mid,flow,giver,taker,gp,rp,t,taking,readReach=taking?.31:.255,giverSide='r') {
     const give=ease(t,0,.95)*(1-ease(t,1.98,2.80));
     const receive=ease(t,.58,1.60);
     const handover=ease(t,1.64,1.94);
@@ -78,9 +78,9 @@ export class MailHandoff {
     // A grip with zero weight must sample the resting finger as well.
     if(!give && !handover){
       gp.bind(giver);
-      const tip=gp.bones.index_03_r;
+      const tip=gp.bones['index_03_'+giverSide];
       if(tip)tip.getWorldPosition(this.outgoing);else this.outgoing.copy(this.giverPad);
-    }else this.grip(gp,giver,'r',this.giverPad,flow,give,this.outgoing);
+    }else this.grip(gp,giver,giverSide,this.giverPad,flow,give,this.outgoing);
     this.grip(rp,taker,'r',this.takerPad,this.toward,receive,this.incoming);
     letter.position.copy(this.outgoing).sub(this.giveOffset)
       .lerp(this.incoming.sub(this.takeOffset),handover);

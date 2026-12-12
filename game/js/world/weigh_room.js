@@ -4,6 +4,7 @@ import {makeWeighRoomCast} from './weigh_room_cast.js';
 import {WeighRoomExpression} from './weigh_room_expression.js';
 import {lightWeighRoom} from './weigh_lighting.js';
 import {makeWeighLens} from './weigh_lens.js';
+import {beatClock} from './beat_clock.js';
 import {audio} from '../audio/audio.js';
 
 // Local metres. Maintain the same side of the line between the desk and door
@@ -15,11 +16,14 @@ const shots={
   stand: [[.60,1.92,3.85],[-1.3,1.1,-.05],3.6],
   ledger: [[.25,1.85,3.52],[-.94,1.09,-.49],3.65],
   ledgerElsie: [[-.50,1.52,1.81],[-1.67,1.27,.08],1.85],
+  smile: [[-1.42,1.66,.08],[-1.42,1.54,-1.18],.78],
   ledgerVictor: [[-.20,1.66,1.77],[-1.39,1.33,-1.32],2.18],
   door: [[-.44,1.90,3.25],[1.78,1.20,-1.70],3.6],
   paper: [[-2.34,1.60,-.80],[.02,1.32,-.20],1.65],
   paperReply: [[-1.62,1.54,-.88],[.04,1.34,.03],1.18],
   threat: [[2.50,1.74,1.14],[.72,1.53,-.67],2.62],
+  outstretched: [[-.31,1.57,2.52],[-.83,1.15,.42],2.2],
+  handover: [[-.22,1.05,1.95],[-.24,.63,.40],1.18],
   playerResponds: [[2.24,1.73,2.25],[.10,1.26,-.42],3.78],
   shot: [[-.42,1.75,2.99],[1.24,.94,-1.19],2.85],
   gunshot: [[.64,1.57,3.14],[.1,.75,.52],2.64],
@@ -55,11 +59,31 @@ export function createWeighRoom(world){
     depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
   spark.name='Weigh room · report';spark.visible=false;scene.add(spark);
   const mark=V(0,0,.13);
+  let clock, limit=Infinity, index=0;
   let afterReport=false,reported=false,heldThreat=2;
   return {
     scene,camera,ready,restoreGraphics:lighting.restore,
     get cue(){return cue;},
-    line(who,text){
+    action(duration, seconds) {
+      const end=age+duration;
+      return clock=beatClock(duration, seconds, () => {
+        age=Math.min(limit,Math.max(age,end));
+        this.render(0);
+      });
+    },
+    line(who,text,i){
+      clock=null;
+      index=i;
+      // Do not play the handover while the player is still reading the
+      // preceding memory. Releasing a gate continues the existing animation.
+      limit=Infinity;
+      if(cue==='froze') limit=i<2 ? .18 : i===2 ? 1.78 : Infinity;
+      if(cue==='shot' && i<5) limit=1.38;
+      if(cue==='paper' && i===5) limit=.42;
+      expression.holdSmile=cue==='ledger' && who==='narr' && expression.speaker==='victor';
+      if(expression.holdSmile){ledgerShot='smile';cut=true;}
+      if(cue==='ledger' && who==='narr' && i===0){ledgerShot='entry';cut=true;}
+      if(outcomes.has(cue))cut=true;
       const wasReading=expression.readingAccount;
       expression.line(who,text);
       // Keep the step in the wide shot, then see the hand let go as he
@@ -82,11 +106,11 @@ export function createWeighRoom(world){
       if(cue==='threat')heldThreat=Math.max(.8,age);
       cut=cue===null||['paper','threat','shot','gunshot','froze'].includes(next);
       afterReport=false;reported=false;spark.visible=false;
-      cue=next;age=0;
+      cue=next;age=0;limit=Infinity;clock=null;index=0;
     },
     dispose(){spark.material.map.dispose();spark.material.dispose();actors.dispose?.();set.dispose?.();lens.dispose();lighting.dispose();scene.clear();},
     render(dt){
-      age+=dt;expression.restore();
+      age=Math.min(limit,age+(clock ? clock.tick(dt) : dt));expression.restore();
       const result=outcomes.has(cue),reportAt=cue==='gunshot'?.40:.23;
       const releaseAt=reportAt+.40,hold=result&&age<releaseAt;
       actors.pose(hold?'threat':cue,result?(hold?heldThreat+age:Math.max(0,age-releaseAt)):age,undefined,expression.speaker,expression);
@@ -112,7 +136,9 @@ export function createWeighRoom(world){
         camera.projectionMatrix.elements[9]-=ratio<1?.18:.32;
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       }
-      const shot=hold?(cue==='shot'?'playerResponds':'threat'):cue==='ledger'?ledgerShot:cue==='paper'?paperShot:cue;
+      const shot=cue==='shot' && index===2 ? 'entry' :
+        cue==='shot' && index>=3 ? 'outstretched' :
+        cue==='froze' && index===3 ? 'handover' : hold?(cue==='shot'?'playerResponds':'threat'):cue==='ledger'?ledgerShot:cue==='paper'?paperShot:cue;
       const [from,to,width]=shots[shot]??shots.entry;
       aim.fromArray(to);desired.fromArray(from).sub(aim);
       const fit=width/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*aspect);

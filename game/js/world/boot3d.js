@@ -1,3 +1,4 @@
+import {setupNarration} from './narration.js';
 import {addWorksSmoke} from './works_smoke.js';
 import {StaticInstanceView} from './static_instance_view.js';
 import {batchArchitectureShadows} from './architecture_shadows.js';
@@ -364,6 +365,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     const look = input.takeLook();
     if (look.dx || look.dy) follow.addLook(look.dx, look.dy);
     if(leisure?.active){leisure.net.pose.reset();leisure.mail.pose.reset();leisure.mail.performance.restore();leisure.kite.resetPoses();leisure.beacon.pose.reset();}
+    workshop.restore();
     if(storyMail.actor)storyMail.restore();
     if(shopScenes.active)shopScenes.restore();
     cast.update(dt, player.position, world.camera, !!follow.shot);
@@ -372,6 +374,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     if (!leisure?.update(dt, colliders, look)) {
       player.update(dt, move, sw.autoMove ? false : input.runAmount, follow.yaw, colliders);
     }
+    workshop.frame(dt);
     if(storyMail.actor)storyMail.frame(dt);
     if(shopScenes.active)shopScenes.frame(dt);
     // 屋顶：玩家在屋里、镜头却在屋顶上方或屋外时才藏起来；镜头也在屋里时保留（看得到天花板）
@@ -663,6 +666,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     }
     return presentation;
   };
+  const workshop = setupNarration({ world, player, cast, follow, ui, engine });
   window.__world3d = { rocksReady, ocean, grass, trees, world, player, follow, input, map, sw, lighting, cast, weather, storm, lights, night, props }; // 调试用
   return sw;
 }

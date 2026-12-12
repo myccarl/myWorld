@@ -155,7 +155,7 @@ export class WeighRoomExpression {
       r.eyeYaw+=(clamp(yaw,-.63,.63)-r.eyeYaw)*glance;
       r.eyePitch+=(clamp(pitch,down-.015,.24)-r.eyePitch)*glance;
       r.tension+=((danger?1:cue==='door'?.55:cue==='ledger'?.24:.08)-r.tension)*gain;
-      const smile=id==='victor'&&(cue==='entry'||cue==='greet'||(cue==='ledger'&&speaking));
+      const smile=id==='victor'&&(cue==='entry'||cue==='greet'||(cue==='ledger'&&(speaking||this.holdSmile)));
       const worry=(id==='elsie'||id==='hero')&&(cue==='door'||danger);
       r.smile+=((smile?1:0)-r.smile)*gain;r.worry+=((worry?1:0)-r.worry)*gain;
       r.voice+=((speaking?syllable:0)-r.voice)*(1-Math.exp(-dt*32));

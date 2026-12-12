@@ -752,6 +752,16 @@ body.mode-3d #stage:has(.choice) + #textbox #text { min-height:0; max-height:3.1
   display:block; margin:3px 0 -5px auto; padding:4px 9px; border:1px solid var(--panel-border);
   border-radius:4px; background:transparent; color:var(--fg); font:inherit; font-size:13px;
 }
+#app > #skipVoice {
+  position: absolute; right: 16px; bottom: calc(20px + var(--safe-b)); margin: 0;
+  pointer-events: auto; padding: 10px 14px; color: #eee5d3; background: rgba(25,21,17,.72);
+  border-color: #e8dcc766; z-index: 3;
+}
+.story-card {
+  position: absolute; inset: 68% 4% auto; opacity: 0; pointer-events: none;
+  color: #e8e2d8; font-size: clamp(14px, 2vw, 18px); letter-spacing: .18em;
+  text-shadow: 0 1px 5px #000, 0 0 18px #000; text-align: center;
+}
 #skipVoice[hidden] { display:none; }
 @media (orientation:portrait) {
   body.mode-3d #textbox {

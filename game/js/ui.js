@@ -106,9 +106,10 @@ export function hideText() {
 const sayHooks = [];
 export function onSay(fn) { sayHooks.push(fn); }
 
-export function say(who, rawText, { waitTap = true } = {}) {
+export function say(who, rawText, { waitTap = true, action, silent = false } = {}) {
   currentLine?.cancel();
-  const voice = voiceOf(who, rawText);
+  // 文字模式从未播放旁白。新增录音不应改变打字速度、点击或等待时间。
+  const voice = silent || (who === 'narr' && state.getSetting('mode') === 'text') ? null : voiceOf(who, rawText);
   const listen=audio.canSpeak()&&voice!==null;
   const firstGesture=!audio.unlocked&&audio.enabled()&&voice!==null;
   sayHooks.forEach((fn) => fn(who,listen&&voice ? voice.ms/1000 : null));
@@ -135,13 +136,24 @@ export function say(who, rawText, { waitTap = true } = {}) {
       written=true;clearInterval(timer);textEl.textContent=text;
       box.classList.toggle('done',waitTap&&sound==='silent');
     };
-    const finish=()=>{
+    let pending = 0, tail = 0, last;
+    const finish=(skip=false)=>{
       if(currentLine!==line)return;
+      if(skip) action?.finish();
+      else if(tail > 0 || (action && !action.done())) {
+        if(!pending) pending=requestAnimationFrame(now=>{
+          pending=0;
+          if(last && !document.hidden && !isMenuOpen()) tail-=Math.min(100,now-last);
+          last=now;
+          line.check();
+        });
+        return;
+      }
       line.cancel();resolve();
     };
     const line={
-      cancel(){currentLine=null;clearInterval(timer);$('#skipVoice').hidden=true;audio.stopVoice();},
-      skip(){if(sound==='voiced'){reveal();finish();}},
+      cancel(){currentLine=null;cancelAnimationFrame(pending);clearInterval(timer);$('#skipVoice').hidden=true;audio.stopVoice();},
+      skip(){if(sound==='voiced'){reveal();finish(true);}},
       waitingGesture(){return sound==='gesture';},
       check(){
         if(document.hidden||isMenuOpen())return;
@@ -158,7 +170,7 @@ export function say(who, rawText, { waitTap = true } = {}) {
           return;
         }
         if(['voiced','activating','index'].includes(sound)){reveal();return;}
-        if(written){reveal();finish();}
+        if(written){reveal();finish(true);}
         else{reveal();line.check();}
       }
     };
@@ -173,6 +185,10 @@ export function say(who, rawText, { waitTap = true } = {}) {
       playVoice(clip,who,reason=>{
         if(currentLine!==line)return;
         sound=reason==='ended'?'ended':'silent';
+        if(who==='narr' && sound==='ended'){
+          if(action && !action.done())action.finish();
+          tail=400;
+        }
         $('#skipVoice').hidden=true;
         if(written)reveal();
         line.check();
@@ -193,6 +209,66 @@ export function say(who, rawText, { waitTap = true } = {}) {
       if(i>=chars.length){reveal();line.check();}
     },delay);
   });
+}
+
+// 无字幕演出与对白共用输入、暂停和清理。按钮暂移出隐藏的字幕框。
+export function perform({ clip, action, title }) {
+  hideText();
+  clearChoices();
+  const skip = $('#skipVoice');
+  $('#app').append(skip);
+  skip.hidden = false;
+  return new Promise(resolve => {
+    let raf, stop, elapsed = 0, last = performance.now(), tail = clip ? null : 0;
+    const finish = result => {
+      if (currentLine !== line) return;
+      currentLine = null;
+      cancelAnimationFrame(raf);
+      stop?.();
+      title?.remove();
+      skip.hidden = true;
+      $('#textbox').append(skip);
+      resolve(result);
+    };
+    const line = {
+      waitingGesture: () => false,
+      check() { last = performance.now(); },
+      tap() { finish('skip'); },
+      skip() { finish('skip'); },
+      cancel() { finish('cancel'); }
+    };
+    currentLine = line;
+    function frame(now) {
+      const dt = Math.min(.1, Math.max(0, now - last) / 1000);
+      last = now;
+      if (!document.hidden && !isMenuOpen() && !audio.voicePaused) {
+        elapsed += dt;
+        if (tail !== null) tail = Math.max(0, tail - dt);
+        if (title) title.style.opacity = Math.min(1, elapsed / .45, (2.6 - elapsed) / .55);
+        if (tail === 0 && (!title || elapsed >= 2.6) && (!action || action.done())) {
+          finish('ended');
+          return;
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+    if (clip) stop = playVoice(clip, 'narr', reason => {
+      if (currentLine !== line) return;
+      if (reason === 'ended') {
+        if (action && !action.done()) action.finish();
+        tail = .4;
+      } else finish('unavailable');
+    });
+  });
+}
+
+export function card(text) {
+  const title = document.createElement('div');
+  title.className = 'story-card';
+  title.textContent = fill(text);
+  $('#app').append(title);
+  return perform({ title });
 }
 
 // ---------- 选项与调查点 ----------
@@ -304,6 +380,7 @@ function armed(button, label, confirmLabel, action) {
 
 function buildMenu() {
   const speed = $('#menuSpeed');
+  const narration = $('#menuNarration');
   const assist = $('#menuAssist');
   const mode = $('#menuMode');
   const shake = $('#menuShake');
@@ -322,6 +399,8 @@ function buildMenu() {
     };
   }
   const refresh = () => {
+    narration.hidden = state.getSetting('mode') !== '3d';
+    narration.textContent = '旁白字幕：' + (state.getSetting('narration') === 'always' ? '总是显示' : '自动');
     speed.textContent = `文字速度：${SPEED_LABELS[state.getSetting('textSpeed')] || '中'}`;
     assist.textContent = `辅助模式：${state.getSetting('assist') ? '开' : '关'}`;
     mode.textContent = `画面模式 · ${state.getSetting('mode') === '3d' ? '3D 场景' : '文字'}`;
@@ -347,6 +426,11 @@ function buildMenu() {
     state.setSetting('mode', state.getSetting('mode') === '3d' ? 'text' : '3d');
     refresh();
     callbacks.onModeChange && callbacks.onModeChange();
+  };
+  narration.onclick = (e) => {
+    e.stopPropagation();
+    state.setSetting('narration', state.getSetting('narration') === 'always' ? 'auto' : 'always');
+    refresh();
   };
   speed.onclick = (e) => {
     e.stopPropagation();

@@ -25,6 +25,11 @@ TEX = 1024
 # 驼背角度（度，环境变量 RB_STOOP，老人用；默认 0）：分到几节脊椎上，脖子和头反向抬回来一部分
 STOOP = math.radians(float(os.environ.get("RB_STOOP", "0") or 0))
 STOOP_SHARE = {"spine_01": 0.35, "spine_02": 0.35, "spine_03": 0.3, "neck_01": -0.45, "head": -0.35}
+# 挺拔（度，环境变量 RB_UPRIGHT，西装角色用；默认 0）：胸口抬起、上背后收，脖子拉直，头留在原来的视线上
+UPRIGHT = math.radians(float(os.environ.get("RB_UPRIGHT", "0") or 0))
+UPRIGHT_SHARE = {"spine_02": -0.35, "spine_03": -0.45, "neck_01": 0.25, "head": 0.15}
+# 肩（度，环境变量 RB_SHOULDERS）：锁骨往后、往下收，肩线放平，不再含胸耸肩；手臂摆动照旧
+SHOULDERS = math.radians(float(os.environ.get("RB_SHOULDERS", "0") or 0))
 
 # Rocketbox(Bip01) → 游戏骨骼名
 RENAME = {"Bip01 Pelvis": "pelvis", "Bip01 Spine": "spine_01", "Bip01 Spine1": "spine_02", "Bip01 Spine2": "spine_03",
@@ -235,6 +240,16 @@ def retarget(rig, src, fit=None):
     # 驼背（老人）：上身往前弯，脖子和头往回抬，眼睛还是看前面
     fwd = forward(rig, "foot_l", "ball_l")
     stoop_axis = Vector((0, 0, 1)).cross(fwd).normalized()
+    shoulder_turn = {}
+    if SHOULDERS:
+        for side in ("l", "r"):
+            n = "clavicle_" + side
+            if n not in dt:
+                continue
+            out = Vector((dt[n].x, dt[n].y, 0)).normalized()  # 锁骨指向肩头的水平方向
+            back = out.cross(-fwd).normalized()                 # 绕这个轴转：肩头往后
+            down = out.cross(Vector((0, 0, -1))).normalized()   # 绕这个轴转：肩头往下
+            shoulder_turn[n] = Quaternion(down, SHOULDERS * 0.45) @ Quaternion(back, SHOULDERS)
     rig.animation_data_create()
     tracks = {tr.name: tr for tr in src.animation_data.nla_tracks}
     print("CLIPS", list(tracks), flush=True)
@@ -266,6 +281,10 @@ def retarget(rig, src, fit=None):
                             delta = cur.rotation_difference(want.normalized()) @ delta
                     if STOOP and pb.name in STOOP_SHARE:
                         delta = Quaternion(stoop_axis, STOOP * STOOP_SHARE[pb.name]) @ delta
+                    if UPRIGHT and pb.name in UPRIGHT_SHARE:
+                        delta = Quaternion(stoop_axis, UPRIGHT * UPRIGHT_SHARE[pb.name]) @ delta
+                    if pb.name in shoulder_turn:
+                        delta = shoulder_turn[pb.name] @ delta
                     r = rest_t[pb.name]
                     pb.rotation_quaternion = r.inverted() @ parent.inverted() @ delta @ r
                 rots[pb.name] = delta

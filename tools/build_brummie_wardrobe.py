@@ -169,7 +169,7 @@ class Tailor:
         band=max(eye[1]+.048*self.h/1.8,self.h-.105*self.h/1.8)
         self.doc['scenes'][self.doc.get('scene',0)]['extras']['greyLockHatBand']=float(band+.002)
         height=self.h-band+.015*self.h/1.8
-        crown=self.cloth if self.cap not in ('flat','watch') else {'rb_hero_10':'4e4d45','rb_kid':'675b4b','rb_male_02':'524f46'}.get(self.name,'454a45')
+        crown=getattr(self,'crown',None) or (self.cloth if self.cap not in ('flat','watch') else {'rb_hero_10':'4e4d45','rb_kid':'675b4b','rb_male_02':'524f46'}.get(self.name,'454a45'))
         if self.cap=='flat':profile=[(.99,0,-.005),(1.0,.11,0),(1.08,.25,.018),(1.09,.45,.014),(1.01,.71,0),(.81,.92,-.012),(.48,1.02,-.020),(.03,1.03,-.026)]
         elif self.cap=='service':profile=[(.99,0,0),(.99,.20,0),(1.07,.32,.002),(1.18,.76,.004),(1.12,.95,0),(.70,1,0),(.03,1,0)]
         elif self.cap=='cloche':profile=[(1.15,-.05,.003),(1.13,.06,0),(1.01,.17,0),(.99,.44,0),(.90,.78,0),(.58,.99,0),(.04,1.07,0)]

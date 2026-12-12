@@ -12,6 +12,7 @@ Thumbs.db
 # ---- 第三方原始素材（体积大，可以重新下载；Mixamo 原始 FBX 按条款不能分发） ----
 tools/blender/mixamo_source/
 tools/rocketbox/src/
+tools/rocketbox/raw/
 tools/sky_sources/
 tools/rock_sources/
 tools/backup/
@@ -30,3 +31,6 @@ art/previews/
 # ---- 配音：接口原始返回、试音（可重新生成） ----
 tools/voice/raw/
 tools/voice/audition/
+
+# ---- Python 依赖环境（本机） ----
+tools/.venv/

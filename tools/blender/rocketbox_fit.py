@@ -7,7 +7,10 @@ from mathutils.bvhtree import BVHTree
 
 
 HEIGHTS = {"Male_Child_01": 1.25, "Delivery_Male_01": 1.70, "Female_Adult_14": 1.70,
-           "Male_Adult_07": 1.78, "Male_Adult_10": 1.78}
+           "Male_Adult_07": 1.78, "Male_Adult_10": 1.78,
+           "Business_Male_03": 1.81, "Business_Male_01": 1.78, "Business_Female_03": 1.70,
+           "Business_Male_02": 1.76, "Business_Female_01": 1.65,
+           "Male_Adult_03": 1.75, "Business_Male_04": 1.86, "Pilot_Male_01": 1.70}
 
 
 def positions(obj, posed=True):

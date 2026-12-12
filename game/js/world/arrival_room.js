@@ -14,8 +14,8 @@ import {paySlip} from './pay_slip.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const ease=T.MathUtils.smoothstep;
 const parts={
-  hero:['rb_hero_10',1.78],slater:['rb_gardener',1.86],dan:['rb_postman',1.70],
-  elsie:['rb_female_14',1.65],victor:['rb_male_02',1.76]
+  hero:['rb_suit_hero',1.78],slater:['rb_work_slater',1.86],dan:['rb_work_dan',1.70],
+  elsie:['rb_suit_elsie',1.65],victor:['rb_suit_victor',1.76]
 };
 const wide=[[-.45,1.82,2.98],[.47,1.12,-1.26],3.45];
 const shots={

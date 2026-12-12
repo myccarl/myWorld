@@ -10,10 +10,10 @@ import {holdCounterfoil,pinchCounterfoilEdge} from './weigh_paper.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const cast={
-  victor:{model:'rb_male_02',height:1.76,top:0x262932,skin:0xdab59d,hair:0x312b25},
-  slater:{model:'rb_gardener',height:1.86,top:0x646562,skin:0xcaaa91,hair:0x453c33},
-  elsie:{model:'rb_female_14',height:1.65,top:0x743c39,skin:0xe0bda8,hair:0x443026},
-  hero:{model:'rb_hero_10',height:1.78,top:0x4b5149,skin:0xd7b39a,hair:0x403931},
+  victor:{model:'rb_suit_victor',height:1.76,top:0x262932,skin:0xdab59d,hair:0x312b25},
+  slater:{model:'rb_work_slater',height:1.86,top:0x646562,skin:0xcaaa91,hair:0x453c33},
+  elsie:{model:'rb_suit_elsie',height:1.65,top:0x743c39,skin:0xe0bda8,hair:0x443026},
+  hero:{model:'rb_suit_hero',height:1.78,top:0x4b5149,skin:0xd7b39a,hair:0x403931},
   player:{height:1.81,top:0x494640,skin:0xc5a086,hair:0x392c24}
 };
 

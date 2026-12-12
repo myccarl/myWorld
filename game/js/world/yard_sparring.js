@@ -221,7 +221,7 @@ export class YardSparring {
   }
   load(){
     if(this.request)return this.request;
-    return this.request=loadGltfCharacter('assets/characters/rb_male_02.glb',{height:1.76,castShadow:this.l.world.castsShadow('player'),fightWear:true,world:this.l.world}).then(ch=>{
+    return this.request=loadGltfCharacter('assets/characters/rb_work_dan.glb',{height:1.76,castShadow:this.l.world.castsShadow('player'),fightWear:true,world:this.l.world}).then(ch=>{
       ch.object.position.copy(this.partner.object.position);ch.heading=this.partner.heading;
       ch.object.visible=this.partner.object.visible;
       this.opponentBoxer.clear();this.root.remove(this.partner.object);this.partner=ch;this.root.add(ch.object);

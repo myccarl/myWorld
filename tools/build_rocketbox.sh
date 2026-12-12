@@ -4,8 +4,17 @@
 set -e
 cd "$(dirname "$0")/.."
 NAME=$1; OUT=$2; SRC=${3:-player_m}
-RB="$LOCALAPPDATA/myWorld-R3/rocketbox"; mkdir -p "$RB"
-BLENDER="/c/Users/yuanc/AppData/Local/Programs/Blender Foundation/blender-5.3.0-windows-x64/blender.exe"
+# 中间文件：Windows 放 %LOCALAPPDATA%，Mac / Linux 放系统临时目录
+if [ -n "$LOCALAPPDATA" ]; then RB="$LOCALAPPDATA/myWorld-R3/rocketbox"; else RB="${TMPDIR:-/tmp}/myWorld-R3/rocketbox"; fi
+mkdir -p "$RB"
+# Blender 5.3：可用环境变量 BLENDER 指定；否则按系统找默认安装位置
+if [ -z "$BLENDER" ]; then
+  for b in "/Applications/Blender.app/Contents/MacOS/Blender" \
+           "/c/Users/yuanc/AppData/Local/Programs/Blender Foundation/blender-5.3.0-windows-x64/blender.exe" \
+           "$(command -v blender)"; do
+    [ -n "$b" ] && [ -x "$b" ] && BLENDER=$b && break
+  done
+fi
 node tools/decompress_glb.mjs "game/assets/characters/$SRC.glb" "$RB/motion_$SRC.glb" < /dev/null
 "$BLENDER" -b --disable-autoexec --python-exit-code 1 --python tools/blender/build_rocketbox.py -- "$NAME" "$RB/motion_$SRC.glb" "$RB/$OUT.glb" > "$RB/$OUT.log" 2>&1 || { tail -30 "$RB/$OUT.log" >&2; exit 1; }
 grep -E "^FACE|^HIP|^DONE" "$RB/$OUT.log"

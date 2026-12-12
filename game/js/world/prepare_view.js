@@ -58,7 +58,9 @@ export async function prepareMobileView(world, additionalRoots=[], additionalTex
     let fresh=false;
     for(const m of list){
       if(!m||!m.visible)continue;
-      const key=m.uuid+'/'+o.type+'/'+!!o.isSkinnedMesh+'/'+!!o.isInstancedMesh+'/'+!!o.instanceColor;
+      // A shared material can span a baked mesh and an unbaked one.
+      // Three links a separate program when a second UV set exists.
+      const key=m.uuid+'/'+!!o.geometry?.attributes.uv1+'/'+o.type+'/'+!!o.isSkinnedMesh+'/'+!!o.isInstancedMesh+'/'+!!o.instanceColor;
       if(!materials.has(key)){materials.add(key);fresh=true;}
       collectTextures(m,textures);
     }
@@ -68,6 +70,7 @@ export async function prepareMobileView(world, additionalRoots=[], additionalTex
     if((o.isMesh||o.isLine||o.isPoints)&&(!o.frustumCulled||frustum.intersectsObject(o)||nextFrusta.some(f=>f.intersectsObject(o))))queue(o);
   });
   for(const root of additionalRoots)root?.traverseVisible(queue);
+  for(const mesh of rehearsal?.backdrop??[])queue(mesh);
   for(const {root} of rehearsal?.appearances??[])for(const child of root.children)child.traverseVisible(queue);
   for(const effect of rehearsal?.effects??[])queue(effect);
   // These are references for compile(), not a second scene for rendering.
@@ -89,10 +92,13 @@ export async function prepareMobileView(world, additionalRoots=[], additionalTex
   // Some drivers defer uniform discovery and mesh-buffer upload until a
   // program is first drawn. Rehearse offscreen before handing over the yard.
   const buffer=world.composer?.readBuffer;
-  if(rehearsal && !world.presented){
+  // A chapter can also rehearse a reverse angle during its title. Never
+  // scissor the live canvas when there is no offscreen colour pass.
+  if(rehearsal && (!world.presented || buffer&&rehearsal.cut?.())){
     // Both resident LODs use the same skeleton but can select different skin,
     // cloth and shadow programs. Draw the alternate meshes only in rehearsal.
     const alternates=additionalRoots.filter(o=>o?.userData.rehearseActor&&!o.parent);
+    if(rehearsal.prop&&!rehearsal.prop.parent)alternates.push(rehearsal.prop);
     const previous=renderer.getRenderTarget();
     // Low quality renders directly to the sRGB canvas. Exercise that actual
     // output variant too; a linear dummy target would link different programs.
@@ -118,6 +124,13 @@ export async function prepareMobileView(world, additionalRoots=[], additionalTex
           scene.overrideMaterial=world.ao.normalMaterial;
           for(const viewCamera of rehearsal.cameras)renderer.render(scene,viewCamera);
         }finally{scene.overrideMaterial=original;world.ao.restoreVisibility();}
+      }
+      if(rehearsal.cut&&world.bokeh){
+        const original=scene.overrideMaterial;
+        try{
+          scene.overrideMaterial=world.bokeh.materialDepth;
+          for(const viewCamera of rehearsal.cameras)renderer.render(scene,viewCamera);
+        }finally{scene.overrideMaterial=original;}
       }
     }finally{
       for(const root of alternates)root.removeFromParent();

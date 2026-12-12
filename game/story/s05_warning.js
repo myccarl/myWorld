@@ -99,7 +99,7 @@ export default {
         ["维克托", "下班，清场。"],
         ["narr", "书记员低下头，把在场的人全记作早退。", { vo: true }],
         ["hero", "等一下。", { beat: 'paper' }],
-        ["narr", "{heroName}举起那张蓝联，往人前走了一步。他很少走到人前面。", { act: 'staged', duration: 1.9, vo: true }],
+        ["narr", "{heroName}举起那张蓝联，往人前走了一步。他很少走到人前面。", { act: 'staged', duration: 1.24, vo: true }],
         ["hero", "这些袋子是我装的。头一只的封绳——"],
         ["narr", "斯拉特的手从大衣里出来。枪口抬起来，对着{heroName}的胸口。", { beat: 'threat', act: 'staged', duration: 1.05 }]
       ],

@@ -26,7 +26,14 @@ await doc.transform(
   dedup(),
   // 法线贴图质量高一点（有损压缩的块状瑕疵在法线上最明显）
   textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^normalTexture$/, quality: Number(normalQ) }),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(?!normalTexture$).*/, quality: Number(colorQ) }),
+  textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(?!normalTexture$).*/, quality: Number(colorQ) })
+);
+// sharp 给的贴图数据和后面 meshopt 重排用的内存会撞上（贴图随机坏掉几张）：压完立刻各拷一份独立的
+for (const texture of doc.getRoot().listTextures()) {
+  const image = texture.getImage();
+  if (image) texture.setImage(new Uint8Array(image));
+}
+await doc.transform(
   reorder({ encoder: MeshoptEncoder, target: 'size' }),
   prune({ keepLeaves: true, keepExtras: true, keepAttributes: true })
 );

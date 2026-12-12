@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {filmShader} from './film.js';
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 
 // One finite-aperture resolve at the medium drawing-buffer size. Sample the
@@ -17,6 +18,7 @@ export function makeWeighLens(world,scene,camera){
     depthTest:false,depthWrite:false,
     defines:{EDGE_SAMPLES:world.qualityName==='high'?8:6,LENS_SAMPLES:world.qualityName==='high'?16:12},
     uniforms:{
+      ...world.film.uniforms,
       frame:{value:target.texture},depth:{value:target.depthTexture},size:{value:size},
       nearFar:{value:new T.Vector2(camera.near,camera.far)},
       focus:{value:3},
@@ -24,6 +26,7 @@ export function makeWeighLens(world,scene,camera){
     },
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`varying vec2 vUv;
+      ${filmShader}
       uniform sampler2D frame,depth;
       uniform vec2 size,nearFar; uniform float focus; uniform mat4 invProj,cameraWorld;
       float zAt(vec2 uv){float d=texture2D(depth,uv).r;return nearFar.x*nearFar.y/(nearFar.y-d*(nearFar.y-nearFar.x));}
@@ -72,6 +75,7 @@ export function makeWeighLens(world,scene,camera){
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        gl_FragColor.rgb=printColour(gl_FragColor.rgb,vUv);
       }`
   });
   const quad=new FullScreenQuad(mat),subject=new T.Vector3();
@@ -79,6 +83,7 @@ export function makeWeighLens(world,scene,camera){
     render(point,dt,cut){
       renderer.getDrawingBufferSize(size);
       if(target.width!==size.x||target.height!==size.y)target.setSize(size.x,size.y);
+      world.film.begin(camera,dt);
       camera.updateMatrixWorld();
       const distance=Math.max(camera.near,-subject.copy(point).applyMatrix4(camera.matrixWorldInverse).z);
       const f=mat.uniforms.focus;
@@ -87,7 +92,7 @@ export function makeWeighLens(world,scene,camera){
       try{
         renderer.setRenderTarget(target);renderer.render(scene,camera);
         renderer.setRenderTarget(previous);quad.render(renderer);
-      }finally{renderer.setRenderTarget(previous);}
+      }finally{renderer.setRenderTarget(previous);world.film.end(camera);}
     },
     dispose(){quad.dispose();mat.dispose();target.dispose();}
   };

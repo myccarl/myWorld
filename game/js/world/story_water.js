@@ -1,3 +1,5 @@
+import {current} from './story_current.js';
+import {finishProps} from './scene_finishes.js';
 import * as T from 'three';
 import {V,group,box,cyl,mesh,ring,cord,paint,plane,label,ease,brass,cream,ink,iron,wood} from './story_objects.js';
 
@@ -22,11 +24,9 @@ export function canalShot(s){
     return u=>{lamp.rotation.z=.21*Math.sin(10*u);glass.material.emissiveIntensity=2+.23*Math.sin(22*u);};
   }
   if(k==='reflections'||k==='sternLights')return nightCanal(s);
-  const geo=new T.PlaneGeometry(6,6,56,56);geo.rotateX(-Math.PI/2);
-  const surface=mesh(root,geo,0x80613b),points=geo.attributes.position;
-  surface.material.roughness=.29;surface.material.emissiveIntensity=.1;
+  const flow=current(root,s.world.qualityName==='low');
   const boat=group(root),hull=group(boat);
-  const hasBoat=['sink','mast','barge','crates'].includes(k);
+  const hasBoat=['ferry','sink','mast','barge','crates'].includes(k);
   hull.visible=hasBoat;
   if(hasBoat){
     box(hull,iron,.47,.085,.179,0,.027,0);
@@ -38,9 +38,18 @@ export function canalShot(s){
       box(hull,i%2?0xaf7a44:0xc79561,.26,.04,.036,.029,.084,z);
       for(const x of [-.064,.122])box(hull,iron,.006,.003,.036,x,.105,z);
     }
+    if(k==='ferry'){
+      for(const o of hull.children.slice(5))o.visible=false;
+      for(let i=-1;i<=1;i++)box(hull,wood,.03,.01,.17,.135*i,.068,0);
+      cyl(hull,brass,.012,.03,-.156,.289,0).material.emissiveIntensity=2;
+    }
+    for(const dir of [-1,1]){
+      const buoy=ring(hull,0x523c29,.027,.008,.141,.029,dir*.102);
+      buoy.rotation.x=0;
+    }
     const tarp=group(hull,-.101,.114,0);
     box(tarp,0x39463d,.27,.005,.153,.135,0,0);
-    if(k==='sink')tarp.visible=false;
+    if(k==='sink'||k==='ferry')tarp.visible=false;
     boat.userData.tarp=tarp;
   }else if(k==='flood'){
     cyl(root,wood,.067,.5,0,.006,0);
@@ -50,17 +59,37 @@ export function canalShot(s){
       const plank=box(root,dir<0?iron:wood,.1,.036,1,dir*(.27+i*.107),.133,0);
       plank.rotation.y=.042*Math.sin(i+dir);
     }
-    for(let i=0;i<12;i++)box(root,0xd4c499,.046,.006,.014,.15*Math.sin(i*7),.009,.28*Math.cos(i));
-  }
-  s.aim(.14,.55,.59,.72,.066);
-  return u=>{
-    for(let i=0;i<points.count;i++){
-      const x=points.getX(i),z=points.getZ(i);
-      points.setY(i,.013*Math.sin(22*x+8*u)*Math.cos(14*z-9*u)+.006*Math.sin(32*z+9*x+14*u));
+    for(const dir of [-1,1]){
+      const joist=box(root,iron,.12,.046,.05,dir*.204,.103,-dir*.105);
+      joist.rotation.y=dir*.22;
+      box(root,wood,.048,.29,.092,dir*.29,.011,-dir*.105);
     }
-    points.needsUpdate=true;geo.computeVertexNormals();
+  }
+  if(hasBoat){
+    for(const sign of [-1,1]){
+      const bow=cyl(hull,iron,.089,.092,sign*.227,.025,0);
+      bow.scale.x=.64;
+      const rim=cyl(hull,wood,.09,.014,sign*.227,.076,0);rim.scale.x=.64;
+      for(const x of [-.202,.202])cyl(hull,iron,.008,.031,x,.096,.047*sign);
+      cord(hull,0x987850,.0025,[[-.20,.1,.047*sign],[-.156,.289,0],[.202,.1,.047*sign]]);
+      cord(hull,0xad9772,.003,[[-.194,.098,.047*sign],[-.14,.058,.094*sign],[-.073,.022,.095*sign],[.06,.051,.095*sign],[.20,.096,.047*sign]]);
+    }
+    const bank=group(root,0,-.055,-.78);
+    for(let i=0;i<8;i++){
+      box(bank,0x423e37,.462,.43,.112,(i-4)*.47,.16,0);
+      box(bank,wood,.067,.41,.067,(i-4)*.47,.129,.072);
+    }
+    s.aim(.114,k==='crates'?.47:.241,.62,.65,.105);
+  }else if(k==='gap'){
+    for(const sign of [-1,1])for(let i=0;i<6;i++)cyl(root,brass,.009,.012,.268*sign,.156,-.43+i*.163);
+    s.aim(.19,.62,.387,.67,.074);
+  }else s.aim(.14,.39,.45,.58,.066);
+  finishProps(s.world,root,brass,iron,wood);
+  return u=>{
+    flow(u);
     if(!hasBoat)return;
-    boat.rotation.y=k==='crates'?-.12:-.51+ease(u)*1.44;
+    if(k==='ferry')boat.position.x=.29*(ease(u)-.5);
+    boat.rotation.y=k==='ferry'?.11:k==='crates'?-.12:-.51+ease(u)*1.44;
     boat.rotation.x=.066*Math.sin(14*u);
     boat.position.y=.008*Math.sin(10*u)-(k==='sink' ? .38*ease(u,.15,1):k==='mast' ? .224:0);
     boat.rotation.z=k==='sink' ? .48*ease(u):0;

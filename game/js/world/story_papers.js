@@ -22,6 +22,7 @@ const entries={
   receipt:['WAGES    /    RECEIPT','Amount    £  ________','Received by','____________________'],
   letter:['TO THE 27 MEN','My account of that evening','I took the money ...','','Signed  ___________'],
   map:['OLD STREET','                 HANDRAIL','                 CROSS HERE','                 REST','                 WEIGH-HOUSE'],
+  signed:['STATEMENT','11 APRIL','GREY LOCK WEIGH-HOUSE','Signed','',''],
   confession:['POLICE     /     STATEMENT','11 APRIL','GREY LOCK WEIGH-HOUSE','Statement of the witness'],
   errors:['GREY LOCK','I txxtook the packets','to the offxxxice.','I xxxx handed them over.'],
   repair:['REPAIR TICKET','CUSTOMER','POCKET WATCH       1'],
@@ -66,7 +67,7 @@ function print(c,kind,progress,name){
       c.beginPath();c.moveTo(255,97);c.lineTo(302,152);c.lineTo(245,202);c.lineTo(273,260);c.stroke();
     }
   }
-  if(kind==='repair'||kind==='letter'){
+  if(kind==='repair'||kind==='letter'||kind==='signed'){
     c.fillStyle='#223856';c.font='italic 31px Georgia,serif';
     c.fillText(name,256,kind==='repair'?238:263,261);
   }
@@ -114,13 +115,14 @@ export function paperShot(s){
   const {root,kind,config}=s;
   if(kind==='keepsake')return keepsake(s);
   s.aim(.02,.42,.19,.42);
+  if(kind==='signed')s.aim(.02,.24,.093,.256,.01,.042);
   const page=group(root,0,.016,0);page.rotation.y=.055;
   const count=kind==='compare'?18:kind==='receipt'?27:3;
   for(let i=0;i<Math.min(6,count);i++){
     const p=box(root,i%2?0xc1ac80:0xc9bb99,.32,.002,.2,(i-2)*.012,.002+i*.002,0);p.rotation.y=.12*Math.sin(i*21);
   }
   shadow(root,.62,.40);
-  const name=kind==='letter'?config.heroName:config.callName;
+  const name=kind==='letter'||kind==='signed'?config.heroName:config.callName;
   let ctx,last=-1;
   const tex=paint(c=>{ctx=c;});
   plane(page,tex,.326,.204,0,.001,0);
@@ -139,7 +141,13 @@ export function paperShot(s){
     const r=ease(u,0,.76);
     page.position.z=-.095*(1-r);page.rotation.y=.038+.34*(1-r);
     staple.position.y=.004+.13*(1-ease(u,.68,.82));
-    if(write){
+    if(kind==='signature'||kind==='statement'){
+      const lines=kind==='signature'?1:4,t=step*lines/36,row=Math.min(lines-1,Math.floor(t));
+      const x=(ease(t-row,0,.9)-.5)*(lines===1?.084:.26),z=lines===1?.064:-.029+.032*row;
+      pen.position.set(x,.019+.003*Math.sin(80*u),z+.003*Math.sin(144*u));
+      pen.rotation.set(.39,0,-.64);
+      s.touch(x+.041,.08,pen.position.z+.022);
+    }else if(write){
       const f=kind==='stopPen'?ease(u,0,.24):ease(u,.31,1);
       pen.position.set(.01+f*.092,.019+.003*Math.sin(f*50),.013);
       pen.rotation.set(.39,0,-.64);

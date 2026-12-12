@@ -56,7 +56,7 @@ export class Cast {
       actor.poseDue = 0;
       actor.poseOffset = (this.actors.size * .61803398875) % 1;
       this.actors.set(id, actor);
-      if (def.model && !mobile && !def.defer) this.loadModel(actor);
+      // A town resident without a scene entry need not compete with the title.
     }
   }
 
@@ -103,7 +103,7 @@ export class Cast {
           mesh.frustumCulled = true;
         });
       }
-      if(this.mobile&&this.prepareResident){
+      if(this.prepareResident){
         try{await this.prepareResident(real.object);}
         catch(e){console.warn('[角色] 预热不可用，直接显示已载入模型',e);}
       }
@@ -187,7 +187,7 @@ export class Cast {
     a.poseDebt = a.poseDue = 0;
     const obj = a.ch.object;
     if (!e) { obj.visible = false; return; }
-    if(a.def.defer&&!this.mobile&&a.modelState==='waiting')this.loadModel(a);
+    if(a.def.model&&!this.mobile&&a.modelState==='waiting')this.loadModel(a);
     if(a.id==='granny')a.ch.setCapVisible?.(e.at!=='npc_granny_shop');
     const start = this.anchorPos(e.at || (e.path && e.path[0]));
     // The timber lip of the shop display crosses the original mark at chin
@@ -289,8 +289,7 @@ export class Cast {
   }
 
   // 给玩家用的碰撞盒（猫太矮，玩家能跨过去）
-  colliders() {
-    const out = [];
+  colliders(out=[]) {
     for (const a of this.actors.values()) if (a.ch.object.visible) out.push(a.box);
     return out;
   }
@@ -300,7 +299,7 @@ export class Cast {
     if (this.mobile) this.scheduleModels(playerPos, camera, inShot);
     for (const a of this.actors.values()) {
       const obj = a.ch.object;
-      if (!obj.visible || !a.entry) continue;
+      if (!obj.visible || !a.entry || a.onStage) continue;
       const e = a.entry;
       const isCat = a.def.kind === 'cat';
       let moving = false;
@@ -392,6 +391,7 @@ export class Cast {
       a.poseDebt += dt;
       if (full || changed || this.time + 1e-8 >= a.poseDue) {
         a.ch.update(a.poseDebt);
+        if(!isCat&&obj.position.distanceToSquared(playerPos)<36)a.ch.groundFeet?.(this.ground,a.poseDebt);
         a.poseDebt = 0;
         a.poseDue = full ? this.time : (Math.floor(this.time * hz - a.poseOffset + 1e-7) + 1 + a.poseOffset) / hz;
       } else {

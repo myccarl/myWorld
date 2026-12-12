@@ -34,3 +34,6 @@ tools/voice/audition/
 
 # ---- Python 依赖环境（本机） ----
 tools/.venv/
+
+# 本地 QA 截图（上百 MB，不进公开仓库）
+docs/qa/

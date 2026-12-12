@@ -94,8 +94,9 @@ export function poseWitnesses(mesh){
   mesh.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:mesh.material.map,
     alphaTest:mesh.material.alphaTest,side:mesh.material.side});
   mesh.customDepthMaterial.onBeforeCompile=link;
-  let cue,cueStart=0,clock=0;
-  return (next,age,speech)=>{
+  let cue,cueStart=0,clock=0,breathTime=0;
+  return (next,age,speech,dt)=>{
+    breathTime+=Math.min(.1,dt||0);
     const t=Math.max(0,age);
     if(cue!==next){cue=next;cueStart=clock;}
     clock=cueStart+t;
@@ -127,7 +128,17 @@ export function poseWitnesses(mesh){
       const onset=t-.07-.035*((i*7)%11)-.012*dist;
       const recoil=alarm?(.42+.12*((i*3)%6))*smooth(onset,0,.17+.035*(i%3))*
         (1-smooth(onset,.25,1.17+.11*(i%5))):0;
-      motion[i].set(lerp(state.yaw,turn,attention),.042*recoil+.12*Math.abs(lean),
+      // An independent clock survives the line gates and skipped
+      // sentences. Torso movement falls away completely below the belt.
+      const rhythm=breathTime*(1.12+.071*((i*11)%10))+i*2.39;
+      const inhale=.005*Math.sin(rhythm)+.0016*Math.sin(2*rhythm-.6);
+      const cycle=(breathTime+i*2.91)%(8.4+.57*(i%7));
+      const beat=alarm?0:smooth(cycle,1.4,1.92)*(1-smooth(cycle,2.38,3.04));
+      const type=interests[i%interests.length];
+      const check=type==='guard'?-.34:type==='sceptic'?.19:0;
+      const dip=type==='reader'?.16:type==='listener'?.088*Math.sin(5.2*cycle):0;
+      nod[i]+=beat*dip-.7*inhale;
+      motion[i].set(lerp(state.yaw,turn,attention)+beat*check,.042*recoil+.12*Math.abs(lean)-inhale,
         .077*recoil*dx/dist+Math.cos(heading)*lean,.077*recoil*dz/dist-Math.sin(heading)*lean);
     }
   };

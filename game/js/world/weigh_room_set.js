@@ -1,3 +1,4 @@
+import {sceneFinishes,patina} from './scene_finishes.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -83,18 +84,12 @@ function splitQueueRanges(mesh){
 
 export function makeWeighRoomSet(world){
   const root=new T.Group();root.name='Greylock weigh house';
-  const sources={};
-  world?.scene?.traverse(o=>{
-    for(const m of [].concat(o.material||[])){
-      if(!m.map)continue;
-      const key=m.name==='brick_wall_salt'?'brick':m.name==='wood_plank_weathered'?'wood':null;
-      if(key&&(!sources[key]||(!sources[key].normalMap&&m.normalMap)))sources[key]=m;
-    }
-  });
+  const sources=sceneFinishes(world);
   const palette=(map,metalness=0,roughness=.86)=>new T.MeshStandardMaterial({map:map||null,vertexColors:true,metalness,roughness});
   const solid=palette(),iron=palette(null,.43,.57),wood=palette(sources.wood?.map),brick=palette(sources.brick?.map);
   const glass=new T.MeshBasicMaterial({vertexColors:true,map:dirtyGlass()});
   finishRoomSurface(wood,'wood',sources.wood);finishRoomSurface(brick,'brick',sources.brick);
+  patina(iron,sources.iron);
   finishRoomGlass(glass);
   const paperStock=prepareCounterfoil();
   const ink=palette(printSheet(),0,.92),parts=new Map();
@@ -110,7 +105,7 @@ export function makeWeighRoomSet(world){
   }
   function box(x,y,z,w,h,d,color,material=solid,rx=0,ry=0,rz=0){
     const geo=new T.BoxGeometry(w,h,d);
-    if(material.map&&(material===wood||material===brick)){
+    if(material===wood||material===brick||material===iron){
       // Use the same metre scale across adjoining walls and floor boards.
       const {uv,normal,position}=geo.attributes;
       for(let i=0;i<uv.count;i++){
@@ -206,6 +201,9 @@ export function makeWeighRoomSet(world){
     rod(point(-.19,.20,-.16),point(.19,.20,-.16),.019,'#69553f',wood);
   }
   chair(-1.3,-1.7,-.26);chair(-2.1,1.3,2.88);
+  box(-1.84,.018,1.45,.19,.036,.10,'#c39652',wood,0,.19);
+  box(.12,.595,-3.09,.46,.042,.38,'#59422b',wood);
+  for(const x of [-.04,.28])for(const z of [-3.21,-2.97])box(x,.296,z,.034,.59,.034,'#5c4535',wood);
 
   // Low beam scale, tread plate and poise; only the dial pointer moves.
   box(1.55,.048,-1.45,1.36,.096,1.02,'#343b38',iron);
@@ -297,7 +295,7 @@ export function makeWeighRoomSet(world){
   root.add(shadow);
   root.add(needle);
   return {root,needle,crowd,ready:Promise.all([crowdReady,paperStock.ready]),dressCounterfoil:paperStock.assign,
-    pose(cue,age,speech){poseCrowd?.(cue,age,speech);},dispose(){
+    pose(cue,age,speech,dt){poseCrowd?.(cue,age,speech,dt);},dispose(){
     if(disposed)return;
     disposed=true;root.removeFromParent();
     const materials=new Set();

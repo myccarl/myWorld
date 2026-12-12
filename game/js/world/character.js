@@ -13,6 +13,9 @@
 
 import * as THREE from 'three';
 import { fightStains } from './fight_blood.js';
+import {actorSource} from './actor_source.js';
+import {FootPlant} from './foot_plant.js';
+import {dressCast} from './character_materials.js';
 import {characterAppearance,characterDetailId} from './character_detail.js';
 import {applyCharacterBounce} from './character_bounce.js';
 import { lookName, stylizedOn } from './realism.js';
@@ -281,15 +284,14 @@ export class Cat {
 //   手型（跑步握拳等）完全用动作自带的（Mixamo），代码不再掰手指。
 //   oneShot(名字)：插播一段一次性的动作（例如跑着掉头），播完回到走动。
 // 动作录制时的速度（米/秒）：Mixamo 的 Walking / Jogging / Standard Run 原速对应的行进速度（Codex 按支撑脚后扫测得）
-export const GAIT = { walk: 1.09, jog: 1.94, run: 4.47 };
+export const GAIT = { walk: .94, jog: 1.94, run: 4.47 };
 // 游戏里三档的速度（玩家实际走多快）。混合按这三个点分配：正好在小跑速度时就是纯小跑，不会混进快跑
 export const SPEEDS = { walk: 1.4, jog: 2.6, run: 6.0 };
 const W_FADE = 0.25;
 
 export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, castShadow = false, fightWear=false,
   world=null,role='native',costume=null,stage=false,initialDistance=0,viewCamera=null } = {}) {
-  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  const gltf = await actorSource(url);
   const model = gltf.scene;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = castShadow; o.frustumCulled = false; } });
   if (stylizedOn()) stylizeCharacter(model);
@@ -373,7 +375,10 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
     for (const [k, a] of actions) if (k.includes(name)) return a;
     return null;
   };
-  const idle = find('idle');
+  // 有动捕版本的人：站着用"呼吸"，说话用"平静说话"（Mixamo，见 tools/build_greylock_cast.sh），比原来的循环自然
+  const MOCAP = { idle: 'idle_breathing', talk: 'talk_calm' };
+  const mocap = (name) => (MOCAP[name] && actions.has(MOCAP[name]) ? MOCAP[name] : name);
+  const idle = exact(mocap('idle')) || find('idle');
   // 走动的几段：按速度从慢到快
   const loco = ['walk', 'jog', 'run'].map((n) => ({ n, v: SPEEDS[n], a: exact(n) })).filter((c) => c.a);
   // 每段一个循环在游戏里走多远（米）：按游戏速度和录制速度的比例拉长，三档步频一致（约 1.3 倍原速播放）
@@ -403,10 +408,27 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
   const tmpV = new THREE.Vector3();
   const tmpV2 = new THREE.Vector3();
 
+  let feet;
+  const blend=new Map();
   const target = new Map(); // action → 目标权重
+  const scrubbed = new Set(); // 时间线在拨的动作（timeScale 为 0）
   const ch = {
     object,
     standingFeet,
+    groundFeet(ground,dt,supported=true){
+      if(!standingFeet.l||!standingFeet.r)return;
+      (feet??=new FootPlant(this)).solve(this,ground,dt,supported);
+    },
+    transition:null,
+    stepChange(moving){
+      if(this.shot||this.mode==='scrub')return;
+      const name=moving?'walk_start':'walk_stop',a=exact(name);
+      if(!a)return;
+      // The raw takes include waiting before and after the step. Use
+      // the weight transfer and first swing only. The gait keeps its phase.
+      this.transition={name,a,age:0,length:moving?.46:.39,at:moving?.59:1.22};
+      if(moving)this.phase=.15;
+    },
     fightMarks:fightWear?fightStains(model):null,
     setLeftEyeCovered(on){if(eyeDressing)eyeDressing.visible=!!on;},
     setCapVisible(on){if(headwear){headwear.visible=!!on;scalpLimit.value=on?hatBand:1e4;}},
@@ -429,34 +451,68 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
       a.setLoop(THREE.LoopOnce, 1);
       a.clampWhenFinished = true;
       a.timeScale = 1;
+      this.transition=null;
       this.shot = { a, t: 0, d: a.getClip().duration };
       return this.shot.d;
     },
+    // 剧情时间线：直接给几段动作的时刻和权重 [[名字, 秒, 权重], ...]，不循环的段停在末帧；
+    // 不做平滑过渡，时间线拖到哪一刻、跳过到哪一刻，姿势都对得上。切回 play / locomote 即恢复正常播放。
+    pose(list) {
+      this.transition=null;
+      this.mode = 'scrub'; this.cur = null; this.shot = null;
+      for (const a of actions.values()) { target.set(a, 0); a.setEffectiveWeight(0); }
+      let total=0;
+      for (const [name, t, w = 1] of list) {
+        const a = exact(name);
+        if (!a || w <= 0) continue;
+        const d = a.getClip().duration;
+        const sample=THREE.MathUtils.clamp(t,0,d-.0001),previous=target.get(a)||0;
+        // Two keys of the same take share a mixer action. Interpolate
+        // their time before accumulating their weight, including at a hold.
+        a.time=previous?(a.time*previous+sample*w)/(previous+w):sample;
+        a.timeScale=0;total+=w;
+        a.setEffectiveWeight(previous+w);target.set(a,previous+w);scrubbed.add(a);
+      }
+      if(total===0&&idle){idle.setEffectiveWeight(1);target.set(idle,1);}
+      else if(total>0&&Math.abs(total-1)>.0001){
+        // A missing optional clip must never blend the bind pose into a take.
+        for(const [a,w] of target)if(w>0){target.set(a,w/total);a.setEffectiveWeight(w/total);}
+      }
+    },
+    clipLength(name) { return exact(name)?.getClip().duration || 0; },
     play(name, immediate = false) {
+      if (this.mode === 'scrub') { for (const a of scrubbed) a.timeScale = 1; scrubbed.clear(); immediate = true; }
+      if(immediate)this.transition=null;
+      else if(this.cur==='idle'&&name==='walk')this.stepChange(true);
+      else if(this.cur==='walk'&&name==='idle')this.stepChange(false);
+      else if(name!=='walk'&&name!=='idle')this.transition=null;
       this.mode = 'other';
       if (name === this.cur && !immediate) return;
       this.cur = name;
-      const next = find(name) || idle;
+      const next = exact(mocap(name)) || find(name) || idle;
       for (const a of actions.values()) {
         const weight = a === next ? 1 : 0;
         target.set(a, weight);
         if (immediate) a.setEffectiveWeight(weight);
       }
       // 其他人的走 / 跑各自错开起步的位置
-      if (next && (name === 'walk' || name === 'run' || name === 'carrywalk')) next.time = this.phase * next.getClip().duration;
+      if (next && (name === 'walk' || name === 'run' || name === 'carrywalk' || mocap(name) !== name)) next.time = this.phase * next.getClip().duration;
     },
     // 按速度走动（玩家用）
     locomote(v) {
+      if (this.mode === 'scrub') { for (const a of scrubbed) a.timeScale = 1; scrubbed.clear(); }
+      if((this.locoSpeed>.15)!==(v>.15))this.stepChange(v>.15);
       this.mode = 'loco';
       this.cur = v < 0.15 ? 'idle' : v < (SPEEDS.walk + SPEEDS.jog) / 2 ? 'walk' : v < (SPEEDS.jog + SPEEDS.run) / 2 ? 'jog' : 'run';
       this.locoSpeed = v;
     },
     lookAt(p) { this.look = p ? (this.look || new THREE.Vector3()).copy(p) : null; },
     update(dt) {
+      feet?.ik.reset();
       if (this.mode === 'loco' && loco.length) {
         const v = this.locoSpeed;
         // 走动几段的权重：在相邻两段之间按速度线性分配
-        const ws = new Map();
+        const ws=blend;ws.clear();
         if (v <= loco[0].v) ws.set(loco[0], 1);
         else if (v >= loco[loco.length - 1].v) ws.set(loco[loco.length - 1], 1);
         else for (let i = 0; i < loco.length - 1; i++) {
@@ -472,7 +528,7 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
         for (const [c, w] of ws) stride += c.stride * w;
         if (stride > 0 && v > 0.05) this.phase = (this.phase + (v * dt) / stride) % 1;
         for (const c of loco) { c.a.timeScale = 0; c.a.time = this.phase * c.a.getClip().duration; }
-      } else {
+      } else if (this.mode !== 'scrub') {
         for (const c of loco) c.a.timeScale = this.cur === c.n ? this.speedScale : 1;
         const carry = find('carrywalk');
         if (carry && this.cur === 'carrywalk') carry.timeScale = this.speedScale;
@@ -486,9 +542,19 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
         else { for (const a of actions.values()) target.set(a, a === sh.a ? 1 : 0); fade = 0.1; }
       }
       // 权重平滑过渡
-      const k = Math.min(1, dt / fade);
+      const take=this.transition;
+      let layer=0;
+      if(take){
+        take.age+=dt;
+        const u=Math.min(1,take.age/take.length);
+        layer=.82*THREE.MathUtils.smoothstep(u,0,.24)*(1-THREE.MathUtils.smoothstep(u,.52,1));
+        take.a.timeScale=0;take.a.time=take.at+u*.68;
+        fade=.067;
+        if(u===1)this.transition=null;
+      }
+      const k = 1-Math.exp(-dt/fade);
       for (const a of actions.values()) {
-        const t = target.get(a) ?? 0;
+        const t=(target.get(a)??0)*(1-layer)+(take?.a===a?layer:0);
         const w = a.getEffectiveWeight();
         if (w !== t) {
           // Let fully faded actions stop sampling their bone tracks.
@@ -531,6 +597,7 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
   };
   ch.play('idle', true);
   ch.update(0);
+  if(world?.foundry&&/\/rb_(?:work|suit)_/.test(url))dressCast(model,world.qualityName);
   costume?.(ch);
   if(!stage&&world&&lookName()==='foundry')ch.townBounce=applyCharacterBounce(model);
   const detailId=characterDetailId(url);

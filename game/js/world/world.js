@@ -5,6 +5,7 @@
 // 画质分档：高 / 中 / 低，影响像素比、阴影、视距；首次进入按设备粗略判断，选择保存在本机。
 
 import * as THREE from 'three';
+import {Film, filmShader} from './film.js';
 import { ResolutionBudget, FrameTimer } from './resolution_budget.js';
 import { lookName, realismOn, stylizedOn, SkyEnvironment } from './realism.js';
 
@@ -45,6 +46,7 @@ export class World {
     this.realism = realismOn(qualityName); // 写实管线（R1），见 realism.js
     this.stylized = stylizedOn();
     this.foundry = lookName() === 'foundry';
+    this.film = new Film(this);
 
     const r = (this.renderer = new THREE.WebGLRenderer({
       antialias: this.q.antialias,
@@ -159,6 +161,7 @@ export class World {
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform float vignette; uniform float saturation; uniform vec3 lift;
+        ${filmShader}
         uniform float real; uniform float styl; uniform float time; uniform vec2 res; varying vec2 vUv;
         #ifdef COMPACT_DISPLAY
         uniform sampler2D bloomNear,bloomWide;uniform float bloomGain;
@@ -200,6 +203,16 @@ export class World {
           }
           #ifdef COMPACT_DISPLAY
           #ifdef DIALOGUE_DEPTH
+          // Two opposing pairs reject a flat surface's depth gradient.
+          if(filmMix.x>0.){
+            float zc=viewDepth(vUv);
+            vec2 r=vec2(1./res.x,1./res.y)*clamp(.035*res.y/max(zc,.1),2.,10.);
+            vec2 dx=vec2(r.x,0.),dy=vec2(0.,r.y);
+            vec4 dz=zc-vec4(viewDepth(vUv-dx),viewDepth(vUv+dx),viewDepth(vUv-dy),viewDepth(vUv+dy));
+            vec4 nearOccluder=clamp(dz/.055,-1.,1.)*(1.-smoothstep(vec4(.08),vec4(.26),abs(dz)));
+            float contact=max(0.,nearOccluder.x+nearOccluder.y)+max(0.,nearOccluder.z+nearOccluder.w);
+            c.rgb*=1.-min(.24,contact*.105);
+          }
           if(storyFocus>0.){
             float z=viewDepth(vUv);
             float radius=clamp(abs(4.*(z-storyFocus)/z)-.64,0.,2.8)*res.y/600.;
@@ -221,6 +234,10 @@ export class World {
           #endif
           c=linearToOutputTexel(c);
           #endif
+          if(filmMix.x>0.){
+            gl_FragColor=vec4(printColour(c.rgb,vUv),c.a);
+            return;
+          }
           float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
           c.rgb = mix(vec3(l), c.rgb, saturation) + lift * (1.0 - l);
           if (styl > 0.5) {
@@ -246,6 +263,7 @@ export class World {
       this.grade.uniforms.bloomNear.value=this.bloom.near.texture;
       this.grade.uniforms.bloomWide.value=this.bloom.wide.texture;
     }
+    Object.assign(this.grade.uniforms,this.film.uniforms);
     c.addPass(this.grade);
     this.composer = c;
     this.postHalf = half;
@@ -341,8 +359,12 @@ export class World {
     // 景深：有对焦距离时打开（对话、预设镜头），否则关掉省性能
     if (this.bokeh) {
       const on = this.focusDist != null;
+      const previous=this.bokeh.enabled;
       this.bokeh.enabled = on;
-      if (on) this.bokeh.uniforms.focus.value += (this.focusDist - this.bokeh.uniforms.focus.value) * 0.15;
+      if(on){
+        const focus=this.bokeh.uniforms.focus;
+        focus.value=previous?THREE.MathUtils.damp(focus.value,this.focusDist,10,dt):this.focusDist;
+      }
     }
     if (this.composer) {
       const shadows = this.renderer.shadowMap;
@@ -367,8 +389,9 @@ export class World {
         this.scene.matrixWorldAutoUpdate=false;
       }
       this.frameTimer.begin();
+      this.film.begin(this.camera,this.paused?0:dt);
       try { this.composer.render(dt); }
-      finally { this.frameTimer.end();shadows.autoUpdate=auto;this.scene.matrixWorldAutoUpdate=autoWorld; }
+      finally { this.film.end(this.camera);this.frameTimer.end();shadows.autoUpdate=auto;this.scene.matrixWorldAutoUpdate=autoWorld; }
     } else {
       this.frameTimer.begin();
       try { this.renderer.render(this.scene, this.camera); }

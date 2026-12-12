@@ -3,12 +3,21 @@ import { pathToFileURL } from 'node:url';
 const root = process.argv[2];
 const { scenes } = await import(pathToFileURL(root + '/story/index.js').href);
 const clues = (await import(pathToFileURL(root + '/story/clues.js').href)).default;
+const {expressions,faceCues,spokenLines}=await import(pathToFileURL(root+'/js/world/face_cues.js').href);
 const sceneIds = new Set(scenes.map((s) => s.id));
 const problems = [];
 const setFlags = new Set(['completed']);
 const readFlags = new Map();
 
 for (const s of scenes) {
+  const score=faceCues[s.id.slice(0,3)]||{};
+  for(const id of Object.keys(score))if(!s.nodes[id])problems.push(s.id+'/'+id+' 表情标注找不到节点');
+  for(const [id,n] of Object.entries(s.nodes)){
+    const lines=spokenLines(n);
+    const marks=score[id]||'';
+    if(marks.length!==lines.length||[...marks].some(mark=>!expressions[mark]))
+      problems.push(s.id+'/'+id+' 表情标注 '+marks+' 应有 '+lines.length+' 个');
+  }
   const ids = new Set(Object.keys(s.nodes));
   const target = (from, t) => {
     if (!t) problems.push(`${s.id}/${from}: 空跳转`);
@@ -52,3 +61,5 @@ for (const [f, where] of readFlags) if (!setFlags.has(f)) problems.push(`flag ${
 
 console.log(problems.length ? problems.join('\n') : 'OK：没有发现问题');
 console.log('设置过的 flags：', [...setFlags].sort().join(' '));
+
+if(problems.length)process.exitCode=1;

@@ -3,11 +3,11 @@ import { bindRocketboxFace } from './rocketbox_face.js';
 import { audio } from '../audio/audio.js';
 
 const V=()=>new T.Vector3();
-const names=['victor','slater','hero','elsie','player'];
-const speakers={'维克托':'victor','斯拉特':'slater','埃尔西':'elsie',hero:'hero',me:'player'};
+const names=['joe','victor','slater','hero','elsie','player'];
+const speakers={'老乔':'joe','维克托':'victor','斯拉特':'slater','埃尔西':'elsie',hero:'hero',me:'player'};
 const focus={entry:'victor',greet:'victor',sit:'victor',stand:'player',ledger:'elsie',
   door:'slater',paper:'hero',threat:'slater',shot:'slater',gunshot:'player',froze:'hero'};
-const addressee={victor:'player',slater:'hero',hero:'victor',elsie:'victor',player:'victor'};
+const addressee={joe:'victor',victor:'player',slater:'hero',hero:'victor',elsie:'victor',player:'victor'};
 const clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep;
 
 // With subtitle-only dialogue, give each written phrase an onset and release.
@@ -154,15 +154,16 @@ export class WeighRoomExpression {
       const glance=1-Math.exp(-dt*20);
       r.eyeYaw+=(clamp(yaw,-.63,.63)-r.eyeYaw)*glance;
       r.eyePitch+=(clamp(pitch,down-.015,.24)-r.eyePitch)*glance;
-      r.tension+=((danger?1:cue==='door'?.55:cue==='ledger'?.24:.08)-r.tension)*gain;
-      const smile=id==='victor'&&(cue==='entry'||cue==='greet'||(cue==='ledger'&&(speaking||this.holdSmile)));
-      const worry=(id==='elsie'||id==='hero')&&(cue==='door'||danger);
+      const emotion=speaking?this.emotion:null;
+      r.tension+=((emotion==='angry'?1:emotion==='tense'?.64:danger?1:cue==='door'?.55:cue==='ledger'?.24:.08)-r.tension)*gain;
+      const smile=emotion==='warm'||(!emotion||emotion==='calm')&&id==='victor'&&(cue==='entry'||cue==='greet'||(cue==='ledger'&&(speaking||this.holdSmile)));
+      const worry=emotion==='sad'||(id==='elsie'||id==='hero')&&(cue==='door'||danger);
       r.smile+=((smile?1:0)-r.smile)*gain;r.worry+=((worry?1:0)-r.worry)*gain;
       r.voice+=((speaking?syllable:0)-r.voice)*(1-Math.exp(-dt*32));
       r.round+=((speaking&&beat?.rounded?syllable:0)-r.round)*(1-Math.exp(-dt*26));
       if(this.time>=r.blinkAt){
         r.blinking=this.time;
-        r.blinkAt=this.time+2.8+1.95*(.5+.5*Math.sin(this.time*1.37+i*2.5))+(danger?.7:0);
+        r.blinkAt=this.time+2.8+1.95*Math.random()+(danger?.7:0);
       }
       const age=this.time-r.blinking;
       let blink=age<.175?(age<.058?smooth(age,0,.058):1-smooth(age,.058,.175)):0;
@@ -189,7 +190,7 @@ export class WeighRoomExpression {
         l.brow.position.addScaledVector(r.side,(k?1:-1)*.0021*r.tension);
         l.outer.position.addScaledVector(r.up,raised*.65+.0018*r.tension);
         const smileLift=r.smile*(k?.002:.0037);
-        l.lip.position.addScaledVector(r.up,smileLift-.0017*r.tension-.0012*r.voice);
+        l.lip.position.addScaledVector(r.up,smileLift-.0024*r.worry-.0017*r.tension-.0012*r.voice);
         l.lip.position.addScaledVector(r.side,(k?-1:1)*.0024*r.smile);
         l.lip.position.addScaledVector(r.side,(k?1:-1)*.0038*r.round);
         l.cheek?.position.addScaledVector(r.up,smileLift*.65);

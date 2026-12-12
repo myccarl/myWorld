@@ -22,6 +22,7 @@ export function setupNarration(context) {
   ui.onReset(leave);
   function stage(meta,seconds,node,scene) {
     if(world.storyStage)return world.storyStage.action(meta.duration,seconds);
+    if(node.fx3d?.lid==='open')return insert({who:'hero',do:'openBox'},seconds);
     if(scene.id==='s01_dawn'||scene.id==='s05_warning')return null;
     const finish=()=>{
       if(storyMail.actor){storyMail.transferTime=3.1;storyMail.restore();storyMail.frame(0);}
@@ -31,19 +32,21 @@ export function setupNarration(context) {
     return staged=beatClock(meta.duration,seconds,finish);
   }
 
+  function insert(act,seconds) {
+    // The first insert can precede the first frame of the shop.
+    if(shopScenes.active&&!shopScenes.stage)shopScenes.frame(0);
+    if(!storyBeats[act.do])return workshop.start(act,seconds);
+    detail=new StoryCloseup(context,act,seconds);
+    return detail.clock;
+  }
   engine.setLinePerformer(async function performLine([who, text, meta = {}], node, scene, options) {
     if (meta.card) return ui.card(text);
     const clip = (meta.vo || !meta.act) && audio.canSpeak() && voiceOf(who, text);
     const seconds = clip ? clip.ms / 1000 : Infinity;
     let action;
     if(meta.act==='staged')action=stage(meta,seconds,node,scene);
-    else if(meta.act && storyBeats[meta.act.do]){
-      // A new shop node can start on a close-up before the next render.
-      // Settle its blocking before saving the player's return position.
-      if(shopScenes.active&&!shopScenes.stage)shopScenes.frame(0);
-      detail=new StoryCloseup(context,meta.act,seconds);
-      action=detail.clock;
-    }else if(meta.act)action=workshop.start(meta.act,seconds);
+    else if(meta.act)action=insert(meta.act,seconds);
+    else if(world.storyDirector.supplement)action=insert(world.storyDirector.supplement,seconds);
     // If a room failed to load, its action-only lines must still be readable.
     const needsText = clip ? getSetting('narration') === 'always' : !action || meta.vo;
     try {
@@ -60,7 +63,16 @@ export function setupNarration(context) {
     }
   });
   return {
-    leave,
+    leave,insert,
+    get cue(){return detail?.kind||workshop.act?.do;},
+    seek(seconds){
+      if(workshop.act){workshop.restore();workshop.time=seconds;workshop.frame(0);return true;}
+      if(!detail)return false;
+      detail.restore();detail.elapsed=Math.min(seconds,detail.duration);
+      detail.shot=null;detail.frame(0);
+      return true;
+    },
+    get attention(){return detail?.table?detail.root:null;},
     restore(){detail?.restore();workshop.restore();},
     frame(dt){staged?.tick(dt);detail?.frame(dt);workshop.frame(dt);}
   };

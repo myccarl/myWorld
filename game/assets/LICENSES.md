@@ -325,3 +325,78 @@ SOFTWARE.
 秤房章节埃尔西、维克托和阿尔夫的英国英语对白位于 `voice/en-GB/`。英文改编自本项目剧本，使用火山引擎豆包语音合成 2.0 的 Charlotte、Knightley 和 Russell 音色生成。逐句英文、表演提示和音色编号见 `tools/voice/weigh_uk.mjs`。
 
 九章剧情、玩家对话选项及运河沿岸四个自由漫游事件的英国英语对白也保存在 `voice/en-GB/`。本项目改编英文台本并逐句配写表演指导。配音使用火山引擎豆包语音合成 2.0 的 Charlotte、Knightley、Russell 和 Alfred 基础声线，同声线的角色另设年龄、语气和节奏。玩家按模型配置使用对应的男女录音。台本位于 `tools/voice/story_*_uk.mjs`、`choices_uk.mjs` 和 `roam_uk.mjs`，生成入口为 `node tools/voice/build_voices.mjs --story-uk`。[服务音色目录](https://docs.volcengine.com/docs/doubao-voice/tone-list-3?lang=zh)
+
+## 灰闸旧账 · 过场近景
+
+秤房和道具近景复用上表 Poly Haven 的 brick_wall_003、wood_planks_grey、oak_wood_planks 与 rusty_metal_03。未引入外部贴图。九章调色查找表、毛孔噪声、秤房窗光遮罩和浏览器标签页 SVG 图标由项目代码生成。
+
+## 灰闸旧账 · 秤房和第 2–9 章角色演出
+
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) · [MIT 许可](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md)。沿用原角色网格、绑定和皮肤，在本地重着色并增加服装细节。重定向工具见 tools/build_greylock_cast.sh。
+
+| 游戏角色 | 底模 | 输出 |
+|---|---|---|
+| 布朗太太 | Business_Female_02 | rb_suit_brown |
+| 劳森 | Male_Adult_02 | rb_work_lawson |
+| 匹克 | Male_Adult_07 | rb_work_peake |
+| 卡弗 | Gardener_Male_01 | rb_work_carver |
+
+[Adobe Mixamo](https://www.mixamo.com/) 动作按首次导入的章节登记。只将角色演出所需片段重定向进游戏模型。无蒙皮的原始 FBX 保留在本地 tools/blender/mixamo_source，不随游戏分发。
+
+| 章 | 游戏动作 | Mixamo 动作名 |
+|---|---|---|
+| 1 | `idle_breathing` | Breathing Idle |
+| 1 | `idle_weight_shift` | Weight Shift |
+| 1 | `talk_calm` | Talking |
+| 1 | `talk_argue` | Standing Arguing |
+| 1 | `nod_yes` | Head Nod Yes |
+| 1 | `shake_no` | Shaking Head No |
+| 1 | `look_nervous` | Nervously Look Around |
+| 1 | `look_over_shoulder` | Looking Behind |
+| 1 | `kneel_work` | Kneeling Inspecting |
+| 1 | `kneel_to_stand` | Standing |
+| 1 | `pick_up` | Picking Up |
+| 1 | `give` | Reaching Out |
+| 1 | `receive` | Taking Item |
+| 1 | `point` | Pointing |
+| 1 | `pin_down` | Holding Down |
+| 1 | `pinned_struggle` | Crawling |
+| 1 | `get_up` | Getting Up |
+| 1 | `grab_pull` | Pull Heavy Object |
+| 1 | `punch` | Right Hook |
+| 1 | `dodge` | Dodging Right |
+| 1 | `stumble_back` | Standing React Large From Front |
+| 1 | `angry_walk_off` | Walking Turn 180 |
+| 1 | `put_down` | Putting Down |
+| 2 | `chair_rise` | Standing Up |
+| 2 | `chair_sit` | Sitting |
+| 2 | `drawer_open` | Opening |
+| 2 | `kite_back` | Running Backward |
+| 2 | `rope_pull` | Pulling A Rope |
+| 2 | `seated_talk` | Sitting Talking |
+| 3 | `check_drawer` | Looking Through Files Low |
+| 3 | `desk_write` | Writing |
+| 3 | `kneel_down` | Kneeling Down |
+| 3 | `repair_device` | Working On Device |
+| 4 | `door_exit` | Open Door Outwards |
+| 4 | `drink` | Drinking |
+| 4 | `lid_close` | Closing A Lid |
+| 4 | `lid_open` | Opening A Lid |
+| 4 | `serve_drink` | Bartending |
+| 5 | `count_fingers` | Counting |
+| 5 | `seated_wait` | Sitting Idle |
+| 6 | `box_hold` | Box Idle |
+| 6 | `box_walk` | Box Walk Arc |
+| 6 | `help_up` | Helping Out |
+| 6 | `reach_down` | Reaching Down |
+| 6 | `stair_climb` | Ascending Stairs |
+| 7 | `lever` | Pulling Lever |
+| 7 | `phone_hold` | Talking On Phone |
+| 7 | `turn_stand` | Turning |
+| 8 | `door_in` | Opening Door Inwards |
+| 8 | `rub_arm` | Sitting Rubbing Arm |
+| 8 | `type_keys` | Typing |
+| 8 | `type_start` | Sit To Type |
+| 8 | `type_stop` | Type To Sit |
+| 9 | `cabinet` | Opening |
+| 9 | `reach_out` | Reaching Out |

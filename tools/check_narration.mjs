@@ -73,6 +73,7 @@ for(const scene of [demo,...scenes]) {
         audioIds.add(id);
         const file=new URL(id+'.mp3',directory);
         if(Number.isFinite(index[id])&&index[id]>0&&existsSync(file)&&statSync(file).size){
+          if(m.act==='staged')assert.ok(Math.round(m.duration*1000)+600<=index[id],where+' 演出未留足 600 毫秒');
           ready.add(id);stats.recorded++;
         }
       }

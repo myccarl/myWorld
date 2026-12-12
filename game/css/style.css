@@ -1331,3 +1331,12 @@ body:has(#menu:not([hidden])) #leisure { visibility:hidden; }
 @media(pointer:coarse){ #townJournal button { min-height:44px; } }
 
 #entryStatus, #graphicsStatus { position:fixed; z-index:15; left:50%; top:52%; transform:translate(-50%,-50%); padding:8px 16px; border-radius:4px; background:#292821ed; color:#eee6cd; font:14px/1.5 Georgia,serif; pointer-events:none; }
+
+/* ---------- 剧情动画：黑边与黑场（js/world/cinema.js） ---------- */
+#cinema { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+#cinema i { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .6s ease; }
+#cinema i:first-child { top: 0; }
+#cinema i:nth-child(2) { bottom: 0; }
+#cinema b { position: absolute; inset: 0; background: #000; opacity: 0; }
+body.cinema #cinema i { height: 10.5vh; height: 10.5dvh; }
+@media (orientation: portrait) { body.cinema #cinema i { height: 6dvh; } }

@@ -117,10 +117,10 @@ export class StoryMail {
     this.face.apply(a.ch,{role:a.id,dt,listener:this.eyes,paper:paper.position,reading:read,
       warmth:returned?.8:post?.26:i===4?.48:.08,grip:!post&&!returned?smooth(time,.65,1.8):0,
       squint:!post&&!returned&&i>0&&i<3?smooth(time,1.0,2.4):0,
-      opening:this.who===a.def.speaker?(this.audio.voiceHandle?.opening?.()??0):0});
+      emotion:this.who===a.def.speaker?this.world.film.emotion:null,opening:this.who===a.def.speaker?(this.audio.voiceHandle?.opening?.()??0):0});
     this.eyes.copy(a.ch.object.position);this.eyes.y+=a.def.height*.93;
     this.face.apply(p.ch,{role:'player',dt,listener:this.eyes,paper:paper.position,
-      opening:this.who==='me'?(this.audio.voiceHandle?.opening?.()??0):0,
+      emotion:this.who==='me'?this.world.film.emotion:null,opening:this.who==='me'?(this.audio.voiceHandle?.opening?.()??0):0,
       reading:returned&&i<2?1:post?.32:.12});
   }
 }

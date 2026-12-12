@@ -8,10 +8,17 @@ const digitStart=v(),digitDir=v(),digitTarget=v(),digitOffset=v();
 const digitWorldQ=new T.Quaternion(),digitSwing=new T.Quaternion();
 const fingers=['index','middle','ring','pinky','thumb'];
 const V=(x,y,z)=>new T.Vector3(x,y,z);
-function palmFrame(along,thumbward) {
-  const x=along.clone().normalize();
-  const y=thumbward.clone().cross(x).normalize();
-  return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)));
+// Scratch is local to each synchronous solver. Never return one of these
+// vectors as the contact point of a second hand or the next actor.
+const basisX=v(),basisY=v(),basisZ=v(),basis=new T.Matrix4(),localQ=new T.Quaternion();
+const wristAt=v(),knuckleAt=v(),palmTarget=v(),forearmAt=v(),normalAxis=v();
+const inverseHand=new T.Quaternion(),twistQ=new T.Quaternion(),swingQ=new T.Quaternion();
+const pinchQ=new T.Quaternion(),thumbwardAxis=v(),spanAt=v(),baseAt=v(),contactAt=v();
+const padAt=v(),targetAt=v(),guideAt=v(),distalAt=v(),indexAt=v();
+function palmFrame(along,thumbward,out=new T.Quaternion()) {
+  basisX.copy(along).normalize();
+  basisY.copy(thumbward).cross(basisX).normalize();
+  return out.setFromRotationMatrix(basis.makeBasis(basisX,basisY,basisZ.crossVectors(basisX,basisY)));
 }
 
 // In prop-local metres. The indexed knuckle sits behind the handle, beside
@@ -52,6 +59,7 @@ export class ContactPose {
     if(this.ch===ch) return;
     this.reset();this.ch=ch;this.bones={};
     ch.object.traverse(o=>{if(o.isBone)this.bones[o.name.toLowerCase()]=o;});
+    this.digits={l:{},r:{}};this.pads={l:v(),r:v()};
     this.handFrames={};this.tipAxes={};this.gripDigits={l:[],r:[]};
     if(this.chainOnly)return; // Boxing solves limbs; it never binds a handheld prop.
     for(const side of ['l','r']){
@@ -61,6 +69,7 @@ export class ContactPose {
       this.handFrames[side]=palmFrame(local(middle),local(index).sub(local(pinky))).invert();
       for(const name of fingers){
         const joints=[1,2,3].map(i=>this.bones[name+'_0'+i+'_'+side]);
+        this.digits[side][name]=joints;
         const end=joints[2];
         if(end)this.tipAxes[end.name]=end.position.clone().normalize().applyQuaternion(end.quaternion.clone().invert());
         if(joints.every(Boolean))this.gripDigits[side].push({joints,thumb:name==='thumb'});
@@ -69,7 +78,7 @@ export class ContactPose {
   }
   orient(bone,worldQ,weight=1) {
     this.remember(bone);
-    const local=bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(worldQ);
+    const local=bone.parent.getWorldQuaternion(localQ).invert().multiply(worldQ);
     bone.quaternion.slerp(local,weight);bone.updateWorldMatrix(false,true);
   }
   turn(bone,child,point) {
@@ -99,8 +108,9 @@ export class ContactPose {
     bone.updateWorldMatrix(false,false);
   }
   solve(side,leg,target,pole) {
-    const names=leg?['thigh','calf','foot']:['upperarm','lowerarm','hand'];
-    const [upper,lower,end]=names.map(n=>this.bones[n+'_'+side]);
+    const upper=this.bones[(leg?'thigh_':'upperarm_')+side];
+    const lower=this.bones[(leg?'calf_':'lowerarm_')+side];
+    const end=this.bones[(leg?'foot_':'hand_')+side];
     if(!upper||!lower||!end)return;
     this.solveChain(upper,lower,end,target,pole);
   }
@@ -128,19 +138,19 @@ export class ContactPose {
 
   placePalm(side,knuckle,position,handQ,pole,weight) {
     const hand=this.bones['hand_'+side];
-    const wrist=hand.getWorldPosition(v());
-    const offset=knuckle.getWorldPosition(v()).sub(wrist)
-      .applyQuaternion(hand.getWorldQuaternion(new T.Quaternion()).invert()).applyQuaternion(handQ);
-    this.solve(side,false,wrist.lerp(position.clone().sub(offset),weight),pole);
+    const wrist=hand.getWorldPosition(wristAt);
+    const offset=knuckle.getWorldPosition(knuckleAt).sub(wrist)
+      .applyQuaternion(hand.getWorldQuaternion(inverseHand).invert()).applyQuaternion(handQ);
+    this.solve(side,false,wrist.lerp(palmTarget.copy(position).sub(offset),weight),pole);
     // Pronation happens along the forearm. Distribute the axial twist there
     // before orienting the wrist; rotation about this axis preserves the IK reach.
     const forearm=this.bones['lowerarm_'+side];
-    const shaft=hand.getWorldPosition(v()).sub(forearm.getWorldPosition(v())).normalize();
-    const difference=handQ.clone().multiply(hand.getWorldQuaternion(new T.Quaternion()).invert());
-    const axial=shaft.dot(V(difference.x,difference.y,difference.z));
+    const shaft=hand.getWorldPosition(wristAt).sub(forearm.getWorldPosition(forearmAt)).normalize();
+    const difference=swingQ.copy(handQ).multiply(hand.getWorldQuaternion(inverseHand).invert());
+    const axial=shaft.dot(normalAxis.set(difference.x,difference.y,difference.z));
     const angle=2*Math.atan2(axial,difference.w);
-    const twist=new T.Quaternion().setFromAxisAngle(shaft,.65*weight*Math.atan2(Math.sin(angle),Math.cos(angle)));
-    this.orient(forearm,forearm.getWorldQuaternion(new T.Quaternion()).premultiply(twist));
+    const twist=twistQ.setFromAxisAngle(shaft,.65*weight*Math.atan2(Math.sin(angle),Math.cos(angle)));
+    this.orient(forearm,forearm.getWorldQuaternion(swingQ).premultiply(twist));
     this.orient(hand,handQ,weight);
   }
 
@@ -213,33 +223,55 @@ export class ContactPose {
   }
 
   pinchPaper(side,point,inward,normal,pole,weight) {
-    const digit=name=>[1,2,3].map(i=>this.bones[name+'_0'+i+'_'+side]);
-    const index=digit('index'),thumb=digit('thumb'),frame=this.handFrames[side];
+    const {index,thumb}=this.digits[side],frame=this.handFrames[side];
     if(!frame||!thumb.every(Boolean)||!index.every(Boolean))
       return this.pinchLetter(side,point,inward,pole,weight);
     // A pinch sits between the two knuckles. Bringing a straight index to
     // the page first would leave a shorter thumb several centimetres away.
     const hand=this.bones['hand_'+side];
-    const thumbward=normal.clone().addScaledVector(T.Object3D.DEFAULT_UP,.5).normalize();
-    const q=palmFrame(inward,thumbward).multiply(frame);
-    const span=thumb[0].getWorldPosition(v()).sub(index[0].getWorldPosition(v()))
-      .applyQuaternion(hand.getWorldQuaternion(new T.Quaternion()).invert()).applyQuaternion(q);
-    const base=point.clone().addScaledVector(span,-.47).addScaledVector(inward,-.034);
+    const thumbward=thumbwardAxis.copy(normal).addScaledVector(T.Object3D.DEFAULT_UP,.5).normalize();
+    const q=palmFrame(inward,thumbward,pinchQ).multiply(frame);
+    const span=thumb[0].getWorldPosition(spanAt).sub(index[0].getWorldPosition(indexAt))
+      .applyQuaternion(hand.getWorldQuaternion(inverseHand).invert()).applyQuaternion(q);
+    const base=baseAt.copy(point).addScaledVector(span,-.47).addScaledVector(inward,-.034);
     this.placePalm(side,index[0],base,q,pole,weight);
     // Hold both pads against opposite faces, following the hand if the
     // arm has reached its limit. The fingertips extend along the page.
-    const contact=index[0].getWorldPosition(v()).addScaledVector(span,.47).addScaledVector(inward,.034);
-    for(const [chain,sign] of [[index,-1],[thumb,1]]){
-      const pad=contact.clone().addScaledVector(normal,sign*.006).addScaledVector(inward,-.006);
-      const target=chain[2].getWorldPosition(v()).lerp(pad,weight);
-      const guide=pad.clone().addScaledVector(normal,sign*.035).addScaledVector(inward,-.02);
-      this.solveChain(...chain,target,guide);
-      const end=chain[2],current=end.getWorldQuaternion(new T.Quaternion());
-      const distal=this.tipAxes[end.name].clone().applyQuaternion(current);
-      this.orient(end,current.premultiply(new T.Quaternion().setFromUnitVectors(distal,inward)),weight);
+    const contact=index[0].getWorldPosition(contactAt).addScaledVector(span,.47).addScaledVector(inward,.034);
+    for(let sign=-1;sign<=1;sign+=2){
+      const chain=sign<0?index:thumb;
+      const pad=padAt.copy(contact).addScaledVector(normal,sign*.006).addScaledVector(inward,-.006);
+      const target=chain[2].getWorldPosition(targetAt).lerp(pad,weight);
+      const guide=guideAt.copy(pad).addScaledVector(normal,sign*.035).addScaledVector(inward,-.02);
+      this.solveChain(chain[0],chain[1],chain[2],target,guide);
+      const end=chain[2],current=end.getWorldQuaternion(digitWorldQ);
+      const distal=distalAt.copy(this.tipAxes[end.name]).applyQuaternion(current);
+      this.orient(end,current.premultiply(digitSwing.setFromUnitVectors(distal,inward)),weight);
     }
-    return index[2].getWorldPosition(v()).add(thumb[2].getWorldPosition(v())).multiplyScalar(.5)
+    return index[2].getWorldPosition(this.pads[side]).add(thumb[2].getWorldPosition(indexAt)).multiplyScalar(.5)
       .addScaledVector(inward,.006);
+  }
+
+  // The wrist is behind the palm. Pin the contact patch under the
+  // middle knuckle instead, in the moving object's local frame.
+  brace(side,point,along,normal,pole,weight=1){
+    const frame=this.handFrames[side],joint=this.bones['middle_01_'+side];
+    if(!frame||!joint){this.solve(side,false,point,pole);return;}
+    const direction=along.clone().projectOnPlane(normal).normalize();
+    if(direction.lengthSq()<.5)return;
+    const thumbward=normal.clone().cross(direction).multiplyScalar(side==='r'?1:-1);
+    const q=palmFrame(direction,thumbward).multiply(frame);
+    const pad=point.clone().addScaledVector(normal,.017);
+    this.placePalm(side,joint,pad,q,pole,weight);
+    return joint.getWorldPosition(v()).addScaledVector(normal,-.017);
+  }
+  gripFixture(side,prop,local,pole){
+    const q=prop.getWorldQuaternion(new T.Quaternion());
+    const centre=prop.localToWorld(local.clone());
+    const forward=V(0,0,-1).applyQuaternion(q),right=V(1,0,0).applyQuaternion(q),up=V(0,1,0).applyQuaternion(q);
+    this.gripBar(side,centre,forward,right,pole,up);
+    const joint=this.bones['middle_01_'+side];
+    if(joint)return joint.getWorldPosition(v()).addScaledVector(up,-.030).addScaledVector(forward,-.018);
   }
 
   gripBar(side,centre,forward,right,pole,up=T.Object3D.DEFAULT_UP){

@@ -10,6 +10,8 @@ import {holdCounterfoil,pinchCounterfoilEdge} from './weigh_paper.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const cast={
+  joe:{model:'rb_work_joe',height:1.72,top:0x5c4a39,skin:0xbd8b76,hair:0x817264},
+  clerk:{model:'rb_work_peake',height:1.69,top:0x776b59,skin:0xbb9274,hair:0x514138},
   victor:{model:'rb_suit_victor',height:1.76,top:0x262932,skin:0xdab59d,hair:0x312b25},
   slater:{model:'rb_work_slater',height:1.86,top:0x646562,skin:0xcaaa91,hair:0x453c33},
   elsie:{model:'rb_suit_elsie',height:1.65,top:0x743c39,skin:0xe0bda8,hair:0x443026},
@@ -147,7 +149,11 @@ function coatHem(body){
 export function costume(id,ch){
   if(id==='victor'||id==='elsie')ch.setCapVisible?.(false);
   if(!['victor','slater','elsie'].includes(id))return;
-  const body=[],tint={victor:[.40,.48,.60],slater:[1.23,1.24,1.18],elsie:[1.45,.56,.54]}[id];
+  const body=[],tint={victor:[.40,.48,.60],slater:[.48,.48,.46],elsie:[1.45,.56,.54]}[id];
+  // 斯拉特的大衣到膝盖为止，下面还是工装裤和靴子
+  const hem=id==='slater'?'*smoothstep(.50,.60,position.y)':'';
+  // 他的大衣扣到领口（近景能看到肩膀和上胸），其余人只染到胸口
+  const top=id==='slater'?'1.52,1.58':'1.43,1.53';
   ch.object.traverse(o=>{if(o.isSkinnedMesh&&/ body$/i.test(o.material?.name))body.push(o);});
   for(const o of body){
     const m=o.material,compile=m.onBeforeCompile,key=m.customProgramCacheKey();
@@ -155,9 +161,10 @@ export function costume(id,ch){
       compile.call(m,shader,renderer);
       shader.uniforms.weighDye={value:new T.Vector3(...tint)};
       shader.vertexShader='varying float weighCloth;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nweighCloth=(1.-smoothstep(.50,.57,abs(position.x)))*(1.-smoothstep(1.43,1.53,position.y));');
+        '#include <begin_vertex>\nweighCloth=(1.-smoothstep(.50,.57,abs(position.x)))*(1.-smoothstep('+top+',position.y))'+hem+';');
+      // 染成一件外套：只留一点原贴图的明暗当织物纹理，不然底下白衬衫、黑马甲的图案会透出来成一块块黑白斑
       shader.fragmentShader='varying float weighCloth;uniform vec3 weighDye;\n'+shader.fragmentShader.replace('#include <color_fragment>',
-        '#include <color_fragment>\nfloat wool=dot(diffuseColor.rgb,vec3(.25,.63,.12));diffuseColor.rgb=mix(diffuseColor.rgb,(.024+wool)*weighDye,weighCloth);');
+        '#include <color_fragment>\nfloat wool=dot(diffuseColor.rgb,vec3(.25,.63,.12));diffuseColor.rgb=mix(diffuseColor.rgb,(.024+mix(.25,wool,.3))*weighDye,weighCloth);');
     };
     m.customProgramCacheKey=()=>key+'|weigh-room-dye';
     m.needsUpdate=true;
@@ -191,7 +198,7 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
   for(const [id,spec] of Object.entries(cast)){
     const stage=new T.Group();stage.name='weigh_actor_'+id;group.add(stage);
     const ch=new Humanoid({height:spec.height,colors:spec,castShadow:shadows});stage.add(ch.object);
-    actors[id]={stage,ch,ik:new ContactPose({chainOnly:id!=='hero'&&id!=='elsie'}),bones:{},height:spec.height};
+    actors[id]={stage,ch,ik:new ContactPose({chainOnly:!['hero','elsie','clerk'].includes(id)}),bones:{},height:spec.height};
   }
 
   function request(id,path,height){
@@ -212,7 +219,35 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
   choosePlayer(initialVariant);
   for(const [id,s] of Object.entries(cast))if(s.model)request(id,'characters/'+s.model+'.glb',s.height);
 
+  const pen=new T.Mesh(new T.CylinderGeometry(.005,.007,.16,9),new T.MeshStandardMaterial({color:0x291e15}));
+  const register=new T.Mesh(new T.BoxGeometry(.265,.003,.15),new T.MeshStandardMaterial({color:0xcfbb95}));
+  register.position.set(.13,.93,-2.61);group.add(pen,register);
+  const mark=new T.MeshStandardMaterial({color:0x2d3f61});
+  const strokes=Array.from({length:6},(_,i)=>{
+    const row=new T.Mesh(new T.BoxGeometry(.14,.001,.003),mark);group.add(row);
+    row.position.set(.033,.933,-2.55-i*.022);return row;
+  });
   let addressing,delivery,playerTookSeat=false;
+  function witnesses(cue,t){
+    const joe=actors.joe,clerk=actors.clerk;
+    joe.stage.position.set(-2.87,0,-.55);joe.ch.heading=-1.24;
+    if(joe.ch.pose)joe.ch.pose([[addressing==='joe'?'talk_calm':'idle_breathing',addressing==='joe'?(delivery?.since??0)%3.74:(t+2)%9.8]]);
+    joe.ch.update(0);
+    clerk.stage.position.set(.12,.225,-3.03);clerk.ch.heading=Math.PI;
+    clerk.ik.reset();clerk.ch.pose?.([['desk_write',t%5.0]]);clerk.ch.update(0);
+    pen.visible=!!clerk.ik.bones?.hand_r;
+    if(!pen.visible)return;
+    const writing=cue==='door'&&delivery?.lineIndex===4;
+    const amount=writing?Math.min(6,delivery.since*1.48):['paper','threat','shot','gunshot','froze'].includes(cue)?6:0;
+    for(const [i,row] of strokes.entries()){
+      const q=T.MathUtils.clamp(amount-i,0,1);row.scale.x=q;row.visible=q>0;row.position.x=.033+.07*q;
+    }
+    const p=local.set(.033+.14*(amount===6?1:amount%1),.934,-2.55-.022*Math.min(5,Math.floor(amount)));
+    if(!writing)p.set(.18,.94,-2.68);
+    const pad=clerk.ik.pinchPaper('r',point.copy(p).add(pole.set(.017,.041,-.028)),V(-.5,-.4,.77),V(0,1,0),pole.set(.44,1.18,-2.95),1);
+    pen.position.copy(pad);pen.lookAt(p);pen.rotateX(Math.PI/2);
+    pen.position.copy(p).lerp(pad,.08/Math.max(.001,pad.distanceTo(p)));
+  }
   function place(id,clip,x,z,yaw,dt,y=0){
     placeWeighActor(actors[id],id,actors,previous,addressing,clip,x,z,yaw,dt,y,delivery);
   }
@@ -268,6 +303,7 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     }
     delivery=speechTiming;
     addressing=speaker??({entry:'victor',greet:'victor',stand:'player',sit:'victor',ledger:'elsie',door:'slater',paper:'hero',threat:'slater',shot:'slater',gunshot:'player',froze:'hero'})[cue];
+    witnesses(cue,t);
     if(cue==='sit'||cue==='stand')playerTookSeat=cue==='sit';
     previous=cue;previousTime=t;lastSerial=serial;
     if(releaseAtCut&&t===0)return; // The camera can cut before any simulation time passes.
@@ -279,9 +315,11 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     const rise=isSeated?0:greeting?ease(t,0,.7):1;
     const lastBeat=delivery?.beats?.at(-1);
     const speaking=!delivery||!!lastBeat&&delivery.since<lastBeat.at+lastBeat.duration+.08;
-    place('victor',isSeated?'sit':greeting?'reach':cue==='ledger'&&addressing==='victor'&&speaking?'talk':'idle',-1.30-.13*rise,-1.70+.52*rise,2.91,dt);
-    if(greeting&&t>.25){
-      const offer=ease(t,.25,.85);
+    // Nobody takes his hand. He holds it out through the narration, then lets it drop.
+    const handDown=greeting?ease(t,7.5,8.4):0;
+    place('victor',isSeated?'sit':greeting&&handDown<1?'reach':(cue==='ledger'||greeting)&&addressing==='victor'&&speaking?'talk':'idle',-1.30-.13*rise,-1.70+.52*rise,2.91,dt);
+    if(greeting&&t>.25&&handDown<1){
+      const offer=ease(t,.25,.85)*(1-handDown);
       reach('victor','r',-1.64-.12*offer,.97+.10*offer,-.96+.22*offer);
     }
     const fall=ease(t,0,.68);
@@ -290,7 +328,7 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
       T.MathUtils.lerp(-3.50,-1.45,advance)-(cue==='shot'?.22*fall:0),
       2.30,dt,.12*advance);
     if(cue==='shot')land('slater',Math.min(.83,t*1.26));
-    const step=cue==='paper'?T.MathUtils.smootherstep(t,.46,1.76):paper||result?1:0;
+    const step=cue==='paper'?T.MathUtils.smootherstep(t,.42,1.61):paper||result?1:0;
     place('hero',cue==='gunshot'?'crouch':cue==='shot'?'reach':cue==='paper'&&step<1?'walk':'idle',
       .05+(cue==='gunshot'?.31*fall:0),-.59+.64*step-(cue==='gunshot'?.66*fall:0),
       cue==='shot'?1.86:cue==='paper'?.98:cue==='threat'?-.58:result?-.98:cue==='door'?2.16:1.97,dt);
@@ -341,6 +379,26 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
       reach('elsie','r',.41,.40,.93);
       const head=actors.player.bones.head;
       if(head){group.worldToLocal(head.getWorldPosition(contact));reach('player','l',contact.x-.045,contact.y+.01,contact.z+.06);}
+      if(delivery?.lineIndex>=2){
+        const helper=actors.elsie,recipient=actors.player;
+        const fingers=helper.bones.middle_02_r;
+        if(fingers){
+          const q=delivery.lineIndex===2?ease(delivery.since,0,1.08):1;
+          const wrist=recipient.bones.hand_l.getWorldPosition(point);
+          const midpoint=helper.bones.upperarm_r.getWorldPosition(contact).lerp(
+            recipient.bones.upperarm_l.getWorldPosition(local),.5);
+          midpoint.y-=.10;midpoint.z+=.088;
+          helper.ik.solve('r',false,midpoint,pole.set(.71,.34,1.18));
+          fingers.getWorldPosition(contact);
+          recipient.ik.solve('l',false,wrist.lerp(contact,q),pole.set(.04,.31,1.06));
+          if(delivery.lineIndex===3){
+            for(const name of ['index','middle','ring','pinky']){
+              const b=recipient.bones[name+'_02_l'];if(!b)continue;
+              recipient.ik.remember(b);b.rotateZ(.44*ease(delivery.since,.09,.55));
+            }
+          }
+        }
+      }
     }
     if(result){
       const drop=ease(t,0,.78);
@@ -428,7 +486,7 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     const prop=cue==='shot'?playerProp:sidearm;
     return prop;
   }
-  return {get ready(){return Promise.all([...pending.values()]);},pose,impact,dispose(){
+  return {actors,invalidate(){lastSerial=-1;},get ready(){return Promise.all([...pending.values()]);},pose,impact,dispose(){
     if(disposed)return;disposed=true;for(const a of Object.values(actors))a.ch.appearance?.dispose();releaseObject(group);
   }};
 }

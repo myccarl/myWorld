@@ -1,3 +1,9 @@
+import {scenes} from '../../story/index.js';
+import {expressionFor} from './face_cues.js';
+import {StreetDirector} from './street_director.js';
+import {StreetFaces} from './street_faces.js';
+import {focusEyes} from './film.js';
+import {setTeaTable,clearTeaTable} from './story_closeup.js';
 import {setupNarration} from './narration.js';
 import {addWorksSmoke} from './works_smoke.js';
 import {StaticInstanceView} from './static_instance_view.js';
@@ -44,6 +50,7 @@ import { audio } from '../audio/audio.js';
 import { FreeRoam } from './free_roam.js';
 import { stylizeMap, stylizeVegetation } from './stylize.js';
 import { dressHouses } from './house_dress.js';
+import { cinema } from './cinema.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -123,6 +130,10 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     world.scene.add(crossing.apron);walkables.push(crossing.apron);
   }
   player.ground = new Ground(walkables, { staticMap: true });
+  // The key stays with the sun. Put a soft, local edge on the far
+  // shoulder relative to the listener. Keep the shader light count fixed.
+  const edge=world.film.enabled?new THREE.PointLight(0xfde5c5,0,3.8,2):null;
+  if(edge)world.scene.add(edge);
   const contacts=world.q.shadows==='none'?new GroundContacts(world.scene,player.ground):null;
   const worksSmoke=addWorksSmoke(world,res.districtMeshes,player.ground);
   const cast = new Cast({
@@ -147,6 +158,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     interactBtn: $('#interactBtn3d')
   });
 
+  const focusPoint=new THREE.Vector3(),screenPoint=new THREE.Vector3();
   const sw = new StoryWorld({
     world, player, follow, input, map, lighting, ui, cast,
     els: { surface: $('#hud3d'), bar: $('#roamBar'), caption: $('#roamCaption'), interactBtn: $('#interactBtn3d'), sitLine: $('#sitLine') }
@@ -165,6 +177,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   // switches. Turning on the harbour lamp changes only its intensity.
   const workLight=mapName==='town'?harbourWorkLight(world.scene):null;
   sw.startFreeRoam = () => {
+    world.film.setChapter(null);
     if (!leisure) {
       if(mapName==='town'){
         harbourNight=new HarbourNight(world.scene,player.ground,workLight);
@@ -237,7 +250,13 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   let trees = null;
   try { trees = new Trees({ world, map, walkables: res.walkables, props, isGrass }); trees.ready.then(() => { if (world.stylized) stylizeVegetation(world.scene); }).catch((e) => console.warn('[树] 加载失败', e)); } catch (e) { console.warn('[树] 没能启用', e); }
   lights.onWindows = (state) => props.setStreetLamps(state === 'some' || state === 'all');
-  engine.setSystemOverride('silence', (node, ctx, fallback) => night.run(node, ctx, fallback));
+  engine.setSystemOverride('silence', (node, ctx, fallback) => {
+    ctx.onSpeech=line=>{
+      faceLine(line,node,storyScene);
+      night.speech(node,line);
+    };
+    return night.run(node,ctx,fallback);
+  });
 
   // 预设镜头：cam_ 锚点的位置；看向哪里由调用方决定（一般是窗户的中心 = 小镇）
   const windowsCenter = (() => {
@@ -260,6 +279,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     }
     lighting.fogScale = 3; // 这个镜头里，夜雾淡一些，窗户才看得清
     follow.setShot(pos, look, { pushTo: pos.clone().addScaledVector(look.clone().sub(pos).normalize(), 8), duration: 16 });
+    follow.camera.position.copy(pos);follow.shotLook.copy(look);
   };
 
   let roomRequest,roomGeneration=0,roomCue=null;
@@ -291,28 +311,81 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
       console.warn('[秤房] 场景未能载入',error);
     });
   }
-  engine.addListener('line',(line,node)=>{
+  let storyScene,advanceGeneration=0,openingQueued=false;
+  // One idle request at a time. Never start a new cast in the background
+  // after going back to the menu or changing the chapter.
+  function anticipateOpening(scene){
+    const token=++advanceGeneration,index=scenes.indexOf(scene);
+    const next=index>=0&&scenes[index+1];
+    if(!next||navigator.connection?.saveData)return;
+    const queue=director.roster(next,next.start);
+    if(next.id==='s05_warning'){
+      for(const id of ['peake','fisherman','slater','victor','elsie'])queue.add(id);
+    }
+    const later=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:1600}):setTimeout(fn,180);
+    const jobs=[...queue].map(id=>cast.actors.get(id)).filter(a=>a?.def.model&&a.modelState==='waiting');
+    const step=()=>{
+      if(token!==advanceGeneration||!jobs.length)return;
+      if(document.hidden||cast.loading){setTimeout(step,350);return;}
+      cast.loadModel(jobs.shift()).then(()=>later(step));
+    };
+    later(()=>{
+      if(token!==advanceGeneration)return;
+      if(next.id==='s05_warning')import('./weigh_room.js').catch(()=>{});
+      step();
+    });
+  }
+  ui.onReset(()=>{advanceGeneration++;openingQueued=false;clearTeaTable(world);});
+  engine.addListener('node',(_,scene)=>{
+    if(!openingQueued){openingQueued=true;anticipateOpening(scene);}
+  });
+  const director=world.storyDirector=new StreetDirector({world,player,cast,follow,shopScenes,storyMail,camShot,night});
+  const faces=new StreetFaces(world,player,cast,audio,storyMail,shopScenes);
+  function faceLine(line,node,scene){
+    world.film.who=line[0];
+    world.film.emotion=expressionFor(scene,node,line);
+  }
+  engine.addListener('line',(line,node,scene)=>{
+    faceLine(line,node,scene);
+    if(node.system==='silence'&&line[0]==='hero')night.speech(node,line);
+    // 剧情在演（不是能自己走动的 hub）时一律上黑边，像过场动画；回到 hub / 标题就收起
+    world.film.cinematic=!node.hub&&!node.system;
+    cinema.bars(world.film.cinematic);
+    const who=line[0];
+    world.film.speaker=who==='me'?player:null;
+    if(who!=='me'&&who!=='narr'){
+      for(const actor of cast.actors.values())if(actor.def.speaker===who&&actor.ch.object.visible){
+        world.film.speaker=actor;
+        break;
+      }
+    }
     storyMail.line(line,node);
     shopScenes.line(line,node);
+    director.line(line,node);
     if(world.storyStage&&line[2]?.beat)world.storyStage.enter(line[2].beat);
     world.storyStage?.line(line[0],line[1],node.say?.indexOf(line));
   });
   const workshop = setupNarration({ world, player, cast, follow, ui, engine, storyMail, shopScenes, props });
+  director.narration=workshop;
   ui.onReset(leaveWeighRoom);
+  ui.onReset(()=>{director.leave();faces.clear();world.film.who=null;world.film.cinematic=false;world.film.speaker=null;cinema.clear();});
   ui.onReset(()=>night.leave());
   ui.onReset(()=>storyMail.leave());
   ui.onReset(()=>shopScenes.leave());
   engine.setNodeListener((node,scene) => {
-    workshop.leave();
+    storyScene=scene;world.film.who=null;
+    if(node.hub||node.system){world.film.cinematic=false;cinema.bars(false);}
+    workshop.leave();director.leave();
     night.enterNode(node,scene);
     const stage=shopScenes.enter(node,scene);
     storyMail.enter(node,scene);
     if(scene.id==='s01_dawn')return showWeighRoom('arrival/'+Object.keys(scene.nodes).find(k=>scene.nodes[k]===node));
-    if(stage)return stage;
+    const guests=director.enter(node,scene);
     const fx = node.fx3d;
     if(fx?.weigh)return showWeighRoom(fx.weigh);
     leaveWeighRoom();
-    if (!fx) return;
+    const ready=stage||guests?Promise.all([stage,guests]):undefined;
+    if (!fx) return ready;
     if (fx.camera === 'release') { follow.clearShot(); lighting.fogScale = 1; }
     else if (fx.camera) camShot(fx.camera);
     if (fx.windows === 'cascade') lights.cascade();
@@ -324,6 +397,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
       const to = cast.anchorPos(fx.leave.to);
       if (to) cast.walkTo(fx.leave.who, to.p, 'idle', { hide: true });
     }
+    return ready;
   });
 
   // 标题画面：从海上看工作台小屋。夜里只有它的窗和台灯亮着；通关后天亮了，灯灭了
@@ -333,6 +407,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     if (hut) follow.setShot(hut.clone().add(new THREE.Vector3(-9, 5, 24)), hut.clone().add(new THREE.Vector3(-7, 2.8, 0)), { pushTo: hut.clone().add(new THREE.Vector3(-7, 4.2, 19)), duration: 40 });
   };
   sw.setTitle = (dawn) => {
+    world.film.setChapter(null);
     lights.setWindows(dawn ? 'off' : 'hut');
     lights.setLamp(!dawn, false);
     hutShot();
@@ -354,6 +429,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   const first = res.anchors.spawns.get('spawn_dawn') || [...res.anchors.spawns.values()][0];
   if (first) sw.placeAt(first);
 
+  const colliders=[];
   let lastEyeState, lastPlayerModel;
   world.onUpdate(()=>{
     const injured=!!getFlag('lost_left_eye');
@@ -367,18 +443,23 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     const look = input.takeLook();
     if (look.dx || look.dy) follow.addLook(look.dx, look.dy);
     if(leisure?.active){leisure.net.pose.reset();leisure.mail.pose.reset();leisure.mail.performance.restore();leisure.kite.resetPoses();leisure.beacon.pose.reset();}
+    faces.restore();director.restore();
     workshop.restore();
     if(storyMail.actor)storyMail.restore();
     if(shopScenes.active)shopScenes.restore();
     cast.update(dt, player.position, world.camera, !!follow.shot);
     const move = sw.autoMove || input.move; // 辅助模式自动走
-    const colliders = map.colliders.concat(cast.colliders());
+    colliders.length=map.colliders.length;
+    for(let i=0;i<map.colliders.length;i++)colliders[i]=map.colliders[i];
+    cast.colliders(colliders);
     if (!leisure?.update(dt, colliders, look)) {
       player.update(dt, move, sw.autoMove ? false : input.runAmount, follow.yaw, colliders);
     }
     if(storyMail.actor)storyMail.frame(dt);
     if(shopScenes.active)shopScenes.frame(dt);
     workshop.frame(dt);
+    director.frame(dt);
+    faces.frame(dt,workshop.attention);
     // 屋顶：玩家在屋里、镜头却在屋顶上方或屋外时才藏起来；镜头也在屋里时保留（看得到天花板）
     let inside = false,roomOnCamera=false;
     const cam = world.camera.position;
@@ -397,6 +478,21 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     follow.update(dt);
     if(world.presented)instanceView.update(world.camera);
     lighting.update(dt, player.position,roomOnCamera);
+    // Small letterforms on pale stock wash out under full daytime bloom.
+    if(world.foundry&&world.qualityName==='high'&&world.bloom){
+      world.bloom.strength=workshop.attention ? .075 : .55;
+    }
+    if(edge){
+      const f=world.film;
+      edge.intensity=f.active&&f.cinematic?(inside?2.45:1.75):0;
+      if(edge.intensity){
+        const subject=f.speaker===player?player.position:f.speaker?.ch?.object.position||player.position;
+        edge.color.setHex(inside?0xffdcaf:0xffe6c6);
+        edge.position.copy(subject).sub(world.camera.position).setY(0).normalize()
+          .applyAxisAngle(THREE.Object3D.DEFAULT_UP,.85).multiplyScalar(1.28).add(subject);
+        edge.position.y+=2.29;
+      }
+    }
     if(bounce){
       bounce.remaining=2;
       bounce.update(player.ch,player.position,1.76,lighting.cur,dt);
@@ -418,15 +514,35 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     setWet(lighting.name === 'storm');
     if (ocean) { ocean.setTime(lighting.name); ocean.update(dt, world.camera); }
     if (grass) grass.update(dt, world.camera);
+    const enclosed=!!director.hall?.visible;
+    if(enclosed){
+      if(weather.rain)weather.rain.visible=false;
+      for(const batch of grass?.batches||[])batch.mesh.visible=false;
+    }else if(director.wasEnclosed){
+      for(const batch of grass?.batches||[])batch.mesh.visible=batch.mesh.count>0;
+    }
+    director.wasEnclosed=enclosed;
     if (trees) trees.update(dt, world.camera);
     props.update(dt,time);
     sound(dt, inside);
     lookTargets();
-    contacts?.update(player,leisure);
+    contacts?.update(player,leisure,world.film.cinematic?cast:null);
     // 景深（写实 + 画质高）：对话和预设镜头时，对焦在看的那个点上，背景虚掉；自由走动时不虚化
     if (world.bokeh || world.grade?.uniforms.storyFocus) {
-      const look = follow.shot ? follow.shotLook : follow.focus;
-      world.focusDist = follow.shot && look ? world.camera.position.distanceTo(look) : null; // 只在预设镜头里虚化背景（风暴这类玩的时候不糊）
+      const speaker=world.film.cinematic&&world.film.speaker;
+      const shot=follow.shot&&follow.shotLook;
+      world.focusDist=null;
+      if(shot||speaker){
+        const cam=world.camera;
+        cam.updateMatrixWorld();
+        if(speaker&&focusEyes(speaker.ch?.object,focusPoint)){
+          screenPoint.copy(focusPoint).project(cam);
+          if(Math.abs(screenPoint.x)<.96&&Math.abs(screenPoint.y)<.94&&Math.abs(screenPoint.z)<1){
+            world.focusDist=-focusPoint.applyMatrix4(cam.matrixWorldInverse).z;
+          }
+        }
+        if(!world.focusDist&&shot)world.focusDist=Math.max(cam.near,-focusPoint.copy(shot).applyMatrix4(cam.matrixWorldInverse).z);
+      }
     }
   });
 
@@ -519,16 +635,45 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     }
   }
 
-  ui.setChooser((choices, hotspots, info) => sw.choose(choices, hotspots, info));
+  ui.setChooser((choices,hotspots,info)=>{
+    if(info?.hub)director.leave();
+    return sw.choose(choices,hotspots,info);
+  });
   ui.onReset(() => sw.cancel());
   engine.setSceneListener((scene, opts) => {
+    clearTeaTable(world);
+    director.leave();world.film.setChapter(scene.id);
     follow.clearShot();
     lighting.fogScale = 1;
     sw.enterScene(scene, opts);
     lights.applyScene(scene, opts.mood);
-    if(scene.id==='s08_night')night.enterNode(scene.nodes[opts.nodeId||scene.start],scene);
+    if(scene.id==='s08_night'){
+      const key=opts.nodeId||scene.start;
+      night.enterNode(scene.nodes[key],scene);
+      if(key==='n1'&&getFlag('lost_left_eye')){
+        const token=advanceGeneration;
+        const cut=()=>token===advanceGeneration&&!world.contextUnavailable;
+        // Allow the practical lights to settle, then rehearse behind the
+        // chapter title. A fast reset must not affect a subsequent scene.
+        setTimeout(()=>{
+          if(!cut())return;
+          const table=setTeaTable(world,player);
+          const roots=[player.ch.object,table.root];
+          // The reverse sees both baked and unbaked sections of the same
+          // planks. The station view may still be culling one of the chunks.
+          const backdrop=world.scene.getObjectsByProperty('name','merged_wood_plank_weathered');
+          prepareMobileView(world,roots,[],{cameras:night.sipCameras(),effects:[],prop:table.root,backdrop,
+            cut:()=>cut()&&world.teaTable===table})
+            .catch(error=>console.warn('[夜谈] 预热失败',error));
+        },450);
+      }
+    }
     const opening=scene.nodes[opts.nodeId||scene.start]?.fx3d?.weigh;
     if(opening)showWeighRoom(opening);
+    // The opening repair has no text. Let the title cover the first real
+    // lighting pass, without starting a resumed dialogue or its clock early.
+    else if(scene.id==='s01_dawn'&&!opts.nodeId)showWeighRoom('arrival/'+scene.start);
+    else director.prepare(scene,opts.nodeId||scene.start);
   });
   engine.setMoodListener((mood) => sw.setMood(mood));
 

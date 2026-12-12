@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {rescueShot} from './story_rescue.js';
 import { MailHandoff } from './mail_staging.js';
 import { sealedEnvelope } from './mail_props.js';
 import { V, box, cyl, group, cord, ease, brass, iron } from './story_objects.js';
@@ -14,10 +15,11 @@ function telephone(s,ch){
   const player=s.player.ch;
   const mid=s.at(s.kind==='phoneRight' ? .2:0,1.22,-.45);
   const flow=s.at(0,0,1).sub(s.root.position).normalize();
-  s.aim(.63,.17,.04,.89,1.23,-.45);
+  const aim=V(0,1.2,-.45),inverse=new T.Quaternion(),spot=V();
+  s.aim(.79,.25,.04,1.08,1.19,-.45);
   return u=>{
-    ch.object.position.copy(s.at(0,0,-.91));ch.heading=s.heading+Math.PI;ch.update(0);
-    const wipe=side==='r'?1.15:0,t=s.duration*u;
+    ch.object.position.copy(s.root.localToWorld(spot.set(0,0,-.91)));ch.heading=s.heading+Math.PI;ch.update(0);
+    const wipe=side==='r'?.81:0,t=s.duration*u;
     if(t<wipe){
       receiver.visible=false;
       s.pose.bind(ch);
@@ -33,9 +35,11 @@ function telephone(s,ch){
     }
     // MailHandoff positions a world-space object. Convert back into the
     // actor-relative group before rendering this particular prop.
-    transfer.pose(receiver,mid,flow,ch,player,s.pose,s.hand,t-wipe,true,.31,side);
+    transfer.pose(receiver,mid,flow,ch,player,s.pose,s.hand,(t-wipe)*(side==='r'?.9:1),true,.31,side);
     s.root.worldToLocal(receiver.position);
-    receiver.quaternion.premultiply(s.root.quaternion.clone().invert());
+    s.look.lerpVectors(aim,receiver.position,.38);
+    s.tracking=true;
+    receiver.quaternion.premultiply(inverse.copy(s.root.quaternion).invert());
   };
 }
 
@@ -54,6 +58,11 @@ function loadShot(s,ch){
   const ik=self?s.hand:s.pose;
   return u=>{
     const f=ease(u),z=self?0:walk?-.57-.92*(k==='slow'?1-(1-u)**2:f):-.92;
+    const take=walk?'box_walk':'box_hold';
+    if(ch.clipLength?.(take)){
+      ch.pose([[take,(s.elapsed+.24)%ch.clipLength(take),walk?1:.64],['idle_breathing',s.elapsed,walk?0:.36]]);
+      if(self)ch.update(0);
+    }
     if(!self){
       ch.object.position.copy(s.at(0,0,z));
       ch.heading=s.heading+(walk ? .14:Math.PI-.28);ch.update(0);
@@ -65,7 +74,7 @@ function loadShot(s,ch){
     const centre=s.at(sign*.316*offset,.112+1.39*lift-(k==='switchLoad' ? .36*Math.sin(Math.PI*f):0),z-sign*(.4-.26*lift));
     const grip=centre.clone().add(V(0,.134,0));
     ik.bind(ch);
-    if(k==='setDown')bend(ik,ch,.89*(1-lift));
+    if(k==='setDown'||k==='liftLoad'||self)bend(ik,ch,1.01*(1-lift));
     ik.solve(side,false,grip,s.at(sign*.52*offset,.94,z));
     const finger=ik.bones['index_02_'+side];
     if(finger&&lift>.12)centre.lerp(finger.getWorldPosition(V()).sub(V(0,.127,0)),ease(lift,.12,.87));
@@ -93,6 +102,7 @@ export function bodyShot(s){
   if(a)s.cast.gesture(a.id,anim,Infinity);
   else p.forcedAnim=anim;
   ch.play(k==='rise'?'sit':anim,true);ch.update(0);
+  if(k==='rescue'||k==='help')return rescueShot(s,ch);
   if(k.startsWith('phone'))return telephone(s,ch);
   if(['carryLeft','liftLoad','takeLoad','switchLoad','slow','ahead','setDown'].includes(k))return loadShot(s,ch);
   const close=s.act.shot==='face',pocket=k==='pocket'||k==='pocketLetter';
@@ -100,9 +110,14 @@ export function bodyShot(s){
   const fixed=['glance','pause','kneel','lean','lookBack','point'].includes(k);
   const feet=fixed?s.root.worldToLocal(ch.object.getWorldPosition(V())):V(0,0,self?0:-1.22);
   const baseHeading=ch.heading-s.heading;
-  const y=k==='kneel'?1.02:close?k==='lookBack'?1.23:1.49:pocket?1.12:1.07;
-  if(fixed){
-    const ang=baseHeading+(k==='lookBack'?1.17:.51),d=close ? .91:1.71;
+  const y=k==='kneel'?1.16:close?k==='lookBack'?1.23:1.49:pocket?1.12:1.07;
+  if(k==='rise'){
+    // Plant on the aisle side of the stool. Keep this landing on skip and
+    // restore so the next reverse never cuts back to a leg inside the seat.
+    s.saved.position.copy(s.at(.31,0,-.48));
+    s.aim(.84,.26,2.61,1.93,1.08,-.23,-.19);
+  }else if(fixed){
+    const ang=baseHeading+(k==='lookBack'?1.17:.51),d=close ? .91:k==='kneel'?2.04:1.71;
     s.aim(-Math.sin(ang)*d,.13,-Math.cos(ang)*d,close ? .79:1.37,y,feet.z,feet.x);
   }else if(pocket)s.aim(.51,.12,-.66,.72,y,0,.15);
   else if(close)s.aim(.54,.17,.81,.76,y,-1.22);
@@ -115,10 +130,17 @@ export function bodyShot(s){
     if(k==='outside'||k==='cross'){pos.x=(k==='cross' ? .06:-.44)+.86*f;turn=-Math.PI*.5;}
     if(k==='shift')pos.x=.45*f;
     if(k==='catchUp')pos.z=-2.21+1.31*ease(u,0,.72);
-    if(k==='rise')p.forcedAnim=u<.18?'sit':'idle';
+    if(k==='rise'){
+      pos.z=-.48*ease(u,.07,.58);
+      pos.x=.31*ease(u,.26,.88);
+      p.forcedAnim=u<.18?'sit':'idle';
+      const length=ch.clipLength?.('chair_rise');
+      if(length)ch.pose([['sit',0,1-ease(u,.01,.27)],['chair_rise',length-1.09+f, ease(u,.01,.27)*(1-ease(u,.76,1))],['idle_breathing',f,ease(u,.76,1)]]);
+    }
     if(walking&&u>=.95){if(a)a.gesture='idle';else p.forcedAnim='idle';}
     (self?p.position:ch.object.position).copy(s.at(pos.x,pos.y,pos.z));ch.heading=s.heading+turn;
     if(self)p.heading=ch.heading;
+    if(k==='kneel'&&ch.clipLength?.('kneel_down'))ch.pose([['kneel_down',.38+2.18*f]]);
     ch.update(0);pose.bind(ch);
     if(k==='rest'||k==='sneeze'){
       const dip=k==='rest' ? .66+.045*Math.sin(u*17):.52*Math.pow(Math.sin(u*2*Math.PI),6);

@@ -43,6 +43,7 @@ for S, s in (("L", "l"), ("R", "r")):
         for j, suf in enumerate(("", "1", "2")):
             RENAME[f"Bip01 {S} Finger{k}{suf}"] = f"{f}_0{j + 1}_{s}"
 
+FINGER_BONES = {f"{f}_0{j}_{s}" for f in ("thumb", "index", "middle", "ring", "pinky") for j in (1, 2, 3) for s in ("l", "r")}
 # 四肢：静止姿势方向 = 骨头起点 → 这个子骨头的起点（两套骨架都一样算），先对齐方向再搬旋转
 AIM = {}
 for s in ("l", "r"):
@@ -105,6 +106,48 @@ def load_source():
     objs = set(scene.objects) - before
     src = next(o for o in objs if o.type == "ARMATURE")
     src.animation_data.action = None
+    return src, objs
+
+
+# Mixamo → 游戏骨骼名
+MIXAMO = {"Hips": "pelvis", "Spine": "spine_01", "Spine1": "spine_02", "Spine2": "spine_03", "Neck": "neck_01", "Head": "head"}
+for S, s in (("Left", "l"), ("Right", "r")):
+    MIXAMO.update({f"{S}Shoulder": f"clavicle_{s}", f"{S}Arm": f"upperarm_{s}", f"{S}ForeArm": f"lowerarm_{s}",
+                   f"{S}Hand": f"hand_{s}", f"{S}UpLeg": f"thigh_{s}", f"{S}Leg": f"calf_{s}",
+                   f"{S}Foot": f"foot_{s}", f"{S}ToeBase": f"ball_{s}"})
+    for mf, f in (("Thumb", "thumb"), ("Index", "index"), ("Middle", "middle"), ("Ring", "ring"), ("Pinky", "pinky")):
+        for j in (1, 2, 3):
+            MIXAMO[f"{S}Hand{mf}{j}"] = f"{f}_0{j}_{s}"
+
+
+def load_mixamo(path, rig):
+    """一个 Mixamo FBX（无蒙皮）→ 骨骼改成游戏名、面朝人物方向、动作放进以文件名命名的 NLA 轨道。"""
+    scene = bpy.context.scene
+    before = set(scene.objects)
+    bpy.ops.import_scene.fbx(filepath=str(path), automatic_bone_orientation=False)
+    objs = set(scene.objects) - before
+    src = next(o for o in objs if o.type == "ARMATURE")
+    act = src.animation_data.action
+    for b in src.data.bones:
+        key = b.name.split(":")[-1]
+        if key in MIXAMO:
+            b.name = MIXAMO[key]
+    bpy.context.view_layer.update()
+    want, have = forward(rig, "foot_l", "ball_l"), forward(src, "foot_l", "ball_l", src.matrix_world)
+    src.rotation_euler.z += math.atan2(have.cross(want).z, have.dot(want))
+    bpy.context.view_layer.update()
+    start, end = (int(round(v)) for v in act.frame_range)
+    src.animation_data.action = None
+    tr = src.animation_data.nla_tracks.new()
+    tr.name = path.stem
+    strip = tr.strips.new(path.stem, start, act)
+    # 太长的（争辩 20 秒）只留前 10 秒：游戏里循环播，够用，文件小一半
+    if end - start > 300:
+        end = start + 300
+        strip.action_frame_end = end
+    # Mixamo 是 30 帧/秒，场景按 24 帧导出：把这段压到 24 帧的时间轴上，速度不变
+    strip.scale = scene.render.fps / 30
+    print("MIXAMO", path.stem, start, end, "turn", round(math.degrees(math.atan2(have.cross(want).z, have.dot(want))), 1), flush=True)
     return src, objs
 
 
@@ -212,7 +255,7 @@ def lowest(rig, mw, pose=True):
     return min(zs)
 
 
-def retarget(rig, src, fit=None):
+def retarget(rig, src, fit=None, sparse_fingers=False):
     scene = bpy.context.scene
     mws = src.matrix_world.copy()
     mwt = Matrix.Identity(4)
@@ -253,7 +296,10 @@ def retarget(rig, src, fit=None):
     rig.animation_data_create()
     tracks = {tr.name: tr for tr in src.animation_data.nla_tracks}
     print("CLIPS", list(tracks), flush=True)
+    base_clips = set(filter(None, os.getenv("RB_BASE_CLIPS", "").split(",")))
     for clip, src_track in tracks.items():
+        if not sparse_fingers and base_clips and clip not in base_clips:
+            continue
         for name, tr in tracks.items():
             tr.mute = name != clip
         # 这段动作没有的通道要回到静止值（游戏里 three.js 也是这样），不能沿用上一段留下的
@@ -301,6 +347,9 @@ def retarget(rig, src, fit=None):
             frames.append(f)
             pel.append(off)
             for n in mapped:
+                # 剧情动作的手指只记首尾两帧（全身镜头看不出手指细节，文件能小一半）
+                if sparse_fingers and clip != "count_fingers" and n in FINGER_BONES and f not in (start, end):
+                    continue
                 rig.pose.bones[n].keyframe_insert("rotation_quaternion", frame=f, group=n)
         # 对地面：这段动作里脚的最低点，和来源（按腿长缩放）一致
         fix = 0.0 if fit else k * min(lows_s) - min(lows_t)
@@ -335,6 +384,16 @@ def main():
     retarget(rig, src, fit)
     for o in src_objs:
         bpy.data.objects.remove(o, do_unlink=True)
+    # 剧情动作（环境变量 RB_EXTRA=放 Mixamo FBX 的文件夹，可用冒号隔开多个）：每个文件一段，名字取文件名
+    for folder in filter(None, os.environ.get("RB_EXTRA", "").split(":")):
+        keep = set(filter(None, os.environ.get("RB_CLIPS", "").split(",")))
+        for fbx in sorted(Path(folder).glob("*.fbx")):
+            if keep and fbx.stem not in keep:
+                continue
+            extra, objs = load_mixamo(fbx, rig)
+            retarget(rig, extra, sparse_fingers=True)
+            for o in objs:
+                bpy.data.objects.remove(o, do_unlink=True)
     body.name = NAME
     rig.name = NAME + "_rig"
     bpy.ops.object.select_all(action="DESELECT")
@@ -342,6 +401,7 @@ def main():
     bpy.context.view_layer.objects.active = rig
     bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True,
                               export_animation_mode="NLA_TRACKS", export_rest_position_armature=True,
+                              export_frame_step=int(os.environ.get("RB_FRAME_STEP", "1")),
                               export_optimize_animation_size=True, export_yup=True, export_morph=False,
                               export_extras=False, export_all_influences=False, export_image_format="AUTO")
     print("DONE", OUT, flush=True)

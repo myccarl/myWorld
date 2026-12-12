@@ -90,6 +90,7 @@ export class WorkshopAction {
     desk.visible=seated;
     ink.visible=pencil.visible=act.do==='write';
     coat.visible=act.do==='give';
+    coat.scale.setScalar(1);
     battery.visible=act.do==='carry';
     bandage.visible=act.side==='l';
     ctx.clearRect(0,0,384,256);
@@ -104,6 +105,8 @@ export class WorkshopAction {
     p.frozen=true;p.heading=Math.PI;p.forcedAnim=seated&&!heroWrites?'sit':'idle';
     this.cast.gesture('hero',heroWrites?'sit':act.do==='talk'?'talk':act.do==='carry'?'carry':'idle',
       act.do==='talk'?1.65:Infinity,act.face==='player'?p.position:null);
+    a.ch.play(heroWrites?'sit':'idle',true);a.ch.update(0);
+    p.ch.heading=p.heading;p.ch.play(p.forcedAnim,true);p.ch.update(0);
     if(seated){
       desk.position.copy(heroWrites?feet:pos);
       desk.rotation.y=heroWrites?0:Math.PI;
@@ -112,10 +115,10 @@ export class WorkshopAction {
     const look=seated?desk.localToWorld(v(.05,.81,-.43)):pos.add(v(0,1.19,.44));
     let offset=v(1.13,.37,-.06),width=.95;
     if(seated){offset.set(heroWrites?.37:-.37,.54,heroWrites?.32:-.32);width=.54;}
-    if(act.do==='give'){look.y-=.11;width=1.36;}
+    if(act.do==='give'){look.y-=.074;width=.89;}
     if(act.shot==='face'){look.copy(feet);look.y+=1.51;offset.set(.65,.12,-.91);width=.72;}
     if(act.shot==='two'){offset.set(2.04,.21,-.57);width=1.78;}
-    if(act.do==='carry'){offset.set(-1.85,.17,-1.02);look.y+=.10;width=1.16;}
+    if(act.do==='carry'){offset.set(-1.85,.17,-1.02);look.y+=.14;width=1.16;}
     this.insert={look,offset,width};
     this.frameShot();
     this.clock=beatClock(actionSeconds[act.do],seconds,()=>{
@@ -146,6 +149,7 @@ export class WorkshopAction {
     a.gesture=null;a.gestureUntil=a.talkUntil=0;
     this.cast.summon('hero',h.position,h.heading);
     p.heading=h.playerHeading;p.forcedAnim=h.anim;p.frozen=h.frozen;
+    a.ch.play(a.anchorAnim||'idle',true);p.ch.play(h.anim||'idle',true);
     if(this.follow.shot===this.shot)this.follow.clearShot();
     this.act=null;
   }
@@ -158,11 +162,28 @@ export class WorkshopAction {
     const a=this.actor.ch,p=this.player,feet=a.object.position;
     const {coat,desk,bandage,pencil,battery,ink,ctx}=this.props;
     const hand=this.hands[who];
+    const writer=who==='hero'?a:p.ch;
+    if(move==='write'&&writer.clipLength?.('desk_write')){
+      writer.pose([['desk_write',t,.28],['sit',t,.72]]);writer.update(0);
+    }
+    if(move==='carry'&&a.clipLength?.('box_hold')){
+      a.pose([['box_hold',t,.68],['idle_breathing',t,.32]]);a.update(0);
+    }
     this.hands.player.bind(p.ch);this.hands.hero.bind(a);
     const local=(x,y,z)=>desk.localToWorld(v(x,y,z));
     if(move==='give'){
       const mid=p.position.clone().lerp(feet,.5);mid.y+=1.15;
       this.exchange.pose(coat,mid,v(0,0,-1),a,p.ch,this.hands.hero,this.hands.player,t,true,.31,side);
+      if(this.act.cover){
+        const f=smooth(t,.72,2.52);
+        coat.position.lerp(p.position.clone().add(v(0,1.51,-.08)),f);
+        coat.scale.set(1+1.12*f,1+1.36*f,1);
+        coat.quaternion.slerp(new T.Quaternion(),f);
+        for(const sign of [-1,1]){
+          const corner=coat.localToWorld(v(.112*sign,0,0));
+          hand.solve(sign<0?'r':'l',false,corner,feet.clone().add(v(.4*sign,1.2,-.12)));
+        }
+      }
       if(side==='l'){
         hand.solve('r',false,feet.clone().add(v(-.06,1.27,-.15)),feet.clone().add(v(.36,.91,-.06)));
         const wrist=hand.bones.hand_r,elbow=hand.bones.lowerarm_r;
@@ -206,10 +227,9 @@ export class WorkshopAction {
       if(step>0)a.heading=Math.PI/2;
     }else if(move==='carry'){
       const up=smooth(t,0,1.47);
-      const dest=feet.clone().add(v(.29,1.08+.54*up,-.38+.23*up));
-      hand.solve('r',false,dest,feet.clone().add(v(.63,1.27,-.06)));
-      battery.position.copy(hand.bones.hand_r?.getWorldPosition(dest)??dest);
-      battery.position.y+=.095;
+      battery.position.copy(feet).add(v(.293,1.064+.465*up,-.37+.24*up));
+      hand.brace('r',battery.position.clone().add(v(.063,-.107,0)),v(0,0,-1),v(0,-1,0),feet.clone().add(v(.51,1.11,-.06)));
+      if(up<.92)hand.brace('l',battery.position.clone().add(v(-.14,-.04,0)),v(0,0,-1),v(-1,0,0),feet.clone().add(v(-.33,.96,0)),1-smooth(up,.51,.92));
     }
   }
 }

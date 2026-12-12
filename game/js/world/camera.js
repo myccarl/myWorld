@@ -34,6 +34,8 @@ export class FollowCamera {
     this.ray = new THREE.Raycaster();
     this.focus = new THREE.Vector3();
     this.tmp = new THREE.Vector3();
+    this.sideStep=new THREE.Vector3();
+    this.returnAim=new THREE.Vector3();
     this.snap();
   }
 
@@ -168,7 +170,7 @@ export class FollowCamera {
     }
     let allowed = want0;
     if (this.occluders.length) {
-      const want = this.desired(want0, new THREE.Vector3());
+      const want = this.desired(want0, this.tmp);
       const dir = want.sub(this.focus).normalize();
       this.ray.set(this.focus, dir);
       this.ray.far = want0;
@@ -184,13 +186,13 @@ export class FollowCamera {
       // 从预设镜头滑回来
       this.blendBack -= dt;
       const b = 1 - Math.exp(-dt * 3);
-      this.camera.position.lerp(followPos.add(this.sideOffset(new THREE.Vector3())), b);
-      this.shotLook.lerp(this.tmp2 = this.focus.clone().add(this.sideOffset(new THREE.Vector3())), b);
+      this.camera.position.lerp(followPos.add(this.sideOffset(this.sideStep)), b);
+      this.shotLook.lerp(this.returnAim.copy(this.focus).add(this.sideStep), b);
       this.camera.lookAt(this.shotLook);
       if (this.blendBack <= 0) this.shotLook = null;
       return;
     }
-    const side = this.sideOffset(new THREE.Vector3());
+    const side = this.sideOffset(this.sideStep);
     this.camera.position.copy(followPos).add(side);
     this.lookAtPoint = (this.lookAtPoint || new THREE.Vector3()).copy(this.focus).add(side);
     if (this.shake > 0) {

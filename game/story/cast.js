@@ -17,7 +17,20 @@ export const playerVariants = {
   m: playerDef
 };
 
+// Deferred roles have no open-world schedule. A story shot requests them
+// before the first line and returns them when the line ends.
+function guest(speaker,model,height){
+  return {speaker,model:'characters/'+model+'.glb',height,kind:'human',defer:true,
+    colors:{top:0x4c4941,skin:0xbd957e,hair:0x352a21}};
+}
 export default {
+  brown:guest('布朗太太','rb_suit_brown',1.64),
+  lawson:guest('劳森','rb_work_lawson',1.80),
+  dan:guest('丹','rb_work_dan',1.70),
+  peake:guest('匹克','rb_work_peake',1.69),
+  carver:guest('卡弗','rb_work_carver',1.77),
+  victor:guest('维克托','rb_suit_victor',1.76),
+  slater:guest('斯拉特','rb_work_slater',1.86),
   elsie: {
     speaker:'埃尔西',kind:'human',height:1.65,model:'characters/rb_suit_elsie.glb', // Rocketbox Business_Female_01，旧版：rb_female_14.glb
    

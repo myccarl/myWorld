@@ -16,7 +16,7 @@ import { Humanoid, SPEEDS } from './character.js';
 
 // 移动手感参考 GTA 5（R3）：
 //   摇杆推一点 = 慢走（最快 1.4 m/s），推到外圈 = 小跑（2.6 m/s），向前越过外圈 = 渐进快跑（6 m/s，和以前的跑一样快，风暴段节奏不变）。
-//   三档速度都约是动作录制速度（Mixamo：走 1.09、慢跑 1.94、跑 4.47 m/s）的 1.3 倍，步频看起来一致，不会某一档腿转得特别快。
+//   三档速度都约是动作录制速度（Mixamo：重定向后走 0.94、慢跑 1.94、跑 4.47 m/s）的 1.3 倍，步频看起来一致，不会某一档腿转得特别快。
 //   跑着猛掉头时插播 Mixamo 的 Running Turn 180。
 //   起步、停下有惯性；人沿着自己面朝的方向走，转身是一段弧线；跑得越快转得越慢、身体往弯里倾得越多；
 //   跑着猛地掉头会先刹一下。键盘：方向键 / WASD = 小跑，Shift = 快跑。
@@ -179,6 +179,7 @@ export class Player {
       this.ch.play(this.forcedAnim || loco); // forcedAnim：坐下等；carry：扛着东西
     }
     this.ch.update(dt);
+    if(this.ground)this.ch.groundFeet?.(this.ground,dt,this.grounded&&!this.forcedAnim);
   }
 
   // 尝试移动 (mx, mz)；成功就更新位置并返回 true

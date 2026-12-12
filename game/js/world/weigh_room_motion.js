@@ -188,7 +188,7 @@ export function placeWeighActor(a,id,actors,cue,speaker,clip,x,z,yaw,dt,y,delive
   const playing=stride?'walk':clip==='walk'?'idle':clip;
   if(id==='hero'&&cue==='paper'&&stride&&!m.wasWalking)ch.phase=0;
   m.wasWalking=stride;
-  ch.speedScale=stride?T.MathUtils.clamp(speed/1.09,.38,2.2):1;
+  ch.speedScale=stride?T.MathUtils.clamp(speed/.94,.38,2.2):1;
   ch.play(playing,newRig);
   cueWeightShift(a,m,id,cue,playing,newRig,dt);
   ch.update(dt+(newRig&&playing==='idle'?phase[id]:0));

@@ -68,8 +68,8 @@ export function lightWeighRoom(scene,world){
   const sky=new T.HemisphereLight(0xd1dfe6,0x977b64,supportsProbe ? .47 : .82);
   const key=new T.SpotLight(0xdce9f4,82,14,.77,.90,2);
   key.position.set(.37,2.88,-3.26);key.target.position.set(-1.85,1.14,.15);
-  key.castShadow=world.q.shadows!=='none';key.shadow.mapSize.set(1024,1024);
-  key.shadow.camera.near=.20;key.shadow.camera.far=13;key.shadow.normalBias=.016;key.shadow.bias=-.00019;
+  key.castShadow=world.q.shadows!=='none';key.shadow.mapSize.setScalar(world.q.shadowMap||1024);
+  key.shadow.camera.near=.20;key.shadow.camera.far=13;key.shadow.normalBias=world.qualityName==='high'?.006:.010;key.shadow.bias=-.00017;
   // Soft penumbra from the sill, jamb and putty bars. Use a projected mask
   // in light space so the same band also falls on the boards and the desk.
   const size=128,mask=new Uint8Array(size*size*4),step=T.MathUtils.smoothstep;
@@ -90,6 +90,14 @@ export function lightWeighRoom(scene,world){
   // fixed to the doorway, so a cut from Elsie to Slater does not move a light.
   const entrance=new T.SpotLight(0xe1d4c1,44,12,.46,.86,2);
   entrance.position.set(-2.55,2.12,4.72);entrance.target.position.set(1.65,.92,-1.46);
+  if(world.qualityName!=='low'){
+    // High transom behind the scale. Separate dark caps from the brick
+    // without another shadow map or moving highlights on reverse cuts.
+    const edge=new T.SpotLight(0xc3e6ff,10,5,.95,.92,2);
+    edge.position.set(2.94,2.77,-2.81);
+    edge.target.position.set(1.63,1.25,-.94);
+    scene.add(edge,edge.target);
+  }
   scene.add(sky,key,key.target,bounce,bounce.target,entrance,entrance.target);
-  return {ready,restore,dispose:()=>{closed=true;staticTexture?.dispose();probe?.dispose();key.map.dispose();key.shadow.dispose();}};
+  return {ready,restore,key,dispose:()=>{closed=true;staticTexture?.dispose();probe?.dispose();key.map.dispose();key.shadow.dispose();}};
 }

@@ -57,14 +57,16 @@ export class MailPerformance {
     this.rigs=new WeakMap();
   }
 
-  apply(ch,{role,dt,listener,paper,reading=0,warmth=0,opening=0,grip=0,squint=0}){
+  apply(ch,{role,dt,listener,paper,reading=0,warmth=0,opening=0,grip=0,squint=0,emotion,still=false}){
     if(!ch?.object.visible||!listener||!['granny','postman','player'].includes(role))return;
     let r=this.rigs.get(ch);
     if(r===undefined){
       r=bindRocketboxFace(ch.object);
       if(r){
         r.time=0;
-        r.blinkAt=role==='granny'?1.65:2.18;
+        r.blinkAt=.9+Math.random()*2.2;
+        r.glanceAt=2.2+Math.random()*2.6;r.glanceEnd=0;r.glance=0;
+        r.anger=0;
         r.lastRead=false;
         r.returnAt=0;
         r.eyeSpan=r.lips[0].eye.position.distanceTo(r.lips[1].eye.position);
@@ -97,7 +99,7 @@ export class MailPerformance {
     }
     if(r.time>=r.blinkAt){
       r.blinking=r.time;
-      r.blinkAt=r.time+(down?3.75:2.7)+.62*Math.sin(r.time+1.8);
+      r.blinkAt=r.time+(down?2.9:2.05)+Math.random()*2.25;
     }
     const blinkAge=r.time-r.blinking;
     const blink=blinkAge<.19?smooth(blinkAge,0,.058)*(1-smooth(blinkAge,.066,.19)):0;
@@ -115,10 +117,18 @@ export class MailPerformance {
     const pitch=Math.asin(clamp(aim.dot(r.up),-1,1));
     const headPitch=clamp(pitch*.69,-.65,.23),headYaw=clamp(yaw*.63,-.51,.51);
     if(r.time>=r.returnAt){
-      r.pitch=ease(r.pitch,headPitch,5.8,dt);
-      r.yaw=ease(r.yaw,headYaw,5.0,dt);
+      // Release a paper-reading offset as the authored sitting pose takes
+      // over. Freezing the old pitch here left the eyes under the cap.
+      r.pitch=ease(r.pitch,still?0:headPitch,5.8,dt);
+      r.yaw=ease(r.yaw,still?0:headYaw,5.0,dt);
     }
-    const scan=read*Math.sin(r.time*2.35)*.046;
+    if(r.time>=r.glanceAt){
+      r.glanceAt=r.time+3.1+Math.random()*3.2;
+      r.glanceEnd=r.time+.19+Math.random()*.22;
+      r.glance=(Math.random()<.5?-1:1)*.118;
+    }
+    const aside=!down&&r.time<r.glanceEnd&&opening<.08?r.glance:0;
+    const scan=read*Math.sin(r.time*2.35)*.046+aside;
     r.eyeYaw=ease(r.eyeYaw,clamp(yaw-r.yaw+scan,-.25,.25),22,dt);
     r.eyePitch=ease(r.eyePitch,clamp(pitch-r.pitch,-.24,.19),22,dt);
     r.head.quaternion.multiply(this.turn.setFromAxisAngle(r.up,r.handed*r.yaw))
@@ -127,6 +137,11 @@ export class MailPerformance {
     // The supplied opening belongs to the active mail speaker's decoded
     // voice. Quiet gaps close the jaw even while the subtitle remains.
     r.voice=ease(r.voice,clamp(opening,0,1),opening>r.voice?33:24,dt);
+    if(emotion==='warm')warmth=Math.max(warmth,.59);
+    if(emotion==='tense')squint=Math.max(squint,.53);
+    if(emotion==='angry')squint=Math.max(squint,.9);
+    r.anger=ease(r.anger,emotion==='angry'?1:0,6,dt);
+    r.worry=ease(r.worry,emotion==='sad'?1:0,4.7,dt);
     r.smile=ease(r.smile,clamp(warmth,0,1),3.6,dt);
     r.tension=ease(r.tension,clamp(squint,0,1),5,dt);
     r.jaw.quaternion.premultiply(this.turn.setFromAxisAngle(r.side,r.handed*r.voice*.16));
@@ -138,10 +153,10 @@ export class MailPerformance {
       const narrow=read*(1-r.smile)*.075+.21*r.tension;
       l.upper.position.addScaledVector(l.gap,.83*blink+(1-blink)*narrow);
       l.lower.position.addScaledVector(l.gap,-.17*blink-(.055*r.smile+.13*r.tension)*(1-blink));
-      l.brow.position.addScaledVector(r.up,r.eyeSpan*(.048*r.smile-.029*read+.012*r.voice));
-      l.brow.position.addScaledVector(r.side,-side*r.eyeSpan*.026*read*(1-r.smile));
-      l.outer.position.addScaledVector(r.up,r.eyeSpan*.018*r.smile);
-      l.lip.position.addScaledVector(r.up,r.eyeSpan*((i===0?.052:.043)*r.smile-.015*r.voice));
+      l.brow.position.addScaledVector(r.up,r.eyeSpan*(.048*r.smile-.029*read+.012*r.voice+.072*r.worry-.063*r.anger+.017*r.tension));
+      l.brow.position.addScaledVector(r.side,-side*r.eyeSpan*(.026*read*(1-r.smile)+.042*r.anger+.018*r.tension));
+      l.outer.position.addScaledVector(r.up,r.eyeSpan*(.018*r.smile-.024*r.worry+.019*r.anger));
+      l.lip.position.addScaledVector(r.up,r.eyeSpan*((i===0?.052:.043)*r.smile-.015*r.voice-.046*r.worry-.025*r.anger));
       l.lip.position.addScaledVector(r.side,side*r.eyeSpan*.033*r.smile);
       l.cheek?.position.addScaledVector(r.up,r.eyeSpan*.027*r.smile);
     }

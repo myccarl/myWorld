@@ -126,6 +126,22 @@ WORK = {
                          shirt='c8bea8', weave='tweed', cap='flat', brass='826e4c', eye=False),
 }
 SUITS.update(WORK)
+SUITS['rb_suit_brown']=dict(SUITS['rb_suit_elsie'],coat='5e4937',trouser='483629',shirt='d6c6a9')
+# Recolour the existing folds and seams on the three work shirts.
+def street_cloth(coat,trousers,cap=None,boots=False):
+    def rules(c):
+        uniform = c['mask'] & (c['y'] < c['t'].neck) & (c['hand'] < .5)
+        shoe = c['y'] < (.213 if boots else .073) * c['t'].h
+        leather = (shoe & uniform) | (boots & (c['hand'] >= .5) & ~c['skin'])
+        return [(uniform & c['upper'],coat,'tweed',.79),
+                (uniform & ~c['upper'],trousers,'herringbone',.71),
+                (leather,'39291f',None,.8)]
+    return dict(rules=rules,despeckle=True,coat=coat,trouser=trousers,waistcoat=None,
+                tie=None,shirt='d2c8ab',weave='tweed',cap=cap,brass='837054',eye=False)
+
+SUITS['rb_work_lawson']=street_cloth('353744','282836','flat')
+SUITS['rb_work_peake']=street_cloth('736656','3e3933')
+SUITS['rb_work_carver']=street_cloth('3b4945','35302a','flat',boots=True)
 
 
 def texel_positions(t, w, h):
@@ -206,6 +222,8 @@ class SuitTailor(Tailor):
         lum = source @ np.array([.2126, .7152, .0722])
 
         skin = (hue > 5) & (hue < 45) & (sat > .18) & (val > .28)
+        if spec is SUITS['rb_suit_brown']:
+            skin &= (hand > .35) | ((y > self.neck - .075*self.h) & (np.abs(x) < .07*self.h))
         shirt = (val > .52) & (sat < .22) & ~skin
         torso = (y > self.hip - .03 * self.h) & (z > -.02) & (np.abs(x) < self.half * .6)
         # 领带在贴图上是单独的一小块 UV 岛（立体的领带片挂在衬衫前面）：按岛找，不按颜色猜，
@@ -235,7 +253,7 @@ class SuitTailor(Tailor):
         if 'rules' in spec:
             # 工装 / 制服：每个角色自己的分区规则（见 WORK_RULES），按顺序一块块换颜色
             garment = mask & ~skin & (hand < .5)
-            c = dict(x=x, y=y, z=z, hue=hue, sat=sat, val=val, lum=lum, mask=mask, skin=skin, garment=garment,
+            c = dict(hand=hand, x=x, y=y, z=z, hue=hue, sat=sat, val=val, lum=lum, mask=mask, skin=skin, garment=garment,
                      upper=upper, shoes=shoes, white=(val > .52) & (sat < .22) & ~skin, t=self)
             for region, colour, weave, contrast in spec['rules'](c):
                 region = region & mask
@@ -252,7 +270,7 @@ class SuitTailor(Tailor):
                     odd |= region & (np.abs(lum - broad) > .22 * np.median(lum[region]))
                     odd = ndimage.binary_dilation(odd, iterations=4) & region
                     # 补上的地方用这块布的中间亮度，边缘柔和过渡（周围像素里常有领口、袖口的深色，借过来会发黑）
-                    base = np.median(lum[region & ~odd])
+                    base = np.median(lum[region & ~odd]) if (region & ~odd).any() else np.median(lum[region])
                     soft = ndimage.gaussian_filter(odd.astype(np.float32), 3)
                     lum = lum * (1 - soft) + base * soft
                 pat = cloth_pattern(weave, x, y, z) if weave else 1.

@@ -130,11 +130,14 @@ export function mailShot(l,actor,forward,side,close=false) {
 }
 
 // Keep both edges of a physical prop inside a narrow portrait viewport.
-export function mailInsert(follow,eye,look,width){
+const insertOffset=new T.Vector3();
+export function mailInsert(follow,eye,look,width,reuse=null){
   const camera=follow.camera;
   const minDistance=width/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect);
-  const offset=eye.clone().sub(look);
+  const offset=insertOffset.copy(eye).sub(look);
   if(offset.length()<minDistance)eye.copy(look).add(offset.setLength(minDistance));
-  follow.setShot(eye,look);
+  if(reuse&&reuse===follow.shot){
+    reuse.from.copy(eye);reuse.to.copy(eye);reuse.look.copy(look);reuse.t=0;
+  }else follow.setShot(eye,look);
   camera.position.copy(eye);follow.shotLook.copy(look);
 }

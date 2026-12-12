@@ -7,7 +7,7 @@ const V=()=>new T.Vector3();
 export function bindRocketboxFace(stage){
   const bones={};
   stage.traverse(o=>{if(o.isBone)bones[o.name.toLowerCase().replace(/[^a-z0-9]/g,'')]=o;});
-  const head=bones.head,j=name=>bones['bip01'+name];
+  const head=bones.head,prefix=bones.bip02mjaw?'bip02':'bip01',j=name=>bones[prefix+name];
   const required=['mjaw','mupperlip','mmiddleeyebrow',...['l','r'].flatMap(s=>['eye','eyeblinktop','eyeblinkbottom','innereyebrow','outereyebrow','mouthcorner'].map(n=>s+n))];
   if(!head||required.some(n=>!j(n)))return null;
   const side=V().subVectors(j('leye').position,j('reye').position).normalize();

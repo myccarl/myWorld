@@ -42,11 +42,11 @@ function skinDetail(){
   tex.generateMipmaps=true;tex.needsUpdate=true;return tex;
 }
 
-export function portraitSkin(mesh){
+function headLandmarks(mesh){
   // Eyes give a consistent local ruler across the differently sized Rocketbox
   // heads. A blink or current gaze must not move these bind-space masks.
   const sk=mesh.skeleton,eyePoints=[];
-  for(const bone of sk.bones)if(/bip01[ _]?[lr][ _]?eye$/i.test(bone.name)){
+  for(const bone of sk.bones)if(/bip0[12][ _]?[lr][ _]?eye$/i.test(bone.name)){
     const i=sk.bones.indexOf(bone);
     eyePoints.push(V().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).applyMatrix4(mesh.bindMatrix.clone().invert()));
   }
@@ -54,6 +54,11 @@ export function portraitSkin(mesh){
   const eyeScale=eyePoints.length===2?T.MathUtils.clamp(eyePoints[0].distanceTo(eyePoints[1])/.063,.80,1.22):1;
 
 
+  return {eyeCentre,eyeScale};
+}
+
+export function portraitSkin(mesh){
+  const {eyeCentre,eyeScale}=headLandmarks(mesh);
   const original=mesh.material,m=new T.MeshPhysicalMaterial();
   T.MeshStandardMaterial.prototype.copy.call(m,original);
   m.defines={STANDARD:'',PHYSICAL:''};
@@ -79,6 +84,9 @@ export function portraitSkin(mesh){
       scalpNormal=normalMatrix*shell;`);
     s.fragmentShader='uniform sampler2D portraitPores;varying float eyeSurface;varying vec3 headBind,scalpNormal;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       float eye=smoothstep(.60,.94,eyeSurface);
+      // Preserve the dark iris and catch the cool bounce on the sclera.
+      float sclera=eye*smoothstep(.15,.55,dot(diffuseColor.rgb,vec3(.21,.72,.07)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.83,.79,.72),.34*sclera);
       float scalp=max(smoothstep(.045,.078,headBind.y),smoothstep(.055,.092,abs(headBind.x))*smoothstep(-.11,.01,headBind.y));
       float hairTone=(1.-smoothstep(.047,.16,dot(diffuseColor.rgb,vec3(.23,.66,.11))))
         *scalp*(1.-eye);
@@ -105,6 +113,15 @@ export function portraitSkin(mesh){
         reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vec3(.052,.021,.016)
           *terminator*(1.-eye)*(1.-hairTone);
       #endif
+      #if NUM_SPOT_LIGHTS > 0
+        // The weigh-house key is the window. Wrap its diffuse edge around
+        // the cheek without lighting the back of the entire head.
+        vec3 toWindow=spotLights[0].position+vViewPosition;
+        float lambert=dot(normal,normalize(toWindow));
+        float wrap=smoothstep(-.46,.08,lambert)*(1.-smoothstep(.10,.63,lambert));
+        float through=wrap*(1.-eye)*(1.-hairTone);
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.072,.033,.020)*through;
+      #endif
       #if NUM_HEMI_LIGHTS > 0
         reflectedLight.indirectDiffuse+=hemisphereLights[0].skyColor*diffuseColor.rgb*(.045+.085*eye)*(1.-hairTone);
       #endif
@@ -115,29 +132,69 @@ export function portraitSkin(mesh){
 }
 
 
-export function portraitHair(mesh){
-  const original=mesh.material,m=new T.MeshPhysicalMaterial();
-  T.MeshStandardMaterial.prototype.copy.call(m,original);
-  m.defines={STANDARD:'',PHYSICAL:''};
-  m.metalness=0;m.specularIntensity=.35;m.roughness=.66;
-  m.side=T.DoubleSide;m.alphaTest=.055;m.transparent=true;m.depthWrite=false;m.forceSinglePass=true;
-  m.onBeforeCompile=(s,r)=>{
-    original.onBeforeCompile.call(original,s,r); // some characters wear a fitted cap
-    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
-      #ifdef DOUBLE_SIDED
-        normal*=faceDirection;
+// A hair card is a cutout, not a flat mirror. Use an outward normal
+// from the skinned head instead of flipping individual triangles toward
+// the viewer. Depth-tested cutouts remain ordered from both camera sides.
+export function portraitHair(mesh,copy=true){
+  const original=mesh.material,m=copy?original.clone():original;
+  const compile=original.onBeforeCompile,key=original.customProgramCacheKey();
+  const {eyeCentre,eyeScale}=headLandmarks(mesh);
+  const centre=eyeCentre.clone().addScaledVector(new T.Vector3(0,.026,-.074),eyeScale);
+  m.side=T.DoubleSide;m.alphaTest=.44;m.transparent=false;m.depthWrite=true;
+  m.metalness=0;m.roughness=.85;
+  m.onBeforeCompile=function(s,r){
+    compile.call(this,s,r);
+    s.uniforms.hairCentre={value:centre};
+    s.vertexShader='uniform vec3 hairCentre; varying vec3 hairShell;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+      vec3 outward=(position-hairCentre)*vec3(1.,.62,.76);
+      #ifdef USE_SKINNING
+        outward=mat3(skinMatrix)*outward;
       #endif
-    `);
+      hairShell=normalMatrix*outward;`);
+    s.fragmentShader='varying vec3 hairShell;\n'+s.fragmentShader
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        normal=normalize(hairShell);
+        nonPerturbedNormal=normal;`)
+      .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+        material.specularColor*=.12;`);
   };
-  const key=original.customProgramCacheKey();m.customProgramCacheKey=()=>key+'|portrait-soft-hair';
+  m.customProgramCacheKey=()=>key+'|cutout-hair';
+  m.needsUpdate=true;
   mesh.material=m;
 }
 
+// These suits use the original skinned head, not the older subdivided
+// portrait packages. Weights on the eyeballs isolate the corneal response.
+export function dressCast(root,quality){
+  root.traverse(o=>{
+    if(!o.isSkinnedMesh)return;
+    const name=o.material.name;
+    if(/ opacity$/i.test(name))portraitHair(o,false);
+    if(quality==='low'||!/ head$/i.test(name))return;
+    const {skinIndex,skinWeight}=o.geometry.attributes;
+    if(!skinIndex||!skinWeight)return;
+    const mask=new Float32Array(skinIndex.count);
+    const eye=o.skeleton.bones.map(b=>/^bip0[12][ _]?[lr][ _]?eye$/i.test(b.name));
+    for(let i=0;i<mask.length;i++){
+      for(let j=0;j<4;j++){
+        if(eye[skinIndex.getComponent(i,j)])mask[i]+=skinWeight.getComponent(i,j);
+      }
+    }
+    o.geometry.setAttribute('portraitEye',new T.BufferAttribute(mask,1));
+    portraitSkin(o);
+  });
+  if(quality!=='low')tailorPortraitCloth(root);
+}
+
 export function tailorPortraitCloth(root){
+  // Glasses and jacket can be separate primitives sharing a body atlas.
+  const seen=new Set();
   root.traverse(mesh=>{
     if(!mesh.isSkinnedMesh||!mesh.visible)return;
     const m=mesh.material,cap=m.name==='Grey Lock headwear';
-    if(!cap&&!/ body$/i.test(m.name))return;
+    if(seen.has(m)||!cap&&!/ body$/i.test(m.name))return;
+    seen.add(m);
 
     if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
     const centre=mesh.geometry.boundingBox.getCenter(new T.Vector3()),extent=mesh.geometry.boundingBox.getSize(new T.Vector3());

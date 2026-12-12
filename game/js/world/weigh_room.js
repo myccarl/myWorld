@@ -3,8 +3,11 @@ import {makeWeighRoomSet} from './weigh_room_set.js';
 import {makeWeighRoomCast} from './weigh_room_cast.js';
 import {WeighRoomExpression} from './weigh_room_expression.js';
 import {lightWeighRoom} from './weigh_lighting.js';
+import {focusEyes} from './film.js';
 import {makeWeighLens} from './weigh_lens.js';
 import {beatClock} from './beat_clock.js';
+import {payDayCoverage} from './weigh_coverage.js';
+import {cinema} from './cinema.js';
 import {audio} from '../audio/audio.js';
 
 // Local metres. Maintain the same side of the line between the desk and door
@@ -40,10 +43,12 @@ export function createWeighRoom(world){
   const set=makeWeighRoomSet(world);scene.add(set.root);
   const actors=makeWeighRoomCast(scene,world,undefined,camera);
   set.dressCounterfoil(scene.getObjectByName('Weigh room blue counterfoil'));
-  const eyes={},focalPoint=V(0,0,0);
+  const compose=payDayCoverage(scene,actors.actors);
+  const eyes={},roots={},focalPoint=V(0,0,0);
   const ready=Promise.all([actors.ready,set.ready,lighting.ready]).then(()=>{
     for(const role of new Set(Object.values(subjects))){
-      eyes[role]=scene.getObjectByName('weigh_actor_'+role)?.getObjectByName('head');
+      roots[role]=scene.getObjectByName('weigh_actor_'+role);
+      eyes[role]=roots[role]?.getObjectByName('head');
     }
   });
   const expression=new WeighRoomExpression(scene);
@@ -64,6 +69,21 @@ export function createWeighRoom(world){
   return {
     scene,camera,ready,restoreGraphics:lighting.restore,
     get cue(){return cue;},
+    seek(name,i,seconds){
+      this.enter(name);clock=null;cut=true;index=i;actors.invalidate();
+      // Preserve timing gates on subsequent lines of a continuous take.
+      const offset=({door:i?2.45:0,paper:i===6?.42:i>=7?1.66:0,
+        greet:i>2?1.25:0,sit:i?1.05:0,gunshot:i>=2?3.2:i?1:0,shot:i>=2?1.38:i?.77:0,froze:i===2?.18:i>=4?3.78:i===3?1.78:0})[cue]||0;
+      age=Math.min(limit,seconds+offset);
+      expression.since=seconds;expression.cue=cue;expression.cueAge=age;
+      expression.index=0;reported=true;
+      for(const actor of Object.values(actors.actors)){
+        const motion=actor.motion;
+        if(motion?.hip)motion.hip.position.copy(motion.restHip);
+        if(motion?.take)motion.take.action.timeScale=1;
+        actor.motion=null;
+      }
+    },
     action(duration, seconds) {
       const end=age+duration;
       return clock=beatClock(duration, seconds, () => {
@@ -73,7 +93,7 @@ export function createWeighRoom(world){
     },
     line(who,text,i){
       clock=null;
-      index=i;
+      index=i;expression.lineIndex=i;cut=true;
       // Do not play the handover while the player is still reading the
       // preceding memory. Releasing a gate continues the existing animation.
       limit=Infinity;
@@ -85,7 +105,7 @@ export function createWeighRoom(world){
       if(cue==='ledger' && who==='narr' && i===0){ledgerShot='entry';cut=true;}
       if(outcomes.has(cue))cut=true;
       const wasReading=expression.readingAccount;
-      expression.line(who,text);
+      expression.line(who,text);expression.emotion=world.film.emotion;
       // Keep the step in the wide shot, then see the hand let go as he
       // starts telling Victor whose bags they were.
       if(cue==='paper'&&who==='hero'&&text.includes('袋子')&&paperShot==='paper'){
@@ -108,9 +128,10 @@ export function createWeighRoom(world){
       afterReport=false;reported=false;spark.visible=false;
       cue=next;age=0;limit=Infinity;clock=null;index=0;
     },
-    dispose(){spark.material.map.dispose();spark.material.dispose();actors.dispose?.();set.dispose?.();lens.dispose();lighting.dispose();scene.clear();},
+    dispose(){cinema.fade(0);spark.material.map.dispose();spark.material.dispose();actors.dispose?.();set.dispose?.();lens.dispose();lighting.dispose();scene.clear();},
     render(dt){
       age=Math.min(limit,age+(clock ? clock.tick(dt) : dt));expression.restore();
+      cinema.fade(cue==='entry'?.66*(1-T.MathUtils.smoothstep(age,0,.42)):0);
       const result=outcomes.has(cue),reportAt=cue==='gunshot'?.40:.23;
       const releaseAt=reportAt+.40,hold=result&&age<releaseAt;
       actors.pose(hold?'threat':cue,result?(hold?heldThreat+age:Math.max(0,age-releaseAt)):age,undefined,expression.speaker,expression);
@@ -127,13 +148,13 @@ export function createWeighRoom(world){
       if(result&&!reported&&age>=reportAt){reported=true;audio.play('pistolReport');}
       if(result&&!afterReport&&age>=releaseAt){afterReport=true;cut=true;}
       expression.apply(cue,dt);
-      set.pose?.(cue,age,expression);
+      set.pose?.(cue,age,expression,dt);
       if(set.needle)set.needle.rotation.z=cue==='shot'?-1.12*Math.exp(-age*1.8)*Math.sin(Math.min(age,.8)*17):0;
       const canvas=world.renderer.domElement,ratio=canvas.width/Math.max(1,canvas.height);
       if(ratio!==aspect){
         aspect=ratio;camera.aspect=ratio;camera.fov=ratio<1?53:42;camera.updateProjectionMatrix();
         // Keep the actors above the text panel, particularly in landscape.
-        camera.projectionMatrix.elements[9]-=ratio<1?.18:.32;
+        camera.projectionMatrix.elements[9]-=ratio<1?.10:.08;
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       }
       const shot=cue==='shot' && index===2 ? 'entry' :
@@ -142,13 +163,16 @@ export function createWeighRoom(world){
       const [from,to,width]=shots[shot]??shots.entry;
       aim.fromArray(to);desired.fromArray(from).sub(aim);
       const fit=width/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*aspect);
-      if(fit>desired.length())desired.setLength(fit);
+      if(ratio>=1&&fit>desired.length())desired.setLength(fit);
       desired.add(aim);
-      const hardCut=cut,k=cut?1:1-Math.exp(-dt*5);
+      const coverage=(!hold||cue==='froze')&&compose(cue,index,expression.speaker,expression.since,age,ratio,desired,aim,focalPoint,ledgerShot);
+      const hardCut=cut||desired.distanceToSquared(eye)>1.10,k=hardCut?1:1-Math.exp(-dt*9);
       eye.lerp(desired,k);look.lerp(aim,k);cut=false;
       camera.position.copy(eye);camera.lookAt(look);
-      const head=eyes[subjects[shot]];
-      if(head)head.getWorldPosition(focalPoint);else focalPoint.copy(look);
+      const role=subjects[shot]||expression.speaker;
+      if(!coverage&&!focusEyes(roots[role],focalPoint)){
+        if(eyes[role])eyes[role].getWorldPosition(focalPoint);else focalPoint.copy(look);
+      }
       if(shot==='threat')focalPoint.copy(aim);
       // A resting dialogue pose can reuse its last shadow between frames.
       // Colour, paper contacts and facial animation continue at display rate.

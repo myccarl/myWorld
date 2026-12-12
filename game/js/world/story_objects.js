@@ -39,8 +39,11 @@ export function label(root,text,w,h,bg,fg,...pos){
     c.font='bold '+Math.floor(H*.54)+'px Georgia,serif';c.fillText(text,W/2,H*.53,W-45);
   },512,Math.min(512,Math.max(80,Math.round(512*h/w)))),w,h,...pos);
 }
+// Each insert owns its GPU handle. Draw the same 1,900 grain strokes just
+// once, and let the next counter use the retained canvas.
+let grain,contact;
 export function surface(root){
-  const grain=paint((c,w,h)=>{
+  grain??=paint((c,w,h)=>{
     c.fillStyle='#77513a';c.fillRect(0,0,w,h);
     // Seeded grain: consecutive shots of the same counter line up.
     let seed=413;
@@ -55,12 +58,13 @@ export function surface(root){
       for(const x of [65,w-73]){c.beginPath();c.arc(x,y+14,3,0,Math.PI*2);c.fillStyle='#38251b';c.fill();}
     }
   },512,512);
-  plane(root,grain,1.65,1.45,0,-.001,0);
+  plane(root,grain.clone(),1.65,1.45,0,-.001,0).material.name='Story counter';
 }
 export function shadow(root,w,d,x=0,y=0,z=0){
-  const m=plane(root,paint(c=>{
+  contact??=paint(c=>{
     const g=c.createRadialGradient(32,32,1,32,32,32);g.addColorStop(0,'#1c100dbb');g.addColorStop(1,'#1c100d00');
     c.fillStyle=g;c.fillRect(0,0,64,64);
-  },64,64),w,d,x,y,z);
+  },64,64);
+  const m=plane(root,contact.clone(),w,d,x,y,z);
   m.material.transparent=true;m.material.depthWrite=false;return m;
 }

@@ -51,7 +51,7 @@ export function benchShot(s){
     const book=group(root);box(book,0x533428,.34,.036,.219,0,.02,0);
     box(book,cream,.332,.027,.207,.007,.02,0);
     label(book,'GREY LOCK   /   LEDGER',.24,.056,'#263b37','#d5b874',0,.04,-.029);
-    return u=>{book.position.z=-.20+.22*ease(u);book.rotation.y=-.1+.19*ease(u);};
+    return u=>{book.position.z=-.20+.22*ease(u);book.rotation.y=-.1+.19*ease(u);s.touch(.14,.046,book.position.z+.083);};
   }
   if(k==='sweet'){
     const crate=box(root,wood,.4,.21,.23,0,.11,0);
@@ -64,12 +64,20 @@ export function benchShot(s){
     box(tag,k==='tally'?brass:cream,.252,.012,.114,0,.009,0);
     label(tag,k==='tally'?'HALL':'J. WARD   /   I   II   III   IV',.245,.108,k==='tally'?'#ca994b':'#d7c698','#412a1f',0,.016,0);
     for(const x of [-.113,.113])cyl(tag,0x523924,.004,.004,x,.018,.041);
+    s.aim(.037,.365,.249,.36,.027,.024);
     return u=>{tag.position.z=.19*(1-ease(u));tag.rotation.y=.36*(1-ease(u));s.touch(.111,.025,tag.position.z+.04);};
   }
   const net=['net','weave','knot'].includes(k);
   if(net)for(let i=-6;i<=6;i++){
     box(root,0xba9459,.004,.004,.31,i*.033,.008,0);
     if(Math.abs(i)>2)box(root,0xcbab70,.42,.004,.004,0,.012,i*.031);
+  }
+  const shuttle=group(root);
+  shuttle.visible=k==='weave';
+  if(k==='weave'){
+    box(shuttle,0x885c34,.11,.015,.029);
+    for(let i=-3;i<=3;i++)ring(shuttle,cream,.017,.002,i*.008,0,0).rotation.y=Math.PI/2;
+    s.aim(.09,.31,.35,.55,.033);
   }
   const strands=[];
   for(let i=0;i<(net?5:1);i++){
@@ -80,13 +88,21 @@ export function benchShot(s){
   return u=>{
     strands.forEach((m,i)=>{
       const f=k==='weave'?ease(5*u-i):k==='net' ? .50:1;
-      m.scale.x=Math.max(.001,f);m.position.x=-.23*(1-f);
+      m.scale.x=Math.max(.001,f);
+      const reverse=k==='weave'&&i%2;
+      m.position.x=(reverse?.23:-.23)*(1-f);
     });
     knots.forEach((m,i)=>{
       const f=k==='loose'?1-ease(u):ease(u*knots.length-i);
       m.visible=f>0&&k!=='net'&&k!=='weave';m.scale.setScalar(1.3-.85*f);m.position.x=i*.033+.11*(1-f);
     });
-    s.touch(k==='weave' ? .32*(u%0.2)*5-.16:.18-.08*ease(u),.028,.05);
+    if(k==='weave'){
+      const across=.17*Math.sin((u*5-.5)*Math.PI);
+      shuttle.position.set(across,.036,-.062+.124*u);
+      shuttle.rotation.y=.16*Math.cos(u*5*Math.PI);
+      s.touch(across,.045,shuttle.position.z);
+      s.touch(-.14,.017,.118,'l');
+    }else s.touch(.18-.08*ease(u),.028,.05);
   };
 }
 
@@ -138,6 +154,7 @@ export function meterShot(s){
     arm.rotation.y=k==='meterDown' ? .96*ease(u,.27,.39):k==='meterDip' ? .24*f:
       k==='meterUp' ? .96*(1-f)+.14*Math.sin(32*u)*Math.sin(Math.PI*f):.014*Math.sin(u*31)*(1-u);
     lever.rotation.x=k==='meterUp'?1.6*(1-ease(u,0,.23)):0;
+    if(k==='meterUp'&&u<.52)s.touch(.163+.29*ease(u,.23,.52),.098+.079*Math.sin(lever.rotation.x),.04-.079*Math.cos(lever.rotation.x));
   };
 }
 
@@ -172,10 +189,19 @@ export function boxShot(s){
     body.position.y=k==='seal' ? .043*ease(u,.34,.67):shut ? .043:0;
     for(const b of bricks){b.visible=shut||k==='seal';b.position.z=k==='seal' ? .34*(1-ease(u,.53,.91)):0;}
     lid.rotation.x=shut?(k==='closeBox'?1-ease(u,0,.48):0):1.23;
+    if(k==='openBox'){
+      const angle=lid.rotation.x=1.23*ease(u,.07,.87);
+      s.touch(.122,.078+.174*Math.sin(angle),-.09+.174*Math.cos(angle));
+    }
+    if(k==='seal')s.touch(-.15+.30*ease(u,0,.5),.111+body.position.y,-.038);
     screw.position.y=.075+(k==='separate' ? .058*ease(u,0,.23):0);
     driver.position.set(.15,body.position.y+screw.position.y+.01,.069);
     driver.rotation.y=16*ease(u,k==='closeBox' ? .46:0,1);
-    if(loose){driver.position.set(-.09,.15,.085);driver.rotation.set(0,0,-1.47);driver.position.z+=k==='putTool' ? .37*ease(u):0;}
+    if(loose){
+      const f=k==='putTool'?ease(u):0;
+      driver.position.set(-.09+.085*f,.15+.04*Math.sin(f*9),.085+.30*f);
+      driver.rotation.set(0,.35*f,-1.47+f);driver.visible=f<.94;
+    }
     if(driver.visible)s.touch(...driver.localToWorld(V(0,.15,0)).applyMatrix4(root.matrixWorld.clone().invert()).toArray());
   };
 }

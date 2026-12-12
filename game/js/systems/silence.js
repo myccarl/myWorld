@@ -69,7 +69,7 @@ function chooseAction(o, node, used, check) {
   });
 }
 
-async function sitting(o, node, playLine, ui) {
+async function sitting(o, node, playLine, ui, onSpeech) {
   const pauseAt = node.pauseAt || 30000;
   const speakAt = node.speakAt || 60000;
   const afterEvery = node.afterEvery || 25000;
@@ -108,6 +108,7 @@ async function sitting(o, node, playLine, ui) {
 
   function enterCue(line) {
     endCue();
+    onSpeech?.(line);
     const [who, text, fallbackMs = 3500] = line;
     const current = cue = { who, ready: false, playing: false };
     nextLineIn = fallbackMs;
@@ -187,7 +188,7 @@ async function sitting(o, node, playLine, ui) {
   return undefined; // 被移除（回到标题）
 }
 
-export async function run(node, { ui, check, playLine }) {
+export async function run(node, { ui, check, playLine, onSpeech }) {
   const o = build();
   const used = new Set();
   try {
@@ -217,7 +218,7 @@ export async function run(node, { ui, check, playLine }) {
       if (!o.root.isConnected) return undefined;
       o.root.hidden = false;
     }
-    return await sitting(o, node, playLine, ui);
+    return await sitting(o, node, playLine, ui, onSpeech);
   } finally {
     o.root.remove();
   }

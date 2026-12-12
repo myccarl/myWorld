@@ -10,7 +10,7 @@ export class GroundContacts {
     this.matrix=new T.Matrix4();
     const geo=new T.PlaneGeometry(2,2);geo.rotateX(-Math.PI/2);
     const mat=new T.MeshBasicMaterial({color:0x1c1514,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-    this.opacity=new T.InstancedBufferAttribute(new Float32Array(10),1).setUsage(T.DynamicDrawUsage);
+    this.opacity=new T.InstancedBufferAttribute(new Float32Array(16),1).setUsage(T.DynamicDrawUsage);
     geo.setAttribute('contactOpacity',this.opacity);
     mat.onBeforeCompile=s=>{
       s.vertexShader='attribute float contactOpacity; varying float strength; varying vec2 disk;\n'+s.vertexShader
@@ -18,7 +18,7 @@ export class GroundContacts {
       s.fragmentShader='varying float strength; varying vec2 disk;\n'+s.fragmentShader
         .replace('#include <alphamap_fragment>','#include <alphamap_fragment>\nfloat r2=dot(disk,disk); diffuseColor.a*=strength*pow(max(0.,1.-r2),2.4);');
     };
-    this.mesh=new T.InstancedMesh(geo,mat,10);this.mesh.name='Ground contact occlusion';
+    this.mesh=new T.InstancedMesh(geo,mat,16);this.mesh.name='Ground contact occlusion';
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);this.mesh.frustumCulled=false;
     this.mesh.renderOrder=-2;this.mesh.count=0;scene.add(this.mesh);
   }
@@ -59,11 +59,15 @@ export class GroundContacts {
     }
     if(fallen)this.place(rig.pelvis,ch.heading,.32,.38,.16,.44,.34);
   }
-  update(player,leisure){
+  update(player,leisure,cast){
     this.mesh.count=0;
     const spar=leisure?.active?leisure.spar:null;
-    if(!player.frozen&&!leisure?.ride&&!leisure?.action)this.actor(player.ch,!!spar?.fall?.player);
+    if((!player.frozen||cast)&&!leisure?.ride&&!leisure?.action)this.actor(player.ch,!!spar?.fall?.player);
     if(spar && (spar.duel||spar.near()))this.actor(spar.partner,!!spar.fall&&!spar.fall.player);
+    if(cast)for(const {ch} of cast.actors.values()){
+      if(this.mesh.count>14)break;
+      if(ch.object.visible&&ch.object.position.distanceToSquared(player.position)<25)this.actor(ch,false);
+    }
     const n=this.mesh.count;this.mesh.visible=n>0;
     if(n){uploadPrefix(this.mesh.instanceMatrix,n*16);uploadPrefix(this.opacity,n);}
   }

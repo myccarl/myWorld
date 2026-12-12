@@ -24,4 +24,4 @@ if [ "$NAME" = "Female_Adult_14" ]; then
 else
   set --
 fi
-node tools/compress_glb.mjs "$RB/${OUT}_f.glb" "game/assets/characters/$OUT.glb" "$@" < /dev/null
+node tools/compress_glb.mjs "$RB/${OUT}_f.glb" "${RB_OUTPUT_DIR:-game/assets/characters}/$OUT.glb" "$@" < /dev/null

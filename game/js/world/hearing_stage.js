@@ -61,7 +61,7 @@ class Hearing extends LockStage{
       const d=side==='r'?1:-1;
       let pos=[d*.179,1.013,-.118];
       if(kind==='lap'){this.lap(a,side);continue;}
-      if(kind==='fold')pos=[-d*.172,1.18+.063*d,-.201];
+      if(kind==='fold'){this.fold(a);return;}
       if(kind==='cap')pos=[d*.121,1.109,-.244];
       if(kind==='desk')pos=[d*.195,.93,-.418];
       this.reach(a,side,at(a.root,...pos));

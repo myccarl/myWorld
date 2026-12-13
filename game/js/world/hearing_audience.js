@@ -23,18 +23,17 @@ function sample(o){
 }
 
 function poseExtras(s,id,kind,seated){
-  const sit=kind==='fold'?'folded_arms':'sit';
+  const sit='sit';
   const actor=s.pose(id,V(),0,seated?sit:'idle_weight_shift',.72,1,kind==='wall'?.073:kind==='rest'?-.075:0);
   const {root,ik}=actor;
   if(seated){
     root.position.y+=.554-ik.bones.pelvis.getWorldPosition(V()).y;
   }
-  for(const side of [-1,1]){
+  if(kind==='fold'||kind==='cross')s.fold(actor);
+  else for(const side of [-1,1]){
     const arm=side>0?'r':'l';
     let p;
-    if(kind==='fold')continue;
     if(seated){s.lap(actor,arm);continue;}
-    else if(kind==='cross')p=V(-side*.154,1.174+side*.06,-.256);
     else if(kind==='pockets')p=V(side*.169,.995,-.137);
     else if(kind==='rest')p=V(.168*side,1.046,-.433);
     else if(kind==='hat')p=V(.139*side,1.025,-.258);

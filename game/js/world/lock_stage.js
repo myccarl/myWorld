@@ -146,6 +146,30 @@ export class LockStage{
     const pole=at(a.root,s==='r'?.72:-.72,.7,.12);
     return a.ik.gripBar(s,p,forward,axis,pole,new T.Vector3().crossVectors(axis,forward).normalize(),weight,radius);
   }
+  // Folded arms, built from the actual chest rather than the feet, so a
+  // turned or leaning torso keeps both forearms across it. The elbows
+  // point forward and down; the right forearm lies over the left.
+  fold(a){
+    const b=a.ik.bones;
+    if(!b.spine_03||!b.spine_01||!b.upperarm_r||!b.upperarm_l)return;
+    const P=n=>b[n].getWorldPosition(V());
+    const chest=P('spine_03'),up=chest.clone().sub(P('spine_01')).normalize();
+    const right=P('upperarm_r').sub(P('upperarm_l')).normalize();
+    const front=V().crossVectors(up,right).normalize();
+    for(const s of ['l','r']){
+      const sign=s==='r'?1:-1,top=s==='r';
+      const goal=chest.clone().addScaledVector(right,-sign*.045)
+        .addScaledVector(up,top?-.085:-.12).addScaledVector(front,top?.185:.15);
+      const pole=chest.clone().addScaledVector(right,sign*.6)
+        .addScaledVector(front,.3).addScaledVector(up,-.45);
+      a.ik.solve(s,false,goal,pole);
+      // Fingers turn back round the opposite upper arm, not out past it.
+      const hand=b['hand_'+s];
+      const turn=new T.Quaternion().setFromAxisAngle(up,sign*.9);
+      a.ik.orient(hand,turn.multiply(hand.getWorldQuaternion(new T.Quaternion())));
+      a.ik.shape(s,'handle',.7);
+    }
+  }
   reach(a,s,p,weight=1,shape='loose'){
     const hand=a.ik.bones['hand_'+s];
     if(!hand||weight<=0)return;

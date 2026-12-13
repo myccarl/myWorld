@@ -100,7 +100,8 @@ export function benchShot(s){
       const across=.17*Math.sin((u*5-.5)*Math.PI);
       shuttle.position.set(across,.036,-.062+.124*u);
       shuttle.rotation.y=.16*Math.cos(u*5*Math.PI);
-      s.touch(across,.045,shuttle.position.z);
+      const pad=s.touch(across,.045,shuttle.position.z);
+      shuttle.position.copy(root.worldToLocal(pad.clone()));
       s.touch(-.14,.017,.118,'l');
     }else s.touch(.18-.08*ease(u),.028,.05);
   };

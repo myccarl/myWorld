@@ -1,3 +1,4 @@
+import {followGrip} from './story_hands.js';
 import * as T from 'three';
 import {rescueShot} from './story_rescue.js';
 import { MailHandoff } from './mail_staging.js';
@@ -72,13 +73,19 @@ function loadShot(s,ch){
     const offset=k==='switchLoad'?1-2*f:side==='l'?-1:1;
     const sign=walk||self?1:-1;
     const centre=s.at(sign*.316*offset,.112+1.39*lift-(k==='switchLoad' ? .36*Math.sin(Math.PI*f):0),z-sign*(.4-.26*lift));
-    const grip=centre.clone().add(V(0,.134,0));
     ik.bind(ch);
     if(k==='setDown'||k==='liftLoad'||self)bend(ik,ch,1.01*(1-lift));
-    ik.solve(side,false,grip,s.at(sign*.52*offset,.94,z));
-    const finger=ik.bones['index_02_'+side];
-    if(finger&&lift>.12)centre.lerp(finger.getWorldPosition(V()).sub(V(0,.127,0)),ease(lift,.12,.87));
     load.position.copy(s.root.worldToLocal(centre));
+    const q=s.root.quaternion;
+    for(const arm of k==='switchLoad'?[side,side==='l'?'r':'l']:[side]){
+      const d=arm==='r'?1:-1;
+      const weight=k==='switchLoad'?ease(d*offset,-.69,-.21):ease(lift,0,.09);
+      if(!weight)continue;
+      const local=V(d*sign*.036,.167,0);
+      const pad=ik.gripBar(arm,load.localToWorld(local.clone()),V(0,.8,-sign*.6).applyQuaternion(q),
+        V(sign,0,0).applyQuaternion(q),s.at(sign*d*.46,.94,z),V(0,1,0),weight,.013);
+      if(arm===side&&weight===1)followGrip(load,local,pad);
+    }
     if(wrap.visible){
       ik.solve('r',false,s.at(-.03,1.21,z+.2),s.at(-.43,.95,z));
       if(ik.bones.hand_r)wrap.position.copy(s.root.worldToLocal(ik.bones.hand_r.getWorldPosition(V())));

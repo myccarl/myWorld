@@ -389,7 +389,10 @@ SOFTWARE.
 | 6 | `box_walk` | Box Walk Arc |
 | 6 | `help_up` | Helping Out |
 | 6 | `reach_down` | Reaching Down |
+| 6 | `rope_cast` | Throw |
+| 6 | `deck_stumble` | Injured Stumble Idle |
 | 6 | `stair_climb` | Ascending Stairs |
+| 7 | `folded_arms` | Female Sitting Pose (Legs Crossed, Arms Crossed) |
 | 7 | `lever` | Pulling Lever |
 | 7 | `phone_hold` | Talking On Phone |
 | 7 | `turn_stand` | Turning |
@@ -400,3 +403,7 @@ SOFTWARE.
 | 8 | `type_stop` | Type To Sit |
 | 9 | `cabinet` | Opening |
 | 9 | `reach_out` | Reaching Out |
+
+## 风暴驳船和信号楼
+
+`shore/lock_barge.glb` 为项目原创船体，生成脚本为 `tools/blender/build_lock_barge.py`。船具、听证室、码头、窗外房屋、雨水与水花均由项目代码生成。表面复用已登记的 Poly Haven 旧木、橡木、砖墙、锈铁和布料。旁听席来自本项目已有 Microsoft Rocketbox 角色的姿态和服装变体。新增的三段 Adobe Mixamo 素材见上表，其余表演复用已登记的动作或使用游戏内关节解算。

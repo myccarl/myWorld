@@ -204,8 +204,10 @@ export class ShopScenes{
     }else this.mug.rotation.z=0;
     const pad=item.localToWorld(this.target.set(grip?.062:.092,grip?.049:.01,0));
     const pole=this.pole.copy(elsie.ch.object.position);pole.y+=.9;pole.z+=.17;
-    const grasp=this.ik.pinchPaper('l',pad,V(-1,0,0),V(0,1,0),pole,grip?1:1-close*.18);
-    if(pouring)this.mug.position.addScaledVector(grasp.sub(pad),delta);
+    if(grip){
+      const grasp=this.ik.gripBar('l',pad,V(-1,0,0),V(0,1,0),pole,V(0,1,0),1,.008);
+      this.mug.position.add(grasp.sub(pad));
+    }else this.ik.pinchPaper('l',pad,V(-1,0,0),V(0,1,0),pole,1-close*.18);
     if(hide){
       this.pole.copy(this.player.position);this.pole.y+=.96;this.pole.z+=.33;
       this.reach.brace('r',this.target.set(10.62,1.23,6.33),V(.93,0,.24),V(0,1,0),this.pole,Math.sin(Math.PI*ease(t,1,1.81)));
@@ -229,16 +231,26 @@ export class ShopScenes{
     const lift=ease(t,.51,1.26),tuck=this.idx===4?ease(t,1.32,1.8):0;
     this.reach.bind(p.ch);
     const target=this.target.copy(p.position);target.y+=1.234-.21*tuck;
-    target.x-=Math.sin(p.heading)*(.31-.145*tuck);
-    target.z-=Math.cos(p.heading)*(.31-.145*tuck);
+    const sin=Math.sin(p.heading),cos=Math.cos(p.heading);
+    // The top edge stays between the fingers outside the right lapel.
+    // The lower edge enters the pocket first, clear of the sternum.
+    target.x+=cos*.129*tuck-sin*(.31-.092*tuck);
+    target.z-=sin*.129*tuck+cos*(.31-.092*tuck);
     n.position.lerp(target,lift);
     n.rotation.x=.57*lift;
     n.visible=tuck<.96;
     const side=this.extra.set(-Math.cos(mark.heading),0,Math.sin(mark.heading));
     const grip=n.localToWorld(this.target.set(.097,.006,.03));
     this.pole.copy(p.position);this.pole.y+=.9;this.pole.addScaledVector(side,-.4);
-    const tip=this.reach.pinchPaper('r',grip,side,V(0,1,0),this.pole,ease(t,.18,.57));
-    if(t>.5)n.position.addScaledVector(tip.sub(grip),ease(t,.5,.75));
+    const withdraw=tuck*ease(t,1.76,2.13),release=tuck*ease(t,1.93,2.69);
+    if(release<1){
+      // Slide the wrist away from the jacket before the hand opens.
+      // Continue framing the pocket once the envelope is out of sight.
+      grip.x+=withdraw*(.063*cos-.096*sin);
+      grip.z-=withdraw*(.063*sin+.096*cos);
+      const tip=this.reach.pinchPaper('r',grip,side,V(0,1,0),this.pole,ease(t,.18,.57)*(1-release));
+      if(t>.5&&n.visible)n.position.addScaledVector(tip.sub(grip),ease(t,.5,.75));
+    }
     const detail=t>.77||this.idx===5;
     const key='letter/'+detail+'/'+(this.follow.camera.aspect<1);
     if(this.detailKey!==key||this.follow.shot!==this.shot){
@@ -257,6 +269,11 @@ export class ShopScenes{
     if(detail){
       this.shot.look.copy(n.position);
       this.shot.from.copy(n.localToWorld(this.extra.set(-.043,this.follow.camera.aspect<1?.61:.486,.188)));
+      if(tuck){
+        const dist=.41+.32*release;
+        this.shot.look.y+=.154*release;
+        this.shot.from.lerp(n.position.clone().add(V(.345*cos-dist*sin,.276+.23*release,-.345*sin-dist*cos)),ease(tuck,0,.68));
+      }
       this.shot.to.copy(this.shot.from);this.follow.camera.position.copy(this.shot.from);
       this.follow.shotLook.copy(n.position);
     }

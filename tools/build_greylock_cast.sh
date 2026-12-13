@@ -44,21 +44,21 @@ LISTEN=$COMMON,idle_weight_shift,nod_yes,shake_no
 clips_for() {
   case $1 in
     rb_suit_player|rb_suit_female)
-      echo "$LISTEN,look_over_shoulder,look_nervous,grab_pull,dodge,give,receive,pick_up,put_down,kneel_work,point,chair_sit,chair_rise,seated_talk,desk_write,kneel_down,serve_drink,drink,box_hold,box_walk,stair_climb,help_up,reach_down,turn_stand,reach_out" ;;
+      echo "$LISTEN,look_over_shoulder,look_nervous,grab_pull,dodge,give,receive,pick_up,put_down,kneel_work,point,chair_sit,chair_rise,seated_talk,desk_write,kneel_down,serve_drink,drink,box_hold,box_walk,stair_climb,help_up,reach_down,turn_stand,reach_out,rope_cast,rope_pull" ;;
     rb_suit_hero)
-      echo "$LISTEN,look_nervous,look_over_shoulder,talk_argue,give,receive,point,kneel_work,pick_up,put_down,chair_sit,chair_rise,seated_talk,desk_write,check_drawer,kneel_down,repair_device,lid_open,lid_close,serve_drink,box_hold,box_walk,stair_climb,turn_stand,type_start,type_keys,type_stop,door_in,rub_arm" ;;
-    rb_suit_victor) echo "$LISTEN,talk_argue,point,give,receive,chair_sit,seated_wait,count_fingers,desk_write,turn_stand" ;;
+      echo "$LISTEN,look_nervous,look_over_shoulder,talk_argue,give,receive,point,kneel_work,pick_up,put_down,chair_sit,chair_rise,seated_talk,desk_write,check_drawer,kneel_down,repair_device,lid_open,lid_close,serve_drink,box_hold,box_walk,stair_climb,turn_stand,type_start,type_keys,type_stop,door_in,rub_arm,rope_pull" ;;
+    rb_suit_victor) echo "$LISTEN,talk_argue,point,give,receive,chair_sit,chair_rise,seated_wait,count_fingers,desk_write,turn_stand" ;;
     rb_suit_elsie) echo "$LISTEN,talk_argue,give,receive,point,chair_sit,chair_rise,seated_talk,drawer_open,desk_write,door_exit,phone_hold,turn_stand,cabinet,reach_out" ;;
-    rb_work_slater) echo "$LISTEN,talk_argue,pin_down,kneel_to_stand,punch,stumble_back,angry_walk_off,pick_up,receive,look_over_shoulder,point,count_fingers" ;;
-    rb_work_dan) echo "$COMMON,pinned_struggle,get_up,kneel_to_stand,look_nervous,look_over_shoulder" ;;
+    rb_work_slater) echo "$LISTEN,talk_argue,pin_down,kneel_to_stand,punch,stumble_back,angry_walk_off,pick_up,receive,look_over_shoulder,point,count_fingers,deck_stumble" ;;
+    rb_work_dan) echo "$COMMON,desk_write,pinned_struggle,get_up,kneel_to_stand,look_nervous,look_over_shoulder" ;;
     rb_work_joe) echo "$LISTEN,point,rope_pull,reach_down,lever" ;;
     rb_work_nell) echo "$COMMON,point,kite_back,nod_yes,look_over_shoulder" ;;
     rb_work_martha) echo "$LISTEN,point,receive,give,phone_hold" ;;
     rb_work_postman) echo "$COMMON,look_over_shoulder,give,receive" ;;
-    rb_suit_brown) echo "$COMMON,look_nervous,shake_no,receive" ;;
+    rb_suit_brown) echo "$COMMON,look_nervous,shake_no,receive,folded_arms" ;;
     rb_work_lawson) echo "$LISTEN,point,turn_stand,look_over_shoulder" ;;
     rb_work_peake) echo "$COMMON,look_nervous,desk_write,seated_wait,shake_no" ;;
-    rb_work_carver) echo "$COMMON,look_nervous,reach_out" ;;
+    rb_work_carver) echo "$COMMON,look_nervous,reach_out,deck_stumble" ;;
     *) return 1 ;;
   esac
 }

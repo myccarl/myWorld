@@ -1,3 +1,4 @@
+import {followGrip} from './story_hands.js';
 import * as T from 'three';
 import {V,box,cyl,mesh,group,cord,ring,plane,paint,label,shadow,ease,brass,cream,ink,iron,wood} from './story_objects.js';
 
@@ -34,8 +35,17 @@ export function teaShot(s){
   const {cup,jug,drink,stream}=s.service??teaService(root,k);
   s.aim(.085,.24,.41,.42,.113);
   const lip=back?V(-.05,.096,0):tea?V(.113,.141,0):V(0,.222,0);
-  const gripLocal=back?V(.04,.053,.025):tea?V(-.116,.074,.009):V(-.035,.10,.018);
-  const grip=V(),end=V(),axis=V(),mouth=V(),handle=V(),normal=V(),pole=V();
+  const gripLocal=back?V(.04,.053,.025):V(-.035,.10,.018);
+  const grip=V(),end=V(),axis=V(),mouth=V();
+  function take(prop,side,x,y,w=1){
+    const ik=s.hand;
+    ik.bind(s.actor?.ch??s.player.ch);
+    const q=prop.getWorldQuaternion(new T.Quaternion());
+    const local=V(x,y,0),pole=s.at(side==='r'?.39:-.39,-.06,.31);
+    const reached=ik.gripBar(side,prop.localToWorld(local.clone()),V(0,0,-1).applyQuaternion(q),
+      V(0,1,0).applyQuaternion(q),pole,s.gripUp,w,.008);
+    if(w===1)followGrip(prop,local,reached);
+  }
   s.tracking=s.sips;
   return u=>{
     const time=u;
@@ -47,6 +57,7 @@ export function teaShot(s){
       jug.rotation.z=-(tea ? .93:1.88)*f;jug.position.y=f*(tea ? .181:.246);
       jug.position.x=-.105-(tea ? .004:.037)*f;jug.position.z=-.045+.071*f;
     }
+    if(k==='tea')take(jug,'l',-.122,.074,s.sips?1-ease(time,.39,.49):1);
     const level=still ? .83:back?1-fill:fill;
     drink.position.y=.018+level*.066;drink.scale.setScalar(.66+.34*level);
     stream.visible=!still&&u>.30&&u<.72;
@@ -57,7 +68,7 @@ export function teaShot(s){
     stream.scale.y=end.distanceTo(start);
     stream.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP,axis.copy(start).sub(end).normalize());
     stream.position.lerp(end,.5);
-    if(!still){
+    if(!still&&!tea){
       grip.copy(gripLocal);
       root.worldToLocal((back?cup:jug).localToWorld(grip));
       s.touch(grip.x,grip.y,grip.z,back?'r':'l');
@@ -72,14 +83,19 @@ export function teaShot(s){
         const sip=Math.sin(Math.PI*3*ease(time,.55,.89))**2;
         cup.position.set(.067,0,.026).lerp(mouth,rise);
         cup.rotation.x=(.22+.32*sip)*rise;
+        if(time>.31)take(cup,'r',.083,.052,ease(time,.31,.405));
         if(time>.39){
-          s.hand.pinchPaper('r',cup.localToWorld(handle.set(.078,.055,0)),root.localToWorld(normal.set(-1,0,0)).sub(root.position),s.gripUp,root.localToWorld(pole.set(.38,-.07,.36)),1);
           s.look.set(0,.113,0).lerp(mouth,rise);
-          s.offset.set(-.74,.146,-.09-.16*rise);s.look.y+=.078*rise;
+          s.width=.46;s.offset.set(-.74,.146,-.09-.16*rise);s.look.y+=.078*rise;
         }else{s.look.set(0,.113,0);s.offset.set(.085,.24,.41);}
       }
     }
-    if(k==='cup'){s.touch(.135,.059,.038);s.touch(.007,.062,.032,'l');}
+    if(k==='cup'){
+      cup.position.set(.067,0,.026);
+      take(cup,'r',.083,.052);
+      s.hand.brace('l',cup.localToWorld(V(-.044,.041,0)),V(0,0,-1).applyQuaternion(root.quaternion),
+        V(-1,0,0).applyQuaternion(root.quaternion),s.at(-.34,-.16,.33));
+    }
   };
 }
 

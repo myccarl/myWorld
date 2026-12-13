@@ -44,7 +44,8 @@ export function setupNarration(context) {
     const clip = (meta.vo || !meta.act) && audio.canSpeak() && voiceOf(who, text);
     const seconds = clip ? clip.ms / 1000 : Infinity;
     let action;
-    if(meta.act==='staged')action=stage(meta,seconds,node,scene);
+    if(world.storyDirector.sequence)action=world.storyDirector.sequence.action(seconds,meta);
+    else if(meta.act==='staged')action=stage(meta,seconds,node,scene);
     else if(meta.act)action=insert(meta.act,seconds);
     else if(world.storyDirector.supplement)action=insert(world.storyDirector.supplement,seconds);
     // If a room failed to load, its action-only lines must still be readable.

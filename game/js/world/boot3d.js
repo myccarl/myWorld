@@ -1,3 +1,4 @@
+import {finishHands,resetHands} from './story_hands.js';
 import {scenes} from '../../story/index.js';
 import {expressionFor} from './face_cues.js';
 import {StreetDirector} from './street_director.js';
@@ -368,7 +369,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
   const workshop = setupNarration({ world, player, cast, follow, ui, engine, storyMail, shopScenes, props });
   director.narration=workshop;
   ui.onReset(leaveWeighRoom);
-  ui.onReset(()=>{director.leave();faces.clear();world.film.who=null;world.film.cinematic=false;world.film.speaker=null;cinema.clear();});
+  ui.onReset(()=>{director.leave();director.closeSet();faces.clear();world.film.who=null;world.film.cinematic=false;world.film.speaker=null;cinema.clear();});
   ui.onReset(()=>night.leave());
   ui.onReset(()=>storyMail.leave());
   ui.onReset(()=>shopScenes.leave());
@@ -443,6 +444,8 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     const look = input.takeLook();
     if (look.dx || look.dy) follow.addLook(look.dx, look.dy);
     if(leisure?.active){leisure.net.pose.reset();leisure.mail.pose.reset();leisure.mail.performance.restore();leisure.kite.resetPoses();leisure.beacon.pose.reset();}
+    resetHands(player.ch);
+    for(const a of cast.actors.values())resetHands(a.ch);
     faces.restore();director.restore();
     workshop.restore();
     if(storyMail.actor)storyMail.restore();
@@ -460,6 +463,11 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     workshop.frame(dt);
     director.frame(dt);
     faces.frame(dt,workshop.attention);
+    if(!world.storyStage&&!director.sequence?.active&&(world.film.cinematic||director.currentNode||workshop.cue)&&!leisure?.active){
+      const finish=ch=>{if(ch.object.visible)finishHands(ch,workshop.attention,director.speech(ch,dt));};
+      finish(player.ch);
+      for(const a of cast.actors.values())finish(a.ch);
+    }
     // 屋顶：玩家在屋里、镜头却在屋顶上方或屋外时才藏起来；镜头也在屋里时保留（看得到天花板）
     let inside = false,roomOnCamera=false;
     const cam = world.camera.position;
@@ -668,12 +676,15 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
         },450);
       }
     }
+    const kind=director.production(scene,opts.nodeId||scene.start);
+    if(!kind)director.closeSet();
+    else director.loadSet(kind).catch(()=>{});
     const opening=scene.nodes[opts.nodeId||scene.start]?.fx3d?.weigh;
     if(opening)showWeighRoom(opening);
     // The opening repair has no text. Let the title cover the first real
     // lighting pass, without starting a resumed dialogue or its clock early.
     else if(scene.id==='s01_dawn'&&!opts.nodeId)showWeighRoom('arrival/'+scene.start);
-    else director.prepare(scene,opts.nodeId||scene.start);
+    else if(!kind)director.prepare(scene,opts.nodeId||scene.start);
   });
   engine.setMoodListener((mood) => sw.setMood(mood));
 

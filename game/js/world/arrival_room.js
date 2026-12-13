@@ -1,3 +1,5 @@
+import {finishHands,resetHands,delivery,speak} from './story_hands.js';
+import {voiceOf} from '../voice.js';
 import * as T from 'three';
 import {makeWeighRoomSet} from './weigh_room_set.js';
 import {lightWeighRoom} from './weigh_lighting.js';
@@ -168,6 +170,8 @@ export function createPrologue(world){
     const p=address('player',-.85,-2.14,-.27,'receive',dt,.34);
     const v=address('victor',-.68,-3.07,Math.PI,'give',dt,.41);
     const e=address('elsie',-.19,-2.20,.42,'look_nervous',dt,.45);
+    v.ik.shape('l','support');
+    v.ik.brace('l',V(-.418,.89,-2.94),V(.21,0,1),V(0,1,0),V(-.27,.85,-3.22));
     const point=target.set(-.83+.24*handoff+.043*press,1.008+.13*Math.sin(Math.PI*handoff)+.034*handoff,-2.71+.245*handoff);
     const outer=v.ik.pinchPaper('r',point,V(.33,0,.94),V(0,1,0),pole.set(-1.09,.92,-2.92),1-ease(age,.92,1.28));
     const inner=p.ik.pinchPaper('l',point,V(.52,0,-.85),V(0,1,0),pole.set(-.42,.97,-2.03),handoff);
@@ -267,9 +271,16 @@ export function createPrologue(world){
     stare:()=>{const o=orbit('player','head',Math.PI,.55,.1,0,.42);const s=actors.slater?.ik.bones.head;if(s)s.getWorldPosition(_b);return S(o[0],s?_b.toArray():[2.6,1.5,-1.5],.9);},
     exit:()=>S([-.05,1.6,1.72],[2.43,1.04,-1.99],2.65),
     alfTalk:()=>orbit('hero','head',.55,1.05,-.05,-.04),
-    alfWeights:()=>orbit('hero','pelvis',.75,1.75,.55,-.15),alfPalm:()=>orbit('hero','hand_r',.35,.62,.12,0),
+    alfWeights:()=>S([1.18,1.05,-.65],weights[2].position.toArray(),1.14),
+    alfPalm:()=>{
+      const aim=weights[2].position.clone().lerp(actors.hero.ik.bones.hand_r.getWorldPosition(V()),.37);
+      return S(aim.clone().add(V(.22,.235,.51)).toArray(),aim.toArray(),.49);
+    },
     slap:()=>S([.98,.98,-.42],[1.5,.28,-1.12],1.0),
-    count:()=>{const o=orbit('slater','head',0,1,0,-.08);return S([1.42,.82,-1.92],o[1],.9);},
+    count:()=>{
+      const cash=coins[0].position,eye=cash.clone().add(V(-.48,.22,mix(.08,-.216,ease(age,2.96,3.54))));
+      return S(eye.toArray(),cash.toArray(),.48);
+    },
     rise:()=>orbit('slater','head',.4,1.4,-.15,-.12),
     after:()=>S([-1.15,1.44,1.34],[.43,1.07,-1.05],2.05),
     run:()=>S([-.2,1.5,-.9],[2.9,1.1,-3.0],2.4)
@@ -284,8 +295,12 @@ export function createPrologue(world){
     act('slater',...SLATER,0,[['pin_down',pp(t,.15,.65,.4),1-press],['pin_down',1.25,press]],dt);
     const back=actors.dan?.ik.bones.spine_02,chest=actors.dan?.ik.bones.spine_03;
     if(back&&chest){
-      back.getWorldPosition(tip);reach('slater','r',tip.x+.08,tip.y+.10,tip.z-.02);
-      chest.getWorldPosition(tip);reach('slater','l',tip.x-.06,tip.y+.10,tip.z-.02);
+      for(const [side,b,d] of [['r',back,1],['l',chest,-1]]){
+        const ik=actors.slater.ik;
+        ik.shape(side,'support');
+        ik.brace(side,b.getWorldPosition(V()).add(V(.067*d,.112,-.023)),V(.18*d,0,-1),
+          V(0,1,0),V(1.95+d*.45,.68,-.94));
+      }
     }
   }
   function collectScene(dt){
@@ -333,7 +348,11 @@ export function createPrologue(world){
           [['pin_down',.3,1-up],['kneel_to_stand',mix(.3,1.9,up),up*(1-turn)],['punch',Math.max(0,t-1.0),turn]],dt);
         if(t<.75){
           const neck=actors.slater?.ik.bones.neck_01;
-          if(neck){neck.getWorldPosition(tip);reach('player','r',tip.x+.06,tip.y-.04,tip.z+.10);reach('player','l',tip.x-.10,tip.y-.06,tip.z+.10);}
+          if(neck)for(const d of [-1,1]){
+            const collar=neck.getWorldPosition(V()).add(V(.087*d,-.05,.098));
+            actors.player.ik.gripBar(d>0?'r':'l',collar,V(0,0,-1),V(1,0,0),
+              V(1.95+d*.44,1,-.38),V(0,1,0),1-ease(t,.54,.75),.012);
+          }
         }
       }else act('slater',SLATER[0]+.23,.12,-1.12,Math.PI,[['stumble_back',Math.min(1.39,(t-2.0)*1.15)]],dt);
       actors.slater?.ch.setCapVisible?.(t<2.3);
@@ -377,28 +396,41 @@ export function createPrologue(world){
       const holding=t>2.15&&t<3.95;
       actors.slater?.ch.setCapVisible?.(t>=3.95);
       if(t<=2.15)capOnFloor();
-      else if(holding){const hand=actors.slater?.ik.bones.hand_r;hat.visible=true;if(hand){hand.getWorldPosition(hat.position);hat.position.y-=.03;}}
+      else if(holding){
+        const ik=actors.slater.ik,up=ease(t,3.10,3.95),lift=ease(t,2.15,2.66);
+        const point=V(...CAP).lerp(ik.bones.middle_01_r.getWorldPosition(V()),lift)
+          .lerp(ik.bones.head.getWorldPosition(V()).add(V(-.068,.183,.034)),up);
+        const pad=ik.pinchPaper('r',point,V(1,0,0),V(0,1,0),V(p.x-.48,.84,p.z+.22));
+        hat.visible=true;hat.position.copy(pad).add(V(.068*lift,-.016,0));
+        hat.rotation.set(.3*(1-up),Math.PI,.15*(1-up));
+      }
       actors.slater?.ch.lookAt(t>4.2&&t<5.9?actors.player.ch.object.position.clone().setY(1.65):null);
       return shotOf([[0,C.cap],[4.2,C.stare],[5.95,C.exit]],t);
     }
     // 第 3、4 句：艾尔夫开口，再蹲下把秤砣捡回去，最后一枚在手心里掂
     actors.slater?.ch.setCapVisible?.(true);
     if(idx===3){
-      act('hero',.35,0,-1.3,-1.45,[loop('hero','talk_calm',t)],dt);
+      act('hero',.35,0,-1.3,-1.45,[loop('hero','idle_breathing',t)],dt);
       return C.alfTalk();
     }
     const last=weights[2],k=Math.min(1,t/3.6);
     const [lx,,lz]=REST[2];
     act('hero',lx-.48,0,lz+.06,-Math.PI/2,[['pick_up',mix(.6,6.4,k)]],dt);
-    const hand=actors.hero?.ik.bones.hand_r;
-    if(hand&&k>.28){
-      hand.getWorldPosition(last.position);last.position.y-=.05;last.rotation.set(0,0,0);
-      last.position.y+=Math.max(0,Math.sin((t-3.0)*9))*.035*ease(t,3.0,3.3);
+    const ik=actors.hero.ik;
+    const take=ease(k,.12,.33),rise=ease(k,.35,.81);
+    const palm=V(lx,.055,lz).lerp(V(lx-.11,1.176,lz+.19),rise);
+    palm.y+=Math.sin(t*8)*.026*ease(t,2.8,3.3);
+    if(take){
+      const wrist=V(lx-.47,.71,lz+.43);
+      const pad=ik.brace('r',palm.clone().add(V(0,-.041,0)),V(1,0,0),V(0,-1,0),wrist,take);
+      ik.shape('r','handle',.47*take);
+      pad.y+=.041;
+      if(take===1){last.position.copy(pad);last.rotation.set(0,0,0);}
     }
     return shotOf([[0,C.alfWeights],[2.5,C.alfPalm]],t);
   }
   function paidScene(t,dt){
-    act('hero',-.42,0,-1.22,-1.45,[loop('hero',idx===3||idx===5?'talk_calm':'idle_weight_shift',t+2)],dt);
+    act('hero',-.42,0,-1.22,-1.45,[loop('hero','idle_breathing',t+2)],dt);
     if(idx===0){
       cinema.fade(dip(t));
       // 走上前，弯腰把钱拍在秤台上；斯拉特伸手捞过去，数两遍，才松开手
@@ -408,32 +440,37 @@ export function createPrologue(world){
       act('player',px,0,pz,-.1,t<.9?[loop('player','walk',t*1.1)]:t<2.6?[['put_down',mix(2.6,5.3,bend)]]:[['put_down',mix(5.3,8.6,rise)]],dt);
       pinned(t,dt);
       const slap=1.95;
-      const hand=actors.player?.ik.bones.hand_r;
+      const cash=V(1.47,.137,-1.08);
+      if(t<slap+.34){
+        const ik=actors.player.ik;
+        const aim=ik.bones.middle_01_r.getWorldPosition(V()).lerp(cash,ease(t,1.1,slap));
+        const contact=ik.pinchPaper('r',aim,V(0,0,-1),V(0,1,0),V(1.92,.56,-.42),1-ease(t,slap,slap+.34));
+        if(t<slap)cash.copy(contact);
+      }
       for(const [i,c] of coins.entries()){
-        c.visible=true;
-        if(t<slap&&hand){hand.getWorldPosition(c.position);c.position.y-=.02-.006*i;}
-        else c.position.set(1.47+i*.012,.127+i*.006,-1.08-(i%2)*.01);
+        c.visible=true;c.position.copy(cash).add(V(.003*i,.006*i-.009,0));
       }
       if(t>2.7){
         const grab=ease(t,2.7,3.2),lift=ease(t,3.2,3.7),release=ease(t,4.9,5.5);
         const face=actors.slater?.ik.bones.head;
         if(face){
           face.getWorldPosition(target);
-          const want=V(1.47,.16,-1.08).lerp(target.add(V(-.12,-.28,.24)),lift);
+          const want=V(1.47,.16,-1.08).lerp(target.add(V(-.28,-.183,-.184)),lift);
           want.y+=Math.sin(Math.max(0,t-3.8)*7)*.015*(1-release);
-          reach('slater','l',mix(1.70,want.x,grab),mix(.7,want.y,grab),mix(-1.30,want.z,grab));
-        }
-        if(grab>.95){const lh=actors.slater.ik.bones.hand_l;for(const [i,c] of coins.entries()){lh.getWorldPosition(c.position);c.position.y+=.01+i*.006;}}
-        if(release>0){act('slater',...SLATER,0,[['pin_down',.3,1-release],['kneel_to_stand',.25,release]],dt);
-          const lh=actors.slater.ik.bones.hand_l;
-          if(lh&&face){face.getWorldPosition(target);reach('slater','l',target.x-.12,target.y-.28,target.z+.24);for(const [i,c] of coins.entries()){lh.getWorldPosition(c.position);c.position.y+=.01+i*.006;}}
+          if(release>0)act('slater',...SLATER,0,[['pin_down',.3,1-release],['kneel_to_stand',.25,release]],dt);
+          const ik=actors.slater.ik;
+          const pad=ik.pinchPaper('l',want,V(-1,0,.2),V(0,1,0),V(1.39,.62,-1.58),grab);
+          if(grab===1)for(const [i,c] of coins.entries()){
+            const count=ease(t,3.64,3.84)*(1-release)*Math.sin(7*t+i*.91);
+            c.position.copy(pad).add(V(.009*count,.006*i-.009,.004*i));
+          }
         }
       }
       if(t<2.5){
-        const cash=coins[0].position,focus=V(1.47,.16,-1.08).lerp(cash,.77);
-        return S([.62,1.10,-.31],focus.toArray(),.91);
+        const cash=coins[0].position,focus=cash.clone();
+        return S(focus.clone().add(V(-.518,.312,mix(-.252,.046,ease(t,.83,1.66)))).toArray(),focus.toArray(),.62);
       }
-      return C.count();
+      return t<5.13?C.count():C.rise();
     }
     cinema.fade(0);
     for(const c of coins)c.visible=false;
@@ -441,7 +478,7 @@ export function createPrologue(world){
     act('player',1.35,0,-.3,-.5,[loop('player',idx===4?'nod_yes':'idle_breathing',t)],dt);
     if(idx===1){
       act('slater',SLATER[0],.12,mix(SLATER[2],-1.18,standing),mix(0,.25,standing),
-        t<1.7?[['kneel_to_stand',mix(.25,2.3,standing)]]:[loop('slater','talk_calm',t-1.7)],dt);
+        t<1.7?[['kneel_to_stand',mix(.25,2.3,standing)]]:[loop('slater','idle_breathing',t-1.7)],dt);
       act('dan',...DAN,Math.PI/2,[['pinned_struggle',.55]],dt);
       actors.slater.ch.lookAt(actors.player.ch.object.position.clone().setY(1.6));
       return C.rise();
@@ -464,6 +501,7 @@ export function createPrologue(world){
     if(idx===3||idx===5)return reverse('hero',-.56,idx===3?1.31:.93);
     return C.after();
   }
+  const lastBeats=new Map();let accent;
   return {scene,camera,ready,restoreGraphics:light.restore,
     get cue(){return cue;},
     enter(name){
@@ -476,11 +514,16 @@ export function createPrologue(world){
     action(duration, seconds) {
       return clock=beatClock(duration, seconds, () => {age=Math.max(duration,age);this.render(0);});
     },
-    line(speaker,text,index){clock=null;who=speaker;idx=Math.max(0,index??0);age=0;},
+    line(speaker,text,index){const id=speaker==='hero'?'hero':speaker==='me'?'player':null;
+      const leaving={n11_ok:'settle',n11_panel:'indicate',n11_plain:'pocket'};
+      accent=id?delivery(lastBeats,id,text,world.film.emotion,voiceOf(speaker,text)?.ms/1000||3,
+        index||cue==='n11_ok'?leaving[cue]:null):null;
+      clock=null;who=speaker;idx=Math.max(0,index??0);age=0;},
     // 调试：跳到某一场某一句的第几秒（配合 world.paused 定格看机位）
     seek(name,index,seconds){cue=name;idx=index;age=seconds;clock=null;},
     get actors(){return actors;},
     render(dt){
+      for(const a of Object.values(actors))resetHands(a.ch);
       age+=clock ? clock.tick(dt) : dt;face.restore();
       for(const a of Object.values(actors)){a.ik.reset();a.ch.object.visible=false;}
       for(const prop of handProps)prop.visible=false;
@@ -495,16 +538,16 @@ export function createPrologue(world){
         cam=collectScene(dt);
       }else{
         const fixing=cue==='n1',giving=cue==='n6'&&idx>0,helping=cue==='n3_help'&&idx===1;
-        const talk=who==='hero',knock=cue==='n9'&&idx===2,closing=cue.startsWith('n11');
+        const knock=cue==='n9'&&idx===2,closing=cue.startsWith('n11');
         if(giving){
-          address('hero',.06,-1.64,Math.PI/2,idx===1?'give':'talk_calm',dt,.45);
+          address('hero',.06,-1.64,Math.PI/2,idx===1?'give':'idle_breathing',dt,.45);
           address('player',-.78,-1.64,-Math.PI/2,'receive',dt,.45);
         }else{
           const look=cue==='n8'?'nod_yes':knock?'point':cue==='n5_joke'?'shake_no':cue==='n9'?'look_over_shoulder':
-            closing?'idle_weight_shift':talk?'talk_calm':'idle_breathing';
+            'idle_breathing';
           address('hero',.29,-2.11,fixing?-.03:knock?2.16-1.42*ease(age,.08,.56):2.14,look,dt,helping?.14:.57);
           address('player',helping?-.82:-.97,helping?-2.01:-1.30,helping?-.12:-.96,
-            who==='me'?'talk_calm':cue==='n5'?'look_nervous':'idle_weight_shift',dt,helping?.08:.36);
+            cue==='n5'?'look_nervous':'idle_breathing',dt,helping?.08:.36);
         }
         if(fixing){bendOver('hero',.44);reach('hero','r',.22,1.08,-2.48);}
         if(cue==='n2'||cue==='n3_curious'){
@@ -640,7 +683,11 @@ export function createPrologue(world){
       camera.position.copy(from).add(aim);camera.lookAt(aim);camera.updateMatrixWorld();out.copy(aim);
       // A prop insert keeps its own focus even if a voice continues over it.
       if(lead&&(!cam||collect)&&!['slip','tally','strap','signature','weights','wages'].includes(view)){
-        focusEyes(actors[lead]?.ch.object,out);
+        if(!(cue==='paid'&&!idx||cue==='struck'&&idx===4))focusEyes(actors[lead]?.ch.object,out);
+      }
+      for(const [id,a] of Object.entries(actors))if(a.ch.object.visible){
+        const free=accent?.id===id&&!collect&&!memory&&cue!=='n6'&&!['l','r'].some(s=>a.ik.saved.has(a.ik.bones['upperarm_'+s]));
+        finishHands(a.ch,'counter',free?speak(accent,age,audio.voiceHandle?.opening?.()||0,dt):null);
       }
       lens.render(out,dt,true);
     },

@@ -4,6 +4,7 @@ import {playerVariants} from '../../story/cast.js';
 import {Humanoid,loadGltfCharacter} from './character.js';
 import {ContactPose} from './leisure_pose.js';
 import {YardRecovery} from './yard_recovery.js';
+import {followGrip} from './story_hands.js';
 import {placeWeighActor} from './weigh_room_motion.js';
 import {holdCounterfoil,pinchCounterfoilEdge} from './weigh_paper.js';
 
@@ -231,7 +232,7 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
   function witnesses(cue,t){
     const joe=actors.joe,clerk=actors.clerk;
     joe.stage.position.set(-2.87,0,-.55);joe.ch.heading=-1.24;
-    if(joe.ch.pose)joe.ch.pose([[addressing==='joe'?'talk_calm':'idle_breathing',addressing==='joe'?(delivery?.since??0)%3.74:(t+2)%9.8]]);
+    if(joe.ch.pose)joe.ch.pose([['idle_breathing',addressing==='joe'?(delivery?.since??0)%3.74:(t+2)%9.8]]);
     joe.ch.update(0);
     clerk.stage.position.set(.12,.225,-3.03);clerk.ch.heading=Math.PI;
     clerk.ik.reset();clerk.ch.pose?.([['desk_write',t%5.0]]);clerk.ch.update(0);
@@ -313,17 +314,15 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     const advance=crossing?ease(t,0,2.45):onScale?1:0;
     const greeting=cue==='greet',isSeated=cue==='entry'||cue==='sit';
     const rise=isSeated?0:greeting?ease(t,0,.7):1;
-    const lastBeat=delivery?.beats?.at(-1);
-    const speaking=!delivery||!!lastBeat&&delivery.since<lastBeat.at+lastBeat.duration+.08;
     // Nobody takes his hand. He holds it out through the narration, then lets it drop.
     const handDown=greeting?ease(t,7.5,8.4):0;
-    place('victor',isSeated?'sit':greeting&&handDown<1?'reach':(cue==='ledger'||greeting)&&addressing==='victor'&&speaking?'talk':'idle',-1.30-.13*rise,-1.70+.52*rise,2.91,dt);
+    place('victor',isSeated?'sit':greeting&&handDown<1?'reach':'idle',-1.30-.13*rise,-1.70+.52*rise,2.91,dt);
     if(greeting&&t>.25&&handDown<1){
       const offer=ease(t,.25,.85)*(1-handDown);
       reach('victor','r',-1.64-.12*offer,.97+.10*offer,-.96+.22*offer);
     }
     const fall=ease(t,0,.68);
-    place('slater',crossing&&advance<1?'walk':cue==='door'&&addressing==='slater'&&speaking?'talk':onScale?'idle':'lean',
+    place('slater',crossing&&advance<1?'walk':onScale?'idle':'lean',
       T.MathUtils.lerp(3.70,1.55,advance)+(cue==='shot'?.20*fall:0),
       T.MathUtils.lerp(-3.50,-1.45,advance)-(cue==='shot'?.22*fall:0),
       2.30,dt,.12*advance);
@@ -486,7 +485,15 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     const prop=cue==='shot'?playerProp:sidearm;
     return prop;
   }
-  return {actors,invalidate(){lastSerial=-1;},get ready(){return Promise.all([...pending.values()]);},pose,impact,dispose(){
+  function seatPaper(){
+    if(!blue.visible||!['ledger','paper','threat'].includes(previous))return;
+    const show=previous!=='ledger',a=actors[show?'hero':'elsie'],s=show?'r':'l';
+    const index=a.bones['index_03_'+s],thumb=a.bones['thumb_03_'+s];
+    if(!index||!thumb)return;
+    const pad=index.getWorldPosition(V()).lerp(thumb.getWorldPosition(V()),.5);
+    followGrip(blue,V(-.1135,show?-.019:-.053,0),pad);
+  }
+  return {actors,seatPaper,invalidate(){lastSerial=-1;},get ready(){return Promise.all([...pending.values()]);},pose,impact,dispose(){
     if(disposed)return;disposed=true;for(const a of Object.values(actors))a.ch.appearance?.dispose();releaseObject(group);
   }};
 }

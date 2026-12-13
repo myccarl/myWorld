@@ -1,4 +1,4 @@
-import {box,cyl,group,paint,plane,ease,shadow,brass,cream,ink} from './story_objects.js';
+import {V,box,cyl,group,paint,plane,ease,shadow,brass,cream,ink} from './story_objects.js';
 
 // Only lettering on physical props lives here. Spoken text and IDs stay in
 // the voice tables and localised names are resolved when the slip is built.
@@ -153,7 +153,11 @@ export function paperShot(s){
       pen.rotation.set(.39,0,-.64);
       s.touch(pen.position.x+.041,.08,.04);
     }else if(['blue','receipt','letter','repair','evidence','post','map','absence','compare'].includes(kind)){
-      s.touch(.15,.024,page.position.z+.067);
+      const contact=root.worldToLocal(page.localToWorld(V(.151,.003,.064)));
+      const pole=s.at(.375,-.088,.36);
+      s.hand.bind(s.actor?.ch??s.player.ch);
+      s.hand.shape('r','support');
+      s.hand.brace('r',s.at(contact.x,contact.y,contact.z),V(-.3,0,-1).applyQuaternion(root.quaternion),V(0,1,0),pole);
     }
   };
 }

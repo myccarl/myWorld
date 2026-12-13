@@ -1,7 +1,7 @@
 // Existing Poly Haven scans from town.glb. Only the original town owns its
 // texture handles. Story inserts use their own views over the same Sources.
 const scans=new WeakMap();
-const names={brick_wall_salt:'brick',wood_plank_weathered:'wood',wood_plank_oak:'oak',metal_iron_rust:'iron'};
+const names={cloth_denim:'cloth',brick_wall_salt:'brick',wood_plank_weathered:'wood',wood_plank_oak:'oak',metal_iron_rust:'iron'};
 export function sceneFinishes(world){
   if(!world?.scene||!world.foundry||world.qualityName==='low')return {};
   if(scans.has(world.scene))return scans.get(world.scene);

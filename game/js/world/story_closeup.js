@@ -65,7 +65,7 @@ export class StoryCloseup {
     this.heading=p.heading;
     this.root.position.copy(p.position);this.root.rotation.y=p.heading;
     const table=!['body','animal','canal','kite'].includes(rig);
-    if(rig!=='body')this.root.translateZ(-.51);
+    if(rig!=='body')this.root.translateZ(rig==='tea'?-.35:-.51);
     this.table=table;
     if(table){
       this.root.position.y+=p.forcedAnim==='sit' ? .84:1.086;
@@ -100,7 +100,7 @@ export class StoryCloseup {
     // Someone else's hands: a camera over their shoulder sits inside the arm
     // reaching for the table. Look down from the side across the desk instead.
     if(this.actor&&table){
-      if(rig==='tea')this.aim(.39,.21,.23,.47,.16,0,0);
+      if(rig==='tea')this.aim(.16,.33,.287,.615,.175,0,-.048);
       else this.aim(-.34,.50,.10,this.width+.06,this.look.y,this.look.z,this.look.x);
     }
     this.elapsed=0;
@@ -124,7 +124,7 @@ export class StoryCloseup {
     this.hand.bind(this.actor?.ch??this.player.ch);
     const point=this.root.localToWorld(this.gripPoint.set(x,y,z));
     const pole=this.root.localToWorld(this.gripPole.set(side==='r' ? .39:-.39,-.06,.42));
-    this.hand.pinchPaper(side,point,this.gripNormal.set(0,0,-1).applyQuaternion(this.root.quaternion),this.gripUp,pole,1);
+    return this.hand.pinchPaper(side,point,this.gripNormal.set(0,0,-1).applyQuaternion(this.root.quaternion),this.gripUp,pole,1);
   }
   restore(){this.pose.reset();this.hand.reset();}
   sampleTake(ch,key,mix){
@@ -138,7 +138,7 @@ export class StoryCloseup {
     this.elapsed=Math.min(this.duration,this.elapsed+this.clock.tick(dt));
     if(this.table&&this.actor){
       const ch=this.actor.ch;
-      ch.object.position.copy(this.root.localToWorld(this.spot.set(0,-1.086,.51)));ch.heading=this.heading;
+      ch.object.position.copy(this.root.localToWorld(this.spot.set(0,-1.086,storyBeats[this.kind].rig==='tea'?.34:.51)));ch.heading=this.heading;
       ch.object.visible=true;
       if(this.kind==='openBox'||this.kind==='closeBox')this.sampleTake(ch,this.kind==='openBox'?'lid_open':'lid_close',.32);
       if(storyBeats[this.kind].rig==='keys'&&ch.clipLength?.('type_keys')){
@@ -156,7 +156,11 @@ export class StoryCloseup {
       // At phone widths mailInsert backs away from the table. Steepen that
       // ray first so it never travels through the reader's head.
       const offset=this.camOffset.copy(this.offset);
-      if(this.aspect<1&&storyBeats[this.kind].rig==='tea'&&!this.actor&&(!this.sips||this.elapsed<this.duration*.39))offset.set(.38,.33,.2);
+      if(storyBeats[this.kind].rig==='tea'&&!this.actor&&(!this.sips||this.elapsed<this.duration*.39)){
+        // Keep the eye on the table side of the pouring shoulder.
+        if(this.aspect<1)offset.set(.47,.52,.025);else offset.set(.295,.455,.185);
+        if(this.kind==='tea'){this.width=.548;aim.y+=.057;}
+      }
       if(this.table && this.aspect<1 && storyBeats[this.kind].rig!=='tea' && this.kind!=='radio' && this.kind!=='screws' && this.kind!=='radioTap'){
         if(!this.actor)offset.x=Math.max(.08,offset.x);
         offset.z=Math.min(offset.z,offset.y*.34);

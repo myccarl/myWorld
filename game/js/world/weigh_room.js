@@ -1,3 +1,5 @@
+import {voiceOf} from '../voice.js';
+import {finishHands,resetHands,delivery,speak} from './story_hands.js';
 import * as T from 'three';
 import {makeWeighRoomSet} from './weigh_room_set.js';
 import {makeWeighRoomCast} from './weigh_room_cast.js';
@@ -41,6 +43,7 @@ export function createWeighRoom(world){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(46,1,.05,35);
   const lighting=lightWeighRoom(scene,world),lens=makeWeighLens(world,scene,camera);
   const set=makeWeighRoomSet(world);scene.add(set.root);
+  const lastBeats=new Map();let accent;
   const actors=makeWeighRoomCast(scene,world,undefined,camera);
   set.dressCounterfoil(scene.getObjectByName('Weigh room blue counterfoil'));
   const compose=payDayCoverage(scene,actors.actors);
@@ -106,6 +109,9 @@ export function createWeighRoom(world){
       if(outcomes.has(cue))cut=true;
       const wasReading=expression.readingAccount;
       expression.line(who,text);expression.emotion=world.film.emotion;
+      const active=who==='维克托'&&['ledger','greet'].includes(cue)||who==='斯拉特'&&cue==='door';
+      const offer=cue==='ledger'&&i===3&&expression.speaker==='victor';
+      accent=active?delivery(lastBeats,expression.speaker,text,expression.emotion,voiceOf(who,text)?.ms/1000||3,offer?'offer':null):null;
       // Keep the step in the wide shot, then see the hand let go as he
       // starts telling Victor whose bags they were.
       if(cue==='paper'&&who==='hero'&&text.includes('袋子')&&paperShot==='paper'){
@@ -130,6 +136,7 @@ export function createWeighRoom(world){
     },
     dispose(){cinema.fade(0);spark.material.map.dispose();spark.material.dispose();actors.dispose?.();set.dispose?.();lens.dispose();lighting.dispose();scene.clear();},
     render(dt){
+      for(const a of Object.values(actors.actors))resetHands(a.ch);
       age=Math.min(limit,age+(clock ? clock.tick(dt) : dt));expression.restore();
       cinema.fade(cue==='entry'?.66*(1-T.MathUtils.smoothstep(age,0,.42)):0);
       const result=outcomes.has(cue),reportAt=cue==='gunshot'?.40:.23;
@@ -148,6 +155,11 @@ export function createWeighRoom(world){
       if(result&&!reported&&age>=reportAt){reported=true;audio.play('pistolReport');}
       if(result&&!afterReport&&age>=releaseAt){afterReport=true;cut=true;}
       expression.apply(cue,dt);
+      for(const [id,a] of Object.entries(actors.actors))if(a.stage.visible){
+        const free=accent?.id===id&&!['l','r'].some(s=>a.ik.saved.has(a.ik.bones['upperarm_'+s]));
+        finishHands(a.ch,'counter',free?speak(accent,expression.since,audio.voiceHandle?.opening?.()||0,dt):null);
+      }
+      actors.seatPaper();
       set.pose?.(cue,age,expression,dt);
       if(set.needle)set.needle.rotation.z=cue==='shot'?-1.12*Math.exp(-age*1.8)*Math.sin(Math.min(age,.8)*17):0;
       const canvas=world.renderer.domElement,ratio=canvas.width/Math.max(1,canvas.height);

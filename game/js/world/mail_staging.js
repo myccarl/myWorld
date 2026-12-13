@@ -60,14 +60,16 @@ export class MailHandoff {
     this.normal.crossVectors(flow,up).normalize();
     this.basis(flow,this.normal,this.exchangeQ);
     this.right.set(flow.z,0,-flow.x);
-    this.normal.copy(flow).multiplyScalar(.83).addScaledVector(up,.56).normalize();
+    // A reader tips the sheet towards the eyes, holding its lower
+    // corners below the elbows. Keep the two hands at unequal heights.
+    this.normal.copy(flow).multiplyScalar(taking?.83:.94).addScaledVector(up,taking?.56:.35).normalize();
     this.basis(this.right,this.normal,this.readQ);
     letter.quaternion.copy(this.exchangeQ).slerp(this.readQ,read);
     this.normal.set(0,0,1).applyQuaternion(letter.quaternion);
 
     taker.object.getWorldPosition(this.root);
-    this.readAt.copy(this.root).addScaledVector(flow,-readReach).addScaledVector(this.right,.035);
-    this.readAt.y+=taking?1.07:1.245;
+    this.readAt.copy(this.root).addScaledVector(flow,taking?-readReach:-Math.min(.268,readReach)).addScaledVector(this.right,.035);
+    this.readAt.y+=taking?1.07:1.104+.018*Math.sin((t-2)*2);
     this.centre.copy(mid).lerp(this.readAt,read);
     this.giveOffset.set(-.101,.015,-.002).applyQuaternion(letter.quaternion);
     this.takeOffset.set(.101,.023,-.002).applyQuaternion(letter.quaternion);

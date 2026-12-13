@@ -223,6 +223,12 @@ function grip(page,actor,side,edge,edgeY,primary,handoff=false,support=false,fix
     // sheet from its actual fingers. The support hand never drives the page.
     handQ.premultiply(carryRotation);
     knuckleGoal.add(carryShift);pole.lerp(liveElbow,.56);
+    // Keep the entire left-to-right span in front of the lapels while
+    // the carrier turns. Do not let the captured swing pull it into the coat.
+    const depth=knuckleGoal.clone().sub(shoulders).dot(forward);
+    const near=Math.max(0,sign*right.dot(forward))*2*HALF;
+    const minDepth=.207+near;
+    if(depth<minDepth)knuckleGoal.addScaledVector(forward,minDepth-depth);
   }
   actor.ik.placePalm(side,pads.index.joints[0],knuckleGoal,handQ,pole,1);
   if(primary&&!fixedSheet){
@@ -249,6 +255,16 @@ function grip(page,actor,side,edge,edgeY,primary,handoff=false,support=false,fix
   }
   if(handoff)curlSpareFingers(actor,side,sign);
   else restFingers(actor,side,-1,support?.85:1.15);
+  if(primary&&!fixedSheet&&!handoff){
+    // After limiting the chain the old unconstrained pinch can miss the
+    // short edge. Re-seat the margin in the actual opposed finger pads.
+    actor.ik.limit(side);
+    const tip=actor.bones['index_03_'+side].getWorldPosition(V());
+    const pad=tip.lerp(actor.bones['thumb_03_'+side].getWorldPosition(V()),.5);
+    const delta=pad.sub(page.localToWorld(V(edge,edgeY,fold)));
+    page.position.copy(page.parent.worldToLocal(page.getWorldPosition(V()).add(delta)));
+    page.updateWorldMatrix(false,true);
+  }
   return indexContact&&thumbContact;
 }
 

@@ -338,6 +338,12 @@ export class World {
       if(next!==this.renderScale){this.renderScale=next;this.resize();}
     }
     const dt = Math.min(elapsed, 0.05);
+    const set=this.storyDirector?.sequence;
+    if(set?.active){
+      this.frameTimer.begin();
+      try{set.render(this.paused?0:dt);}finally{this.frameTimer.end();}
+      return;
+    }
     if(this.storyStage){
       this.frameTimer.begin();
       try{this.storyStage.render(this.paused?0:dt);}finally{this.frameTimer.end();}

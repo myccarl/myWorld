@@ -1,3 +1,6 @@
+import {delivery,speak} from './story_hands.js';
+import {voiceOf} from '../voice.js';
+import {audio} from '../audio/audio.js';
 import * as T from 'three';
 import {hearingProps,hearingRoom} from './story_hearing.js';
 import {getFlag} from '../state.js';
@@ -46,6 +49,24 @@ export class StreetDirector{
     }
     if(jobs.length)return Promise.all(jobs);
   }
+  production(scene,key){
+    if(scene.id==='s07_station'||scene.id==='s06_storm'&&key==='top')return 'hearing';
+    if(scene.id==='s06_storm'&&['n1','jo_ferry','barge','barge_save','barge_leave','path','outer','sneeze','bridge','feel_the_rail'].includes(key))return 'canal';
+  }
+  loadSet(kind){
+    if(this.set?.kind===kind)return this.set.promise;
+    this.closeSet();
+    const job=this.set={kind};
+    job.promise=(kind==='hearing'?import('./hearing_stage.js'):import('./canal_stage.js')).then(m=>m.build(this.world)).then(stage=>{
+      if(this.set!==job){stage.dispose();return;}
+      return job.stage=stage;
+    });
+    return job.promise;
+  }
+  closeSet(){
+    this.sequence=null;
+    this.set?.stage?.dispose();this.set=null;
+  }
   enter(node,scene){
     this.leave();
     if(this.hall&&scene.id!=='s07_station'){releaseObject(this.hall);this.hall=null;}
@@ -53,6 +74,17 @@ export class StreetDirector{
     const plan=directionFor(scene,key);
     this.key=key;this.scene=scene;this.node=node;
     this.lines=cueLines(node);
+    const kind=this.production(scene,key);
+    if(kind)return this.loadSet(kind).then(stage=>{
+      if(stage&&this.node===node&&this.set?.stage===stage)this.sequence=stage;
+    },error=>{
+      // A missing mesh on a partial/offline install must not lock a save.
+      if(this.node!==node)return;
+      console.warn('[演出] 使用原场景',error);
+      this.closeSet();this.plan=plan;
+      return this.prepare(scene,key,plan);
+    });
+    if(this.set&&!(scene.id==='s06_storm'&&this.set.kind==='canal'))this.closeSet();
     if(!plan)return this.prepare(scene,key);
     if(key==='barge_save'&&getFlag('brum_killed'))plan.partner='carver';
     if(['clerk','lawson','weeks_shot','weeks_hand','district','reckon','elsie_seen'].includes(key)||
@@ -81,17 +113,23 @@ export class StreetDirector{
     }
     this.origins.clear();
     if(this.follow.shot===this.shot&&this.shot)this.follow.clearShot();
-    this.supplement=this.nightView=null;
+    this.accent=null;this.supplement=this.nightView=null;
     this.shot=this.mark=this.actor=this.animate=null;
   }
   leave(){
-    this.finish();this.plan=null;
+    this.finish();this.currentNode=null;this.plan=null;this.sequence=null;
     if(this.hall)this.hall.visible=false;
     if(this.dip){this.dip=0;cinema.fade(0);}
   }
   line(line,node){
     this.finish();
+    const speaker=line[0]==='me'?this.player:[...this.cast.actors.values()].find(a=>a.def.speaker===line[0]);
+    if(speaker&&!line[2]?.act&&!this.sequence&&!this.world.storyStage){
+      this.accent=delivery(this.lastBeats??=new Map(),speaker.id||'player',line[1],this.world.film.emotion,voiceOf(line[0],line[1])?.ms/1000||3,this.key==='wiring'||this.key==='radio2'&&node.say?.indexOf(line)===0?'indicate':null);
+      this.accent.actor=speaker;
+    }
     this.currentNode=node;this.index=this.node===node?this.lines.indexOf(line):-1;
+    if(this.sequence&&this.index>=0){this.sequence.line(this.key,this.index,line);return;}
     if(!this.plan||this.node!==node)return;
     if(this.scene.id==='s07_station'){
       this.hall??=hearingRoom(this);
@@ -112,7 +150,7 @@ export class StreetDirector{
     if(!partner)return;
     this.mark=mark;this.actor=partner;this.who=line[0];this.age=0;
     this.subject=mark==='me'?this.player:partner;
-    this.gesture=gestures[mark]||(this.who==='narr'?'idle_breathing':this.world.film.emotion==='angry'?'talk_argue':'talk_calm');
+    this.gesture=gestures[mark]||'idle_breathing';
     this.restart=true;
   }
   // Existing activities retain their own blocking. Actors outside the
@@ -151,6 +189,12 @@ export class StreetDirector{
     ch.update(0);
     this.ik.bind(ch);
   }
+  speech(ch,dt){
+    const b=this.accent;
+    if(!b||b.actor.ch!==ch||this.prop||this.stall||this.supplement||this.narration.cue||
+       this.storyMail.actor||this.mark&&gestures[this.mark])return;
+    return speak(b,b.t+dt,audio.voiceHandle?.opening?.()||0,dt);
+  }
   streetProps(){
     const a=this.actor,mark=this.mark;
     if(mark==='entrance'){
@@ -174,6 +218,22 @@ export class StreetDirector{
     if((this.scene.id==='s04_fix'||mark==='knock')&&stationProps(this))return;
     if(mark==='sill'||a.id==='peake'&&this.key==='clerk'){
       witnessProp(this);return;
+    }
+    if(a.id==='kid'&&this.key==='kid'&&this.ik.handFrames?.r){
+      // Nell offers the line on its winding card: one edge between the
+      // thumb and forefinger, the thread outside the palm.
+      if(!this.prop){
+        this.prop=group(this.world.scene);
+        box(this.prop,0xc39c67,.125,.089,.006);
+        for(let i=-3;i<=3;i++)box(this.prop,cream,.003,.091,.009,i*.006,0,0);
+      }
+      const root=this.prop,q=a.ch.object.getWorldQuaternion(new T.Quaternion());
+      root.rotation.set(-.33,a.ch.heading,-.14,'YXZ');
+      const p=a.ch.object.localToWorld(V(.19,1.04+.026*Math.sin(this.age*4),-.34));
+      const pole=a.ch.object.localToWorld(V(.47,.69,.08));
+      const pad=this.ik.pinchPaper('r',p,V(0,0,-1).applyQuaternion(q),V(0,1,0),pole);
+      root.position.copy(pad).sub(V(.052,-.015,0).applyQuaternion(root.quaternion));
+      return;
     }
     if(a.id==='brown'&&!this.stall){
       const stand=this.stall=group(this.world.scene);
@@ -213,6 +273,8 @@ export class StreetDirector{
       }else box(root,0xa73729,.009,.15,.009,0,-.07,0);
     }
     const root=this.prop;
+    if(mark==='bag')this.ik.shape('l','handle');
+    if(a.id==='lawson')this.ik.shape('l','pinch');
     bone.middle_02_l.getWorldPosition(root.position);
     root.rotation.set(a.id==='lawson'?-1.13:0,a.ch.heading,.14);
     if(a.id==='lawson')root.translateX(-.086);
@@ -323,6 +385,8 @@ export class StreetDirector{
       this.look.addScaledVector(this.axis.set(-Math.sin(ch.heading),0,-Math.cos(ch.heading)),.12);
     }else if(insert)this.prop.getWorldPosition(this.look);
     else this.look.y-=this.mark==='chair'?.53:['wide','stand','seated'].includes(this.mark)?.22:.087;
+    if(this.prop&&this.key==='kid'&&cam.aspect<1)
+      this.look.lerp(this.prop.getWorldPosition(this.point),.46);
     if(this.restart||this.aspect!==cam.aspect){
       this.aspect=cam.aspect;
       this.chooseView(ch,(insert?.74:lens[this.mark]||1.17)*(cam.aspect<1?1.19:1));
@@ -337,6 +401,7 @@ export class StreetDirector{
   }
   seek(node,i,time){
     if(this.index!==i)return false;
+    if(this.sequence)return this.sequence.seek(time);
     if(this.narration.seek(time)||this.nightView)return true;
     if(this.storyMail.actor){this.storyMail.age=this.storyMail.transferTime=time;return true;}
     if(this.key!==node&&!this.shopScenes.active)return false;

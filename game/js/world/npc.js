@@ -371,7 +371,7 @@ export class Cast {
       // 动作
       const base = a.anchorAnim || e.anim || 'idle';
       let anim = moving ? (a.mode === 'goto' && a.moveAnim) || e.moveAnim || 'walk' : base;
-      if (!moving && talking && !isCat && (base === 'idle' || base === 'lean')) anim = 'talk';
+      if (!moving && talking && !isCat && (base === 'idle' || base === 'lean')) anim = this.world?.storyDirector?.currentNode?'idle':'talk';
       if (!moving && a.gesture && this.time < a.gestureUntil) anim = a.gesture;
       const changed = a.ch.cur !== anim;
       if (changed && a.poseDebt > 0) {

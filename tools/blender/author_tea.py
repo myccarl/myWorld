@@ -773,15 +773,6 @@ def bake(key):
             pd, po, pf = (.9, .30, .05) if (key, s) == ("player", "r") else (.42, .34, -.12)
             pole_w = sh_w - UP * pd + c["right"] * sign * po + c["fwd"] * pf
             du, dl = two_bone(S, E0, W0, Winv @ wrist_w, Winv @ pole_w)
-            # 肘的朝向：端杯上嘴那只手肘要往下垂，不然一抬杯整条胳膊就横到脸前
-            pd, po, pf = (.9, .30, .05) if (key, s) == ("player", "r") else (.42, .34, -.12)
-            pole_w = sh_w - UP * pd + c["right"] * sign * po + c["fwd"] * pf
-            du, dl = two_bone(S, E0, W0, Winv @ wrist_w, Winv @ pole_w)
-            if f in (132, 192, 216) and key == "player" and s == "r":
-                fw, rr = c["fwd"], c["right"]
-                loc = lambda v: tuple(round(x, 2) for x in ((Warm @ v - sh_w).dot(fw), (Warm @ v - sh_w).dot(rr), (Warm @ v - sh_w).z))
-                E1 = S + du @ (E0 - S)
-                print("ARM", f, "elbow0", loc(E0), "wrist0", loc(W0), "elbow1", loc(E1), "target", loc(Winv @ wrist_w), "pole", loc(Winv @ pole_w), "palm", tuple(round(x, 2) for x in ((g[0] - sh_w).dot(fw), (g[0] - sh_w).dot(rr), (g[0] - sh_w).z)) if len(g) == 4 else None)
             du, dl = slerpq(du, w), slerpq(dl, w)
             old = {n: pose[n].copy() for n in [up_n, lo_n, ha_n] + descendants(arm, ha_n)}
             Mu = pose[up_n]

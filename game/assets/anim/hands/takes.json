@@ -1,0 +1,345 @@
+{
+ "s09_daybreak/coins": {
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 10.0,
+  "clip": "hands_coins",
+  "body": false,
+  "eye": [
+   -0.2,
+   1.466,
+   -0.21
+  ],
+  "look": [
+   0.0,
+   1.086,
+   -0.59
+  ],
+  "eyePortrait": null,
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "coin_0_penny",
+   "coin_1_shilling",
+   "coin_2_halfcrown",
+   "coin_3_halfpenny",
+   "coin_4_penny",
+   "coin_5_penny",
+   "coin_6_shilling",
+   "coin_7_penny",
+   "coin_8_florin",
+   "coin_9_penny",
+   "coin_10_florin",
+   "coin_11_halfpenny"
+  ],
+  "kind": "coins",
+  "scene": "s09_daybreak",
+  "file": "s09_coins.glb"
+ },
+ "s09_daybreak/correction": {
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 6.6,
+  "clip": "hands_correction",
+  "body": false,
+  "eye": [
+   -0.2,
+   1.526,
+   -0.15
+  ],
+  "look": [
+   0.02,
+   1.086,
+   -0.56
+  ],
+  "eyePortrait": null,
+  "papers": {
+   "paper_correction": {
+    "print": "correction"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "paper_under0",
+   "paper_under1",
+   "paper_under2",
+   "paper_correction"
+  ],
+  "kind": "correction",
+  "scene": "s09_daybreak",
+  "file": "s09_correction.glb"
+ },
+ "s09_daybreak/lastPay": {
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 5.8,
+  "clip": "hands_lastPay",
+  "body": false,
+  "eye": [
+   0.22,
+   1.306,
+   -1.15
+  ],
+  "look": [
+   -0.01,
+   1.136,
+   -0.57
+  ],
+  "eyePortrait": null,
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "pay_bag",
+   "empty_bag0",
+   "empty_bag1",
+   "empty_bag2"
+  ],
+  "kind": "lastPay",
+  "scene": "s09_daybreak",
+  "file": "s09_lastPay.glb"
+ },
+ "s09_daybreak/pocketLetter": {
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.3,
+  "clip": "hands_pocketLetter",
+  "body": true,
+  "eye": [
+   0.62,
+   1.18,
+   -0.78
+  ],
+  "look": [
+   0.1,
+   1.0,
+   -0.08
+  ],
+  "eyePortrait": null,
+  "papers": {
+   "letter_face": {
+    "envelope": "callName"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "letter"
+  ],
+  "kind": "pocketLetter",
+  "scene": "s09_daybreak",
+  "file": "s09_pocketLetter.glb"
+ },
+ "s09_daybreak/post": {
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 6.8,
+  "clip": "hands_post",
+  "body": false,
+  "eye": [
+   -0.22,
+   1.726,
+   -0.17
+  ],
+  "look": [
+   0.0,
+   1.106,
+   -0.57
+  ],
+  "eyePortrait": null,
+  "papers": {
+   "paper_post3": {
+    "print": "post"
+   },
+   "paper_post_under": {
+    "news": "4"
+   },
+   "paper_post1_0": {
+    "news": "1"
+   },
+   "paper_post2_0": {
+    "news": "2"
+   },
+   "paper_post1_1": {
+    "news": "1"
+   },
+   "paper_post2_1": {
+    "news": "2"
+   },
+   "paper_post1_2": {
+    "news": "1"
+   },
+   "paper_post2_2": {
+    "news": "2"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "paper_post3",
+   "paper_post_under",
+   "post_leaf0"
+  ],
+  "kind": "post",
+  "scene": "s09_daybreak",
+  "file": "s09_post.glb"
+ },
+ "s09_daybreak/receipt": {
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 9.6,
+  "clip": "hands_receipt",
+  "body": false,
+  "eye": [
+   -0.32,
+   1.526,
+   -0.27
+  ],
+  "look": [
+   0.02,
+   1.086,
+   -0.56
+  ],
+  "eyePortrait": null,
+  "papers": {
+   "paper_receipt": {
+    "print": "receipt"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "paper_stack0",
+   "paper_stack1",
+   "paper_receipt",
+   "inkwell",
+   "pen"
+  ],
+  "kind": "receipt",
+  "scene": "s09_daybreak",
+  "file": "s09_receipt.glb"
+ },
+ "s09_daybreak/screw": {
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 6.0,
+  "clip": "hands_screw",
+  "body": false,
+  "eye": [
+   0.12,
+   1.356,
+   -0.97
+  ],
+  "look": [
+   0.02,
+   1.226,
+   -0.56
+  ],
+  "eyePortrait": null,
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "work_box",
+   "hinge_plate",
+   "screw",
+   "screwdriver"
+  ],
+  "kind": "screw",
+  "scene": "s09_daybreak",
+  "file": "s09_screw.glb"
+ },
+ "s09_daybreak/stamp": {
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.45,
+  "clip": "hands_stamp",
+  "body": false,
+  "eye": [
+   -0.04,
+   1.286,
+   -0.81
+  ],
+  "look": [
+   -0.03,
+   1.116,
+   -0.47
+  ],
+  "eyePortrait": null,
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "stamp",
+   "pencil_tick"
+  ],
+  "kind": "stamp",
+  "scene": "s09_daybreak",
+  "file": "s09_stamp.glb"
+ },
+ "s09_daybreak/tally": {
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 6.4,
+  "clip": "hands_tally",
+  "body": false,
+  "eye": [
+   0.03,
+   1.296,
+   -0.87
+  ],
+  "look": [
+   0.0,
+   1.116,
+   -0.57
+  ],
+  "eyePortrait": null,
+  "papers": {
+   "tally_tag_face": {
+    "label": "HALL",
+    "bg": "#c99a4c",
+    "fg": "#3e2a1c",
+    "font": "bold 150px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "tally_weight",
+   "tally_tag",
+   "tally_cord"
+  ],
+  "kind": "tally",
+  "scene": "s09_daybreak",
+  "file": "s09_tally.glb"
+ }
+}

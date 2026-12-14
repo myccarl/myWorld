@@ -13,6 +13,7 @@ import {recoveryShot} from './story_recovery.js';
 import {witnessHands} from './story_witness.js';
 import {bodyShot} from './story_motion.js';
 import {getConfig} from '../config.js';
+import {handTakes} from './hand_take.js';
 
 const rigs={recovery:recoveryShot,body:bodyShot,paper:paperShot,bench:benchShot,radio:radioShot,animal:animalShot,
   meter:meterShot,box:boxShot,tea:teaShot,canal:canalShot,vote:voteShot,keys:keysShot,kite:kiteShot};
@@ -48,6 +49,12 @@ export class StoryCloseup {
     const p=this.player,{rig,duration}=storyBeats[this.kind];
     this.sips=this.kind==='tea'&&this.world.storyDirector.scene?.id==='s08_night'&&this.world.storyDirector.key==='n1';
     this.duration=this.sips?Math.max(duration,Math.min(5.85,seconds-.6)):duration;
+    // Blender 里做好的整段（hand_take.js）：有、而且骨架对得上，就用它代替下面的程序动画
+    this.take=handTakes.get(this.kind,id=>{
+      if(id==='player')return p.ch;
+      const a=this.cast.actors.get(id);return a?.entry?a.ch:null;
+    },this.world.storyDirector?.key);
+    if(this.take)this.duration=this.take.length;
     this.saved={position:p.position.clone(),heading:p.heading,anim:p.forcedAnim,frozen:p.frozen,
       shot:this.follow.shot,look:this.follow.shotLook?.clone()};
     p.frozen=true;
@@ -68,7 +75,7 @@ export class StoryCloseup {
     if(rig!=='body')this.root.translateZ(rig==='tea'?-.35:-.51);
     this.table=table;
     if(table){
-      this.root.position.y+=p.forcedAnim==='sit' ? .84:1.086;
+      this.root.position.y+=p.forcedAnim==='sit'&&!this.take ? .84:1.086;
       if(rig==='radio'&&this.shopScenes.kind==='shop'){
         // Face the open aisle. The original, player-relative ray ran inside the shelf.
         this.backRadio=this.shopScenes.radio;this.backRadio.visible=false;
@@ -83,7 +90,7 @@ export class StoryCloseup {
     }
     if(rig==='canal')this.root.position.y+=this.kind==='hook'||this.kind==='lantern'?1.43:.63;
     this.aim(.034,.38,.26,.46,.042);
-    const author=['statement','signature'].includes(this.kind)?'peake':
+    const author=this.take?this.take.actor:['statement','signature'].includes(this.kind)?'peake':
       ['refill','returnDrink'].includes(this.kind)?'lawson':
       this.kind==='tea'&&this.shopScenes.id==='sister'&&this.shopScenes.active?'elsie':
       ['seal','putTool'].includes(this.kind)?'hero':act.who;
@@ -95,8 +102,8 @@ export class StoryCloseup {
       this.cast.gesture(actor.id,'idle',Infinity);
       p.object.visible=false;
     }
-    this.animate=this.kind==='glance'&&this.world.storyDirector.key==='clerk'?witnessHands(this):rigs[rig](this);
-    if(table&&!this.service)finishProps(this.world,this.root,brass,iron,wood);
+    this.animate=this.take?this.startTake(table):this.kind==='glance'&&this.world.storyDirector.key==='clerk'?witnessHands(this):rigs[rig](this);
+    if(table&&!this.service&&!this.take)finishProps(this.world,this.root,brass,iron,wood);
     // Someone else's hands: a camera over their shoulder sits inside the arm
     // reaching for the table. Look down from the side across the desk instead.
     if(this.actor&&table){
@@ -109,6 +116,33 @@ export class StoryCloseup {
     },act.hold);
     this.frame(0);
   }
+  startTake(table){
+    const g=this.takeRoot=group(this.root);
+    // 人物的局部：桌面镜头里人站在桌面中心后 0.51 米、低 1.086 米
+    if(table)g.position.set(0,-1.086,.51);
+    this.takeCh=this.actor?.ch??this.player.ch;
+    g.add(this.take.root);this.take.dress();this.take.seek(0);
+    return ()=>{};
+  }
+  frameTake(){
+    const ch=this.takeCh,t=this.elapsed,f=this.follow;
+    // 别人的手：把人搬到桌边（和程序特写一样）；玩家本来就站在这里（他的模型挂在 player.object 下面）
+    if(this.actor){ch.object.position.copy(this.takeRoot.getWorldPosition(this.spot));ch.heading=this.heading;}
+    ch.object.visible=true;
+    this.take.seek(t);this.poseTake();
+    if(f.shot!==this.shot||!this.shot||this.aspect!==f.camera.aspect){
+      this.aspect=f.camera.aspect;
+      const look=this.takeRoot.localToWorld(this.camAim.fromArray(this.take.look));
+      const eye=this.takeRoot.localToWorld(this.camEye.fromArray(this.take.eye));
+      // 竖屏横向看得少：退远一些，让手和道具都留在画里
+      eye.sub(look).multiplyScalar(Math.min(2.2,Math.max(1,1.33/this.aspect))).add(look);
+      f.setShot(eye,look);this.shot=f.shot;
+      f.camera.position.copy(eye);f.shotLook.copy(look);
+    }
+  }
+  // 导演的说话手势、站位会在后面再摆一次人：每帧最后再按这段动画摆回来（boot3d 里在 director.frame 之后调）
+  poseTake(){if(this.take)this.take.pose(this.takeCh,this.elapsed);}
+  owns(ch){return !!this.take&&this.takeCh===ch;}
   useActor(a){
     this.actor=a;
     this.home={entry:a.entry,position:a.ch.object.position.clone(),heading:a.ch.heading,
@@ -136,6 +170,7 @@ export class StoryCloseup {
   frame(dt){
     this.dt=dt;
     this.elapsed=Math.min(this.duration,this.elapsed+this.clock.tick(dt));
+    if(this.take){this.frameTake();return;}
     if(this.table&&this.actor){
       const ch=this.actor.ch;
       ch.object.position.copy(this.root.localToWorld(this.spot.set(0,-1.086,storyBeats[this.kind].rig==='tea'?.34:.51)));ch.heading=this.heading;
@@ -178,6 +213,7 @@ export class StoryCloseup {
       b.object.position.copy(o.position);b.object.visible=o.visible;b.heading=o.heading;b.play(o.clip||'idle',true);b.update(0);
     }
     if(this.backRadio)this.backRadio.visible=true;
+    this.take?.root.removeFromParent();
     releaseObject(this.root);
     const p=this.player,h=this.saved,f=this.follow,a=this.actor;
     p.object.visible=h.visible;

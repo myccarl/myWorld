@@ -161,3 +161,6 @@ export function paperShot(s){
     }
   };
 }
+
+// 在 Blender 里做好的手部特写（hand_take.js）也用这套印字：纸面 UV 铺满，贴图就是这张。
+export function printedPaper(kind,name){return paint(c=>print(c,kind,1,name));}

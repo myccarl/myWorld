@@ -5,6 +5,7 @@ import { StoryCloseup } from './story_closeup.js';
 import { storyBeats } from './story_beats.js';
 import { beatClock } from './beat_clock.js';
 import { WorkshopAction } from './workshop_action.js';
+import { handTakes } from './hand_take.js';
 
 // A line owns input and audio. The scene owns the pose, including its last
 // frame while a choice is up. Only the next line or reset releases that pose.
@@ -38,7 +39,18 @@ export function setupNarration(context) {
     if(act.do==='tea'&&shopScenes.active){const take=shopScenes.teaAction();if(take)return take;}
     if(!storyBeats[act.do])return workshop.start(act,seconds);
     detail=new StoryCloseup(context,act,seconds);
-    return detail.clock;
+    // 刚进一场时，Blender 做好的那段可能晚几十毫秒才加载完：头半秒里到了就换上（见 frame）
+    const box={detail,act,seconds};
+    detail.handle={tick:dt=>box.detail.clock.tick(dt),done:()=>box.detail.clock.done(),finish:()=>box.detail.clock.finish(),box};
+    return detail.handle;
+  }
+  function upgrade(){
+    if(!detail||detail.take||detail.elapsed>.5||!handTakes.takes.has(handTakes.scene+'/'+detail.kind))return;
+    const box=detail.handle?.box;if(!box)return;
+    const handle=detail.handle,spent=detail.elapsed;
+    detail.leave();
+    detail=box.detail=new StoryCloseup(context,box.act,Math.max(.5,box.seconds-spent));
+    detail.handle=handle;
   }
   engine.setLinePerformer(async function performLine([who, text, meta = {}], node, scene, options) {
     if (meta.card) return ui.card(text);
@@ -61,7 +73,7 @@ export function setupNarration(context) {
     } finally {
       // A hub re-enables walking without a new line event. Release its insert
       // before roaming, and return control to the silence/notebook UI as well.
-      if ((node.hub || node.system) && detail && detail.clock===action) leave();
+      if ((node.hub || node.system) && detail && detail.handle===action) leave();
     }
   });
   return {
@@ -76,7 +88,9 @@ export function setupNarration(context) {
     },
     get attention(){return detail?.table?detail.root:null;},
     restore(){detail?.restore();workshop.restore();},
-    frame(dt){staged?.tick(dt);detail?.frame(dt);workshop.frame(dt);}
+    owns(ch){return !!detail?.owns(ch);},
+    late(){detail?.poseTake();},
+    frame(dt){handTakes.prepare(world.storyDirector?.scene);upgrade();staged?.tick(dt);detail?.frame(dt);workshop.frame(dt);}
   };
 }
 

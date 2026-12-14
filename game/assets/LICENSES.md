@@ -420,3 +420,11 @@ SOFTWARE.
 | CMU 79_38 | drinking water：玩家喝茶那一下的头、颈、上身动作（幅度按茶杯缩到约三成，时间按喝茶的节奏分段对齐）和端杯上嘴的快慢 | [79_38.amc](http://mocap.cs.cmu.edu/subjects/79/79_38.amc) | 同上方 R3 · CMU 条款 |
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+## 手部特写整段动画（第 9 章起）
+
+`anim/hands/*.glb` 由 `tools/blender/author_hands.py`（镜头写在 `tools/blender/hand_shots/<章>.py`）生成：手、道具和镜头都是项目手动关键帧，人物用已登记的 Rocketbox 角色。纸张、硬币、砝码、印章、钢笔、钱袋、盒子为项目在 Blender 里建模；纸面文字仍由游戏印制（`story_papers.js`）。
+
+| 素材 | 用途 | 来源 | 许可 |
+| --- | --- | --- | --- |
+| screwdriver（PierreB3D） | 第 9 章「拧螺丝」里的螺丝刀（1k） | [Poly Haven](https://polyhaven.com/a/screwdriver) | [CC0 1.0](https://polyhaven.com/license) |

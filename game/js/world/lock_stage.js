@@ -54,7 +54,7 @@ export class LockStage{
     this.world=world;this.scene=new T.Scene();this.cam=new T.PerspectiveCamera(38,1,.035,95);
     this.low=world.qualityName==='low';this.mobile=world.qualityName==='medium';
     this.people={};this.faces=new MailPerformance();this.finishes=sceneFinishes(world);
-    this.materials=new Map();this.shake=.002;this.t=0;
+    this.materials=new Map();this.shake=.002;this.t=0;this.clock=0;
   }
   // Material views share immutable pixel sources with the town, never its sampler state.
   mat(kind,c,rough=.39,u=1,v=1){
@@ -130,7 +130,10 @@ export class LockStage{
     const a=this.people[id],{ch,root,ik}=a;
     root.visible=true;root.position.copy(pos);root.rotation.set(pitch,heading,-lean,'YXZ');
     const d=ch.clipLength(clip),breath=ch.clipLength('idle_breathing')||3;
-    const b=['idle_breathing',(this.t+a.h*11)%breath,d?1-weight:1];
+    // Line time restarts at 0 on every line. Ambient loops keep running on
+    // the stage clock instead, or every new line snaps the whole body back.
+    if(time===this.t&&/^(idle|look_|talk_|sit$|seated|box_hold|desk_write|nod_|shake_|folded)/.test(clip))time=this.clock;
+    const b=['idle_breathing',(this.clock+a.h*11)%breath,d?1-weight:1];
     ch.lookYaw=look;
     ch.pose(d?[b,[clip,time%d,weight]]:[b]);ch.update(0);
     root.updateWorldMatrix(true,false);
@@ -218,7 +221,7 @@ export class LockStage{
   }
   render(dt){
     if(this.freeze){dt=0;this.freeze=false;}
-    this.faceStep=this.freezeFace ? .54 : dt;this.freezeFace=false;this.t+=dt;
+    this.faceStep=this.freezeFace ? .54 : dt;this.freezeFace=false;this.t+=dt;this.clock+=dt;
     const w=this.world,c=this.cam,r=w.renderer,g=w.grade?.uniforms;
     c.aspect=w.camera.aspect;this.phone=c.aspect<.86;
     for(const a of Object.values(this.people))resetHands(a.ch);

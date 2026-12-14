@@ -4,6 +4,7 @@
 // 回到前台时丢弃这段时间，玩家不会"瞬移"。
 // 画质分档：高 / 中 / 低，影响像素比、阴影、视距；首次进入按设备粗略判断，选择保存在本机。
 
+import { installPoseSmoothing } from './pose_smoothing.js';
 import * as THREE from 'three';
 import {Film, filmShader} from './film.js';
 import { ResolutionBudget, FrameTimer } from './resolution_budget.js';
@@ -53,6 +54,7 @@ export class World {
       powerPreference: 'high-performance'
     }));
     this.renderScale = 1;
+    installPoseSmoothing(this);
     this.resolutionBudget = new ResolutionBudget();
     this.frameTimer = new FrameTimer(r.getContext());
     r.outputColorSpace = THREE.SRGBColorSpace;

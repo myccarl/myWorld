@@ -11,6 +11,7 @@
 // 动画片段的名字里包含上面这些词就能对上（例如 "Walk"、"Idle_Loop"、"mixamo_wave"）。
 // 所有角色的对外接口一样：object（放进场景的 Group）、play(name)、update(dt)、heading、speedScale。
 
+import { trackPose } from './pose_smoothing.js';
 import * as THREE from 'three';
 import { fightStains } from './fight_blood.js';
 import {actorSource} from './actor_source.js';
@@ -399,8 +400,31 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
   }
   const headBone = pickBone('head');
   const chestBone = pickBone('spine_03', 'spine03', 'chest', 'spine2');
+  // 这几段循环动作自带前进位移，而场景代码自己在移动人物：每循环一次人就会被拉回原处。
+  // 去掉骨盆的线性漂移（保留步伐里的起伏），让它原地踩步；各关节首尾不接的也一并接平。
+  for (const clip of gltf.animations) {
+    if (!['box_walk', 'stair_climb'].includes(clip.name)) continue;
+    for (const track of clip.tracks) {
+      const v = track.values, times = track.times, n = times.length, span = times[n - 1] - times[0] || 1;
+      if (/\.position$/i.test(track.name)) {
+        const drift = [0, 1, 2].map((i) => v[(n - 1) * 3 + i] - v[i]);
+        for (let k = 0; k < n; k++) {
+          const f = (times[k] - times[0]) / span;
+          for (let i = 0; i < 3; i++) v[k * 3 + i] -= drift[i] * f;
+        }
+      } else if (/\.quaternion$/i.test(track.name)) {
+        // 同理把首尾的转角差摊到整段上，循环接缝处不再跳。
+        const q = new THREE.Quaternion(), first = new THREE.Quaternion().fromArray(v, 0);
+        const d = new THREE.Quaternion().fromArray(v, (n - 1) * 4).invert().multiply(first), part = new THREE.Quaternion();
+        for (let k = 0; k < n; k++) {
+          const f = (times[k] - times[0]) / span;
+          q.fromArray(v, k * 4).multiply(part.identity().slerp(d, f)).toArray(v, k * 4);
+        }
+      }
+    }
+  }
   // 没有动画轨道的骨头：每帧先放回原样，再叠加转头（不然转动会一帧帧累积）
-  const tracked = new Set(gltf.animations.flatMap((c) => c.tracks.map((t) => t.name.split('.')[0].toLowerCase())));
+  const tracked =new Set(gltf.animations.flatMap((c) => c.tracks.map((t) => t.name.split('.')[0].toLowerCase())));
   const rest = new Map([headBone, chestBone].filter((b) => b && !tracked.has(b.name.toLowerCase())).map((b) => [b, b.quaternion.clone()]));
   const UP = new THREE.Vector3(0, 1, 0);
   const tmpQ = new THREE.Quaternion();
@@ -561,6 +585,11 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
           a.setEffectiveWeight(Math.abs(t - w) < .0001 ? t : w + (t - w) * k);
         }
       }
+      // three 只在动画算出的值和上一帧不同时才写骨头。姿势停住（同一段同一时刻）时它不写，
+      // 之后叠加的转头、IK、平滑就会在上一帧结果上一帧帧累积，头和上身越拧越歪。
+      // 把上一帧的累加区作废，逼它每帧把动画值写回去。
+      const prevAccu = mixer._accuIndex;
+      for (const b of mixer._bindings) { const s = b.valueSize, o = s * (1 + prevAccu); b.buffer.fill(NaN, o, o + s); }
       mixer.update(dt);
       this.appearance?.update();
       object.rotation.y = this.heading;
@@ -605,5 +634,6 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
     ch.appearance=characterAppearance(ch,detailId,url,{world,role,stage,initialDistance,viewCamera});
     await ch.appearance.ready;
   }
+  trackPose(ch);
   return ch;
 }

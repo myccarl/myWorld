@@ -231,7 +231,11 @@ class Canal extends LockStage{
     const walk=i===0?Math.max(0,u-1.14):3.46;
     const p=this.pose('player',bank(-1.32+walk*1.27,3.62),i===0?-1.56*turn:-1.55+back*1.92,
       i===0&&walk?'walk':'look_over_shoulder',t,.96,-.06,.013,i===1?.71*back:0);
-    const hero=this.pose('hero',bank(.02+walk*1.27,4.17),-1.45,i===0?'box_walk':'box_hold',t,.64,-.077);
+    // box_walk (in place) steps back .917 m/s and drifts 10 degrees to one
+    // side. Match the stage's speed and turn into the drift so the planted
+    // foot stays planted while the root slides along the bank.
+    const striding=i===0&&walk>0;
+    const hero=this.pose('hero',bank(.02+walk*1.27,4.17),-1.45-.3*Math.min(1,walk*3),striding?'box_walk':'box_hold',striding?walk*1.27/.917:t,striding?1:.64,-.077);
     this.carry(hero,i===2?ease(u,.29,2.72):0,i===0);
     if(i===2)p.root.visible=false;
     if(i===0){
@@ -285,8 +289,8 @@ class Canal extends LockStage{
     const x=first?-.96:-2+walk;
     const p=this.pose('player',bank(x,first?3.41:4.64-move*.86),first?.19:-1.53,walk?'walk':'look_over_shoulder',t,.78,-.085);
     const sneeze=cold&&i===0?.32*(Math.exp(-(((u-.75)*8)**2))+Math.exp(-(((u-1.9)*8)**2))):0;
-    const hero=this.pose('hero',bank(x+1.04,first?3.91:3.62+move*.99),first?.97:-1.42,
-      walk?'box_walk':'box_hold',t,.6,-.086-sneeze,0,.15);
+    const hero=this.pose('hero',bank(x+1.04,first?3.91:3.62+move*.99),first?.97:-1.42-.33*Math.min(1,walk*3),
+      walk?'box_walk':'box_hold',walk?walk/.917:t,walk?1:.6,-.086-sneeze,0,.15);
     this.face(hero,head(p),sneeze*2);this.carry(hero,getFlag('brum_let_drown')?1:0,!!walk);
     if(first&&i===2||this.who==='hero')p.root.visible=false;
     if(first&&i===1)this.reach(p,'r',at(p.root,.186,.96,-.144));

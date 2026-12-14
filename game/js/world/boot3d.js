@@ -464,7 +464,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     director.frame(dt);
     faces.frame(dt,workshop.attention);
     if(!world.storyStage&&!director.sequence?.active&&(world.film.cinematic||director.currentNode||workshop.cue)&&!leisure?.active){
-      const finish=ch=>{if(ch.object.visible)finishHands(ch,workshop.attention,director.speech(ch,dt));};
+      const finish=ch=>{if(ch.object.visible&&!shopScenes.owns(ch))finishHands(ch,workshop.attention,director.speech(ch,dt));};
       finish(player.ch);
       for(const a of cast.actors.values())finish(a.ch);
     }

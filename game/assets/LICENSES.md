@@ -407,3 +407,16 @@ SOFTWARE.
 ## 风暴驳船和信号楼
 
 `shore/lock_barge.glb` 为项目原创船体，生成脚本为 `tools/blender/build_lock_barge.py`。船具、听证室、码头、窗外房屋、雨水与水花均由项目代码生成。表面复用已登记的 Poly Haven 旧木、橡木、砖墙、锈铁和布料。旁听席来自本项目已有 Microsoft Rocketbox 角色的姿态和服装变体。新增的三段 Adobe Mixamo 素材见上表，其余表演复用已登记的动作或使用游戏内关节解算。
+
+## 第 9 章斟茶样片
+
+`props/tea_s09.glb`、`anim/tea_elsie.glb`、`anim/tea_player.glb` 由 `tools/blender/author_tea.py` 生成：茶具和折凳摆在第 9 章门口那一场的位置，埃尔西斟茶、递杯碟为项目手动关键帧，人物用已登记的 Rocketbox 角色（rb_suit_elsie、rb_suit_player）。原始素材放在 `tools/blender/tea_sources/`（不进仓库，可按下表重新下载）。
+
+| 素材 | 用途 | 来源 | 许可 |
+| --- | --- | --- | --- |
+| tea_set_01 | 茶壶、壶盖、茶杯、杯碟（1k） | [Poly Haven](https://polyhaven.com/a/tea_set_01) | [CC0 1.0](https://polyhaven.com/license) |
+| folding_wooden_stool | 折凳（当茶几，1k） | [Poly Haven](https://polyhaven.com/a/folding_wooden_stool) | [CC0 1.0](https://polyhaven.com/license) |
+| CMU 79 骨架 ASF | 下面片段的受试者骨架 | [79.asf](http://mocap.cs.cmu.edu/subjects/79/79.asf) | 同上方 R3 · CMU 条款 |
+| CMU 79_38 | drinking water：玩家喝茶那一下的头、颈、上身动作（幅度按茶杯缩到约三成，时间按喝茶的节奏分段对齐）和端杯上嘴的快慢 | [79_38.amc](http://mocap.cs.cmu.edu/subjects/79/79_38.amc) | 同上方 R3 · CMU 条款 |
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

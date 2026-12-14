@@ -35,6 +35,7 @@ export function setupNarration(context) {
   function insert(act,seconds) {
     // The first insert can precede the first frame of the shop.
     if(shopScenes.active&&!shopScenes.stage)shopScenes.frame(0);
+    if(act.do==='tea'&&shopScenes.active){const take=shopScenes.teaAction();if(take)return take;}
     if(!storyBeats[act.do])return workshop.start(act,seconds);
     detail=new StoryCloseup(context,act,seconds);
     return detail.clock;

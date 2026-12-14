@@ -336,6 +336,8 @@ export class StreetDirector{
       cinema.fade(.67*ease(this.dip,0,.37));
     }
     if(!this.mark)return;
+    // 斟茶样片在播：人和镜头都归它，说话的近景、手势这一句先不接手
+    if(this.shopScenes.teaT!=null)return;
     this.age+=dt;
     const a=this.actor,shop=this.shopScenes;
     if(this.mark==='stroll'){

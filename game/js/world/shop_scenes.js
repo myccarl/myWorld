@@ -5,6 +5,7 @@ import {MailPerformance} from './mail_performance.js';
 import {counterWireless} from './mail_props.js';
 import {group,box,cyl,ring,label,ease,brass,wood,cream} from './story_objects.js';
 import {ContactPose} from './leisure_pose.js';
+import {TeaTake} from './tea_take.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const shopNodes=new Set(['shop','shop_menu','copy_book','buy1','buy2','buy3','buy4','boxes','radio1','radio_plain','radio2','radio_tell','radio_along']);
@@ -87,20 +88,41 @@ export class ShopScenes{
     if(!this.active){const p=this.player;this.saved={position:p.position.clone(),respawn:p.respawnAt.clone(),heading:p.heading,frozen:p.frozen,anim:p.forcedAnim,yaw:this.follow.yawTarget};}
     this.active=true;this.kind=kind;this.id=id;this.stage='';this.frameKey='';this.idx=0;this.who='';
     this.props();
+    this.teaT=null;
+    if(id==='sister'){
+      // 斟茶样片：茶具从这一段开头就摆在折凳上，斟茶那句开始动
+      (this.tea??=new TeaTake(this.world)).load()
+        .then(()=>{if(this.active&&this.id==='sister')this.tea.show(true);})
+        .catch(e=>console.warn('[斟茶] 样片没加载上，退回原来的特写',e));
+    }else this.tea?.show(false);
     const actor=this.cast.actors.get(kind==='workshop'?'hero':'elsie');
     if(actor?.entry&&actor.modelState!=='ready'&&actor.modelState!=='fallback')return this.cast.loadModel(actor);
   }
   line(line,node){
     if(!this.active)return;
     const i=node.say?.indexOf(line);if(i>=0)this.idx=i;this.who=line[0];this.elapsed=0;
+    if(this.id==='sister'&&line[2]?.act?.do==='tea'&&this.tea?.root&&this.tea.matches(this.cast.actors.get('elsie')?.ch,this.player.ch))this.teaT=0;
     this.note.visible=this.crate.visible=false;
     if(this.detailKey){this.detailKey=null;this.frameKey='';}
     if(this.kind==='workshop'&&i===node.say.length-1){this.kind='doorstep';this.stage='';this.frameKey='';}
   }
   restore(){this.face.restore();this.ik.reset();this.reach.reset();}
+  // 正在播斟茶样片的人：手和手势都是做好的动画，别的系统不再改
+  owns(ch){
+    if(this.teaT==null)return false;
+    return ch===this.player.ch||ch===this.cast.actors.get('elsie')?.ch;
+  }
+  // 斟茶那句：表演按真实时间走，跨到下一句也接着播。跳过这一句就直接到最后一帧。
+  teaAction(){
+    if(this.id!=='sister'||!this.tea?.root)return null;
+    if(!this.tea.matches(this.cast.actors.get('elsie')?.ch,this.player.ch)){this.tea.show(false);return null;}
+    this.teaT??=0;
+    return {tick:dt=>dt,done:()=>true,finish:()=>{this.teaT=this.tea.length;}};
+  }
   leave(){
     if(!this.active)return;
     this.restore();this.detailKey=null;this.face.clear();this.root.visible=this.note.visible=this.crate.visible=false;
+    this.tea?.show(false);this.teaT=null;
     for(const [a,s] of this.saves)if(a.entry===s.entry){
       a.ch.object.position.copy(s.pos);a.ch.heading=s.yaw;a.mode=s.mode;a.target=s.target;a.anchorAnim=s.anim;a.homeHeading=s.homeHeading;
     }
@@ -305,6 +327,18 @@ export class ShopScenes{
     if(this.kind==='shop'&&this.who==='玛莎太太')other=this.cast.actors.get('granny');
     if(this.kind==='shop'&&(this.who==='hero'||this.id==='buy2'&&this.idx===0)&&alf?.entry)other=alf;
     if(this.id==='sister'&&this.idx<2&&elsie?.entry)this.seatSister(elsie);
+    if(this.teaT!==null&&elsie?.entry){
+      this.teaT=Math.min(this.tea.length,this.teaT+dt);
+      this.tea.apply(this.teaT,elsie.ch,p.ch);
+      // 镜头：侧面中景，两个人、折凳和茶具都在画里
+      const vertical=this.follow.camera.aspect<1,key='tea/'+vertical;
+      if(this.detailKey!==key||this.follow.shot!==this.shot){
+        const eye=vertical?V(10.9,1.42,.95):V(10.9,1.27,1.9),look=V(10.92,.84,3.95);
+        this.follow.setShot(eye,look);this.shot=this.follow.shot;
+        this.follow.camera.position.copy(eye);this.follow.shotLook.copy(look);
+        this.detailKey=key;
+      }
+    }
     headPoint(p.ch,this.a);
     if(other?.entry)headPoint(other.ch,this.b);
     else{this.b.copy(this.cast.anchorPos('npc_hero_desk').p);this.b.y+=.94;}

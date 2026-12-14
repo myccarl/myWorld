@@ -15,6 +15,7 @@ tools/rocketbox/src/
 tools/rocketbox/raw/
 tools/sky_sources/
 tools/rock_sources/
+tools/blender/tea_sources/
 tools/backup/
 
 # ---- 开发工具依赖（npm install 重新装） ----

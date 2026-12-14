@@ -504,6 +504,14 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
       }
     },
     clipLength(name) { return exact(name)?.getClip().duration || 0; },
+    // 外面做好的一段动作（例如 Blender 里专门做的表演），按名字加进来，之后用 pose() 播
+    addClip(clip) {
+      const n = clip.name.toLowerCase();
+      if (actions.has(n)) return;
+      const a = mixer.clipAction(clip);
+      a.enabled = true; a.setEffectiveWeight(0); a.play();
+      actions.set(n, a);
+    },
     play(name, immediate = false) {
       if (this.mode === 'scrub') { for (const a of scrubbed) a.timeScale = 1; scrubbed.clear(); immediate = true; }
       if(immediate)this.transition=null;

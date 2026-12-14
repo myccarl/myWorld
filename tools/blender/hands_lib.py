@@ -83,7 +83,7 @@ class Stage:
 class Actor:
     """游戏里的同一份人物模型，摆在 pos、朝 heading（游戏的约定）。"""
 
-    def __init__(self, stage, glb, pos, heading, scale, off, base="idle"):
+    def __init__(self, stage, glb, pos, heading, scale, off, base="idle", hands=True):
         self.stage = stage
         sc = stage.scene
         before = set(bpy.data.objects)
@@ -112,7 +112,7 @@ class Actor:
         self.meshes = [o for o in new if o.type == "MESH"]
         bpy.context.view_layer.update()
         self.base_track = self._base(base)
-        self.hands = {s: self._hand_rest(s) for s in ("l", "r")}
+        self.hands = {s: self._hand_rest(s) for s in ("l", "r")} if hands else {}
         self.names = [b.name for b in arm.data.bones]
 
     def _base(self, name):
@@ -314,7 +314,7 @@ def descendants(arm, name):
     return [b.name for b in arm.data.bones[name].children_recursive]
 
 
-def bake(actor, clip_name, hand_fn, pole_fn=None):
+def bake(actor, clip_name, hand_fn, pole_fn=None, step=0.):
     """基础姿势 + 叠加层（Blender 求值）→ 解握道具的胳膊 → 写成一段普通骨骼动画。
     hand_fn(s, t) → ((手腕世界位置, 手骨世界旋转), 权重) 或 (None, 0)。
     pole_fn(s, t, 肩世界位置) → 肘应朝向的世界点。"""
@@ -325,12 +325,20 @@ def bake(actor, clip_name, hand_fn, pole_fn=None):
     Warm = arm.matrix_world.copy()
     Winv = Warm.inverted()
     Rarm = Warm.to_quaternion()
+    # 按演员的臂长选站位。先把骨盆和子骨一起移到桌前，再解世界坐标下的手部目标。
+    # 相对关节变换不变，导出后位移只记录在骨盆轨道上。
+    if step:
+        shift = Winv.to_3x3() @ (actor.fwd * step)
+        body = ['pelvis'] + descendants(arm, 'pelvis')
     rows = []
     for f in range(N + 1):
         t = f / fps
         actor.stage.scene.frame_set(f)
         ae = arm.evaluated_get(bpy.context.evaluated_depsgraph_get())
         pose = {n: ae.pose.bones[n].matrix.copy() for n in names}
+        if step:
+            for n in body:
+                pose[n].translation += shift
         for s in ("l", "r"):
             g, w = hand_fn(s, t)
             if w <= 1e-4:

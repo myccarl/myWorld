@@ -7,7 +7,10 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {printedPaper} from './story_papers.js';
+import {workbenchPrint} from './workbench_print.js';
 import {paint} from './story_objects.js';
+import {getFlag} from '../state.js';
+import {keepBakedPose} from './pose_smoothing.js';
 import {getConfig,fill} from '../config.js';
 
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -39,8 +42,10 @@ function envelope(c,name){
 }
 function texture(spec){
   const cfg=getConfig();
-  if(spec.print)return printedPaper(spec.print,spec.print==='letter'?cfg.heroName:cfg.callName);
+  if(spec.workbench)return paint(c=>workbenchPrint(c,spec,cfg));
+  if(spec.print)return printedPaper(spec.print,spec.print==='letter'?cfg.heroName:cfg.callName,spec.number);
   if(spec.news)return paint(c=>news(c,spec.news));
+  if(spec.nameKey)return paint(c=>label(c,{...spec,label:cfg[spec.nameKey]}));
   if(spec.label)return paint(c=>label(c,spec));
   if(spec.envelope)return paint(c=>envelope(c,fill('{'+spec.envelope+'}')));
   return null;
@@ -54,9 +59,27 @@ class Take{
     rig?.removeFromParent();
     const clip=gltf.animations[0];
     const own=t=>bones.has(t.name.slice(0,t.name.lastIndexOf('.')));
-    this.clip=new T.AnimationClip(info.clip.toLowerCase(),clip.duration,clip.tracks.filter(own));
+    const tracks=clip.tracks.filter(own);
+    if(info.keepPose){
+      // 压缩时静止轨道只保留节点上的初值。人物混合器每帧都会重写全身，
+      // 从导出的骨架还原单帧常量，防止缺失的位移、缩放继承上一段的值。
+      const names=new Set(tracks.map(track=>track.name));
+      rig?.traverse(bone=>{
+        if(bone===rig)return;
+        for(const field of ['position','quaternion','scale']){
+          const name=bone.name+'.'+field;
+          if(names.has(name))continue;
+          const Track=field==='quaternion'?T.QuaternionKeyframeTrack:T.VectorKeyframeTrack;
+          tracks.push(new Track(name,[0],bone[field].toArray()));
+        }
+      });
+    }
+    // 身体网格由游戏提供，独立骨架文件不带网格上的呼吸形态键。
+    for(const [name,keys] of Object.entries(info.morphs||{})){
+      tracks.push(new T.NumberKeyframeTrack(name+'.morphTargetInfluences',keys.map(k=>k[0]),keys.map(k=>k[1])));
+    }
+    this.clip=new T.AnimationClip(info.clip.toLowerCase(),clip.duration,tracks);
     this.root=scene;scene.name='Take / '+key;
-    scene.name='Take / '+key;
     scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
     this.mixer=new T.AnimationMixer(scene);
     this.action=this.mixer.clipAction(new T.AnimationClip(info.kind+'_props',clip.duration,clip.tracks.filter(t=>!own(t))));
@@ -65,6 +88,13 @@ class Take{
   }
   // 每次上场重印纸面（名字可能改过）
   dress(){
+    // 彩蛋随当前配置替换。只切换盒内物件，盒盖、卡片和手保持同一条时间线。
+    if(this.gift){
+      const {match,food,parcel}=this.gift;
+      const show=getConfig().smallThingDone.includes(match);
+      this.root.getObjectByName(food).visible=show;
+      this.root.getObjectByName(parcel).visible=!show;
+    }
     for(const [name,spec] of Object.entries(this.papers||{})){
       const m=this.root.getObjectByName(name);if(!m?.isMesh)continue;
       const map=texture(spec);if(!map)continue;
@@ -82,6 +112,11 @@ class Take{
   pose(ch,t){
     ch.addClip(this.clip);
     ch.pose([[this.clip.name,Math.min(t,this.length-1e-4),1]]);
+    if(this.keepPose){
+      // 转头层也会转动胸骨。保持录好的姿势，否则切镜时整条手臂会偏离键帽。
+      ch.lookYaw=0;
+      keepBakedPose(ch);
+    }
     ch.update(0);
   }
 }
@@ -93,10 +128,18 @@ export const handTakes={
   },
   // 场景一开始就把这一场用得到的镜头都加载上（第一句特写之前就要好）
   // 清单的键是「场/动作」：同名的动作在别的章是另一回事，不能借用
-  prepare(scene){
+  prepare(scene,cast){
     if(!scene||this.scene===scene.id)return;
     this.scene=scene.id;
-    this.manifest().then(m=>{for(const [key,info] of Object.entries(m))if(info.scene===scene.id)this.load(key,info);});
+    this.manifest().then(m=>{
+      if(this.scene!==scene.id)return;
+      for(const [key,info] of Object.entries(m))if(info.scene===scene.id){
+        // 插镜里的来客不一定有漫游站位，预先取到骨架，切镜后仍按原日程隐藏。
+        const guest=info.guest&&cast?.actors.get(info.actor);
+        if(guest?.modelState==='waiting')cast.loadModel(guest);
+        this.load(key,info);
+      }
+    });
   },
   load(key,info){
     if(this.loading.has(key))return this.loading.get(key);
@@ -105,13 +148,32 @@ export const handTakes={
       .catch(e=>{console.warn('hand take',key,e);});
     this.loading.set(key,p);return p;
   },
+  // 舞台与日常场景共用分支选择。index 是过滤条件台词前的原始序号。
+  select(kind,node,index){
+    const find=id=>this.takes.get(this.scene+'/'+id);
+    const base=find(kind);
+    // 同名动作按剧情选段。替代段还在加载时，也不能临时播错手。
+    const variant=base?.variants?.find(v=>(!v.node||v.node===node)&&(v.index==null||v.index===index)&&
+      (!v.flag||getFlag(v.flag)));
+    const take=variant?find(variant.kind):base;
+    return take&&(!take.nodes||take.nodes.includes(node))?take:null;
+  },
   // 已经加载好、而且那个人的骨架正是做动画用的那套，才返回
-  // 可选 nodes：只在这一场的这些节点里用
-  get(kind,chOf,node){
-    const t=this.takes.get(this.scene+'/'+kind);if(!t)return null;
-    if(t.nodes&&!t.nodes.includes(node))return null;
-    const ch=chOf(t.actor);
-    if(!ch?.addClip||!ch.object.getObjectByName(t.rig))return null;
-    return t;
+  get(kind,{player,cast,world}){
+    const {key:node,index}=world.storyDirector;
+    const find=id=>this.takes.get(this.scene+'/'+id);
+    const take=this.select(kind,node,index);
+    const fits=t=>{
+      if(!t||t.nodes&&!t.nodes.includes(node))return false;
+      const a=cast.actors.get(t.actor),ch=t.actor==='player'?player.ch:(a?.entry||(a?.def.defer||t.guest)&&a?.modelState==='ready')&&a.ch;
+      return !!ch?.addClip&&!!ch.object.getObjectByName(t.rig);
+    };
+    if(!fits(take))return null;
+    // 一句内切换出手人，或两人同框。开拍前确认两套骨架都能接上。
+    const next=take.nextTake&&find(take.nextTake);
+    if(take.nextTake&&(!fits(next)||next.actor!=='player'))return null;
+    const partner=take.partnerTake&&find(take.partnerTake);
+    if(take.partnerTake&&(!fits(partner)||partner.actor!=='player'))return null;
+    return {take,next,partner};
   }
 };

@@ -227,17 +227,19 @@ export class LockStage{
     for(const a of Object.values(this.people))resetHands(a.ch);
     this.faces.restore();
     for(const a of Object.values(this.people)){a.ik.reset();a.root.visible=false;}
-    this.play(this.key,this.i,this.t,this.duration*Math.min(1,this.t/this.length));
+    const u=this.duration*Math.min(1,this.t/this.length);
+    this.play(this.key,this.i,this.t,u);
     for(const a of Object.values(this.people))if(a.root.visible){
       // A loaded arm has a stronger claim than a speech accent.
       const free=this.accent?.id===a.id&&!['l','r'].some(s=>a.ik.saved.has(a.ik.bones['upperarm_'+s]));
       finishHands(a.ch,this.papers?'hearing':null,free?speak(this.accent,this.t,audio.voiceHandle?.opening?.()||0,dt):null);
     }
+    const view=this.inserts?.frame(u)||this.scene;
     this.prev=this.t;
-    if(!w.composer){r.render(this.scene,c);return;}
+    if(!w.composer){r.render(view,c);return;}
     const passes=[w.composer.passes[0],w.ao,w.bokeh].filter(Boolean);
     const dof=w.bokeh?.enabled,shadow=r.shadowMap,auto=shadow.autoUpdate;
-    for(const pass of passes){pass.scene=this.scene;pass.camera=c;}
+    for(const pass of passes){pass.scene=view;pass.camera=c;}
     if(w.bokeh){w.bokeh.enabled=this.focus<7;w.bokeh.uniforms.focus.value=this.focus;}
     g.time.value=this.t;
     if(g.sceneDepth){
@@ -255,6 +257,7 @@ export class LockStage{
     }
   }
   dispose(){
+    this.inserts?.dispose();
     this.faces.clear();
     for(const a of Object.values(this.people))a.ch.appearance?.dispose();
     this.scene.traverse(o=>{

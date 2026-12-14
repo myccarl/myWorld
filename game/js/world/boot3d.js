@@ -660,6 +660,7 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
       const key=opts.nodeId||scene.start;
       night.enterNode(scene.nodes[key],scene);
       if(key==='n1'&&getFlag('lost_left_eye')){
+        world.teaOpening=scene.nodes[key];
         const token=advanceGeneration;
         const cut=()=>token===advanceGeneration&&!world.contextUnavailable;
         // Allow the practical lights to settle, then rehearse behind the

@@ -341,5 +341,8678 @@
   "kind": "tally",
   "scene": "s09_daybreak",
   "file": "s09_tally.glb"
+ },
+ "s08_night/letter": {
+  "kind": "letter",
+  "scene": "s08_night",
+  "file": "s08_letter.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 5.7,
+  "clip": "hands_letter",
+  "body": false,
+  "eye": [
+   -0.067,
+   1.451,
+   -0.255
+  ],
+  "look": [
+   0.0,
+   1.09,
+   -0.519
+  ],
+  "eyePortrait": [
+   -0.0985,
+   1.9023,
+   -0.2418
+  ],
+  "papers": {
+   "reading": {
+    "print": "letter"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "copy0",
+   "copy1",
+   "reading"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/map": {
+  "kind": "map",
+  "scene": "s08_night",
+  "file": "s08_map.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 1.8,
+  "clip": "hands_map",
+  "body": false,
+  "eye": [
+   -0.067,
+   1.451,
+   -0.255
+  ],
+  "look": [
+   0.0,
+   1.09,
+   -0.519
+  ],
+  "eyePortrait": [
+   -0.0985,
+   1.9023,
+   -0.2418
+  ],
+  "papers": {
+   "reading": {
+    "print": "map"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "copy0",
+   "copy1",
+   "reading"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/confession": {
+  "kind": "confession",
+  "scene": "s08_night",
+  "file": "s08_confession.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_confession",
+  "body": false,
+  "eye": [
+   -0.067,
+   1.451,
+   -0.255
+  ],
+  "look": [
+   0.0,
+   1.09,
+   -0.519
+  ],
+  "eyePortrait": [
+   -0.0985,
+   1.9023,
+   -0.2418
+  ],
+  "papers": {
+   "reading": {
+    "print": "admission"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "copy0",
+   "copy1",
+   "reading"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/errors": {
+  "kind": "errors",
+  "scene": "s08_night",
+  "file": "s08_errors.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_errors",
+  "body": false,
+  "eye": [
+   -0.067,
+   1.451,
+   -0.255
+  ],
+  "look": [
+   0.0,
+   1.09,
+   -0.519
+  ],
+  "eyePortrait": [
+   -0.0985,
+   1.9023,
+   -0.2418
+  ],
+  "papers": {
+   "reading": {
+    "print": "errors"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "copy0",
+   "copy1",
+   "reading"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/repair": {
+  "kind": "repair",
+  "scene": "s08_night",
+  "file": "s08_repair.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 1.63,
+  "clip": "hands_repair",
+  "body": false,
+  "eye": [
+   0.035,
+   1.456,
+   -0.305
+  ],
+  "look": [
+   -0.006,
+   1.086,
+   -0.514
+  ],
+  "eyePortrait": [
+   0.0543,
+   1.9185,
+   -0.2946
+  ],
+  "papers": {
+   "watch": {
+    "print": "watchTicket"
+   },
+   "draft": {
+    "print": "errors"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "watch",
+   "draft"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/pocket": {
+  "kind": "pocket",
+  "scene": "s08_night",
+  "file": "s08_pocket.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_pocket",
+  "body": true,
+  "eye": [
+   0.4318,
+   1.1566,
+   -0.5289
+  ],
+  "look": [
+   0.1168,
+   1.0236,
+   -0.1339
+  ],
+  "eyePortrait": [
+   0.6368,
+   1.2086,
+   -0.7539
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "deskFill": [
+   0.69,
+   1.58,
+   -0.71
+  ]
+ },
+ "s08_night/typeBlue": {
+  "kind": "typeBlue",
+  "scene": "s08_night",
+  "file": "s08_typeBlue.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.83,
+  "clip": "hands_typeBlue",
+  "body": false,
+  "eye": [
+   -0.278,
+   1.692,
+   -0.214
+  ],
+  "look": [
+   -0.081,
+   1.19,
+   -0.513
+  ],
+  "eyePortrait": [
+   -0.387,
+   2.828,
+   -0.194
+  ],
+  "papers": {
+   "duplicate": {
+    "print": "blue"
+   },
+   "hours0": {
+    "print": "hours"
+   },
+   "hours1": {
+    "print": "hours"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "key70",
+   "key80",
+   "key51",
+   "key61",
+   "key71",
+   "key81",
+   "key62",
+   "typewriter",
+   "carriage",
+   "striker",
+   "blank",
+   "heading",
+   "duplicate",
+   "crease",
+   "board",
+   "glass",
+   "ledger0",
+   "hours0",
+   "ledger1",
+   "hours1"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/typePolice": {
+  "kind": "typePolice",
+  "scene": "s08_night",
+  "file": "s08_typePolice.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.03,
+  "clip": "hands_typePolice",
+  "body": false,
+  "eye": [
+   -0.057,
+   1.601,
+   -0.176
+  ],
+  "look": [
+   0.006,
+   1.224,
+   -0.506
+  ],
+  "eyePortrait": [
+   -0.0866,
+   2.0722,
+   -0.1595
+  ],
+  "papers": {
+   "heading": {
+    "print": "policeForm"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "key30",
+   "key40",
+   "key70",
+   "key80",
+   "key41",
+   "key61",
+   "key22",
+   "key42",
+   "key72",
+   "typewriter",
+   "carriage",
+   "striker",
+   "blank",
+   "heading"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/singleKey": {
+  "kind": "singleKey",
+  "scene": "s08_night",
+  "file": "s08_singleKey.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.4,
+  "clip": "hands_singleKey",
+  "body": false,
+  "eye": [
+   0.107,
+   1.507,
+   -0.266
+  ],
+  "look": [
+   0.046,
+   1.174,
+   -0.428
+  ],
+  "eyePortrait": [
+   0.1357,
+   1.9232,
+   -0.2579
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "key40",
+   "key31",
+   "typewriter",
+   "carriage",
+   "striker",
+   "blank",
+   "heading",
+   "unfinished_clock",
+   "dressing"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ],
+  "variants": [
+   {
+    "node": "look",
+    "kind": "longPause"
+   }
+  ]
+ },
+ "s08_night/longPause": {
+  "kind": "longPause",
+  "scene": "s08_night",
+  "file": "s08_longPause.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 6.4,
+  "clip": "hands_longPause",
+  "body": false,
+  "eye": [
+   0.167,
+   1.625,
+   -0.206
+  ],
+  "look": [
+   0.068,
+   1.194,
+   -0.512
+  ],
+  "eyePortrait": [
+   0.2135,
+   2.1637,
+   -0.1907
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "key50",
+   "key31",
+   "key42",
+   "typewriter",
+   "carriage",
+   "striker",
+   "blank",
+   "heading",
+   "unfinished_clock",
+   "dressing"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/stopKeys": {
+  "kind": "stopKeys",
+  "scene": "s08_night",
+  "file": "s08_stopKeys.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.4,
+  "clip": "hands_stopKeys",
+  "body": false,
+  "eye": [
+   -0.035,
+   1.56,
+   -0.203
+  ],
+  "look": [
+   0.0,
+   1.201,
+   -0.494
+  ],
+  "eyePortrait": [
+   -0.0514,
+   2.0087,
+   -0.1884
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "key31",
+   "key71",
+   "typewriter",
+   "carriage",
+   "striker",
+   "blank",
+   "heading"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ],
+  "variants": [
+   {
+    "node": "night_hand",
+    "kind": "hover"
+   }
+  ]
+ },
+ "s08_night/hover": {
+  "kind": "hover",
+  "scene": "s08_night",
+  "file": "s08_hover.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.4,
+  "clip": "hands_hover",
+  "body": false,
+  "eye": [
+   0.107,
+   1.507,
+   -0.266
+  ],
+  "look": [
+   0.046,
+   1.174,
+   -0.428
+  ],
+  "eyePortrait": [
+   0.1357,
+   1.9232,
+   -0.2579
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "typewriter",
+   "carriage",
+   "blank",
+   "heading",
+   "unfinished_clock",
+   "dressing"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/restart": {
+  "kind": "restart",
+  "scene": "s08_night",
+  "file": "s08_restart.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.4,
+  "clip": "hands_restart",
+  "body": false,
+  "eye": [
+   -0.035,
+   1.56,
+   -0.203
+  ],
+  "look": [
+   0.0,
+   1.201,
+   -0.494
+  ],
+  "eyePortrait": [
+   -0.0514,
+   2.0087,
+   -0.1884
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "key30",
+   "key41",
+   "key61",
+   "key72",
+   "typewriter",
+   "carriage",
+   "striker",
+   "blank",
+   "heading"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ],
+  "variants": [
+   {
+    "flag": "brum_hero_hand",
+    "kind": "resumeLeft"
+   },
+   {
+    "node": "night",
+    "index": 8,
+    "kind": "slowKeys"
+   },
+   {
+    "node": "look",
+    "kind": "slowKeys"
+   },
+   {
+    "node": "leave_end",
+    "kind": "slowKeys"
+   }
+  ]
+ },
+ "s08_night/slowKeys": {
+  "kind": "slowKeys",
+  "scene": "s08_night",
+  "file": "s08_slowKeys.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.4,
+  "clip": "hands_slowKeys",
+  "body": false,
+  "eye": [
+   -0.035,
+   1.56,
+   -0.203
+  ],
+  "look": [
+   0.0,
+   1.201,
+   -0.494
+  ],
+  "eyePortrait": [
+   -0.0514,
+   2.0087,
+   -0.1884
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "key30",
+   "key71",
+   "typewriter",
+   "carriage",
+   "striker",
+   "blank",
+   "heading"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/resumeLeft": {
+  "kind": "resumeLeft",
+  "scene": "s08_night",
+  "file": "s08_resumeLeft.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.4,
+  "clip": "hands_resumeLeft",
+  "body": false,
+  "eye": [
+   0.107,
+   1.507,
+   -0.266
+  ],
+  "look": [
+   0.046,
+   1.174,
+   -0.428
+  ],
+  "eyePortrait": [
+   0.1357,
+   1.9232,
+   -0.2579
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "key30",
+   "key41",
+   "key52",
+   "typewriter",
+   "carriage",
+   "striker",
+   "blank",
+   "heading",
+   "unfinished_clock",
+   "dressing"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/carbonStack": {
+  "kind": "carbonStack",
+  "scene": "s08_night",
+  "file": "s08_carbonStack.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_carbonStack",
+  "body": false,
+  "eye": [
+   0.12,
+   1.42,
+   -0.14
+  ],
+  "look": [
+   -0.024,
+   1.16,
+   -0.533
+  ],
+  "eyePortrait": [
+   0.1877,
+   1.745,
+   -0.1203
+  ],
+  "papers": {
+   "copy": {
+    "print": "carbon"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "reading_lamp",
+   "carbon_copies",
+   "copy"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/empty": {
+  "kind": "empty",
+  "scene": "s08_night",
+  "file": "s08_empty.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_empty",
+  "body": false,
+  "eye": [
+   0.146,
+   1.351,
+   -0.121
+  ],
+  "look": [
+   -0.035,
+   1.19,
+   -0.545
+  ],
+  "eyePortrait": [
+   0.2311,
+   1.5522,
+   -0.0998
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "typewriter",
+   "carriage",
+   "reading_lamp"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/clock": {
+  "kind": "clock",
+  "scene": "s08_night",
+  "file": "s08_clock.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_clock",
+  "body": false,
+  "eye": [
+   0.092,
+   1.302,
+   -0.507
+  ],
+  "look": [
+   0.0,
+   1.218,
+   -0.936
+  ],
+  "eyePortrait": [
+   0.193,
+   1.41,
+   -0.338
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "unfinished_clock"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/fold": {
+  "kind": "fold",
+  "scene": "s08_night",
+  "file": "s08_fold.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.25,
+  "clip": "hands_fold",
+  "body": false,
+  "eye": [
+   -0.072,
+   1.914,
+   -0.248
+  ],
+  "look": [
+   -0.064,
+   1.225,
+   -0.449
+  ],
+  "eyePortrait": [
+   0.027,
+   2.658,
+   -0.219
+  ],
+  "papers": {
+   "panel00": {
+    "print": "admission"
+   },
+   "panel02": {
+    "print": "admission"
+   },
+   "panel20": {
+    "print": "admission"
+   },
+   "panel22": {
+    "print": "admission"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "machine_offset",
+   "panel00",
+   "panel00_back",
+   "panel02",
+   "panel02_back",
+   "panel20",
+   "panel20_back",
+   "panel22",
+   "panel22_back"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/holdPaper": {
+  "kind": "holdPaper",
+  "scene": "s08_night",
+  "file": "s08_holdPaper.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.4,
+  "clip": "hands_holdPaper",
+  "body": false,
+  "eye": [
+   0.285,
+   1.352,
+   -0.667
+  ],
+  "look": [
+   0.086,
+   1.103,
+   -0.432
+  ],
+  "eyePortrait": [
+   0.3785,
+   1.6633,
+   -0.6787
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "fold0",
+   "fold1",
+   "fold2",
+   "fold3"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/sort": {
+  "kind": "sort",
+  "scene": "s08_night",
+  "file": "s08_sort.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 3.2,
+  "clip": "hands_sort",
+  "body": false,
+  "eye": [
+   0.016,
+   1.609,
+   -0.263
+  ],
+  "look": [
+   0.0,
+   1.107,
+   -0.488
+  ],
+  "eyePortrait": [
+   0.11,
+   2.646,
+   -0.234
+  ],
+  "papers": {
+   "number0": {
+    "print": "receipt",
+    "number": 15
+   },
+   "number1": {
+    "print": "receipt",
+    "number": 2
+   },
+   "short_corner": {
+    "print": "receipt",
+    "number": 1
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "receipts0",
+   "receipts1",
+   "short_corner"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/tea": {
+  "kind": "tea",
+  "scene": "s08_night",
+  "file": "s08_tea.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.67,
+  "clip": "hands_tea",
+  "body": false,
+  "eye": [
+   0.139,
+   1.498,
+   -1.163
+  ],
+  "look": [
+   0.051,
+   1.263,
+   -0.474
+  ],
+  "eyePortrait": [
+   0.096,
+   2.184,
+   -1.465
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "teacup",
+   "saucer",
+   "liquid",
+   "pot",
+   "pour"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ],
+  "variants": [
+   {
+    "node": "n1",
+    "kind": "firstPour"
+   }
+  ]
+ },
+ "s08_night/firstPour": {
+  "kind": "firstPour",
+  "scene": "s08_night",
+  "file": "s08_firstPour.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.33,
+  "clip": "hands_firstPour",
+  "body": false,
+  "eye": [
+   0.139,
+   1.498,
+   -1.163
+  ],
+  "look": [
+   0.051,
+   1.263,
+   -0.474
+  ],
+  "eyePortrait": [
+   0.096,
+   2.184,
+   -1.465
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "teacup",
+   "saucer",
+   "liquid",
+   "pot",
+   "pour"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ],
+  "nextTake": "firstSip"
+ },
+ "s08_night/firstSip": {
+  "kind": "firstSip",
+  "scene": "s08_night",
+  "file": "s08_firstSip.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 3.9,
+  "clip": "hands_firstSip",
+  "body": false,
+  "eye": [
+   0.91,
+   1.665,
+   -0.896
+  ],
+  "look": [
+   0.041,
+   1.433,
+   -0.203
+  ],
+  "eyePortrait": [
+   1.005,
+   1.632,
+   -0.862
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "teacup",
+   "saucer",
+   "liquid"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s08_night/cup": {
+  "kind": "cup",
+  "scene": "s08_night",
+  "file": "s08_cup.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.4,
+  "clip": "hands_cup",
+  "body": false,
+  "eye": [
+   -0.094,
+   1.33,
+   -0.822
+  ],
+  "look": [
+   0.0,
+   1.147,
+   -0.419
+  ],
+  "eyePortrait": [
+   -0.135,
+   1.557,
+   -1.049
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "teacup",
+   "saucer",
+   "liquid"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ],
+  "variants": [
+   {
+    "node": "night_hand",
+    "kind": "splintCup"
+   }
+  ]
+ },
+ "s08_night/splintCup": {
+  "kind": "splintCup",
+  "scene": "s08_night",
+  "file": "s08_splintCup.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.4,
+  "clip": "hands_splintCup",
+  "body": false,
+  "eye": [
+   -0.094,
+   1.33,
+   -0.822
+  ],
+  "look": [
+   0.0,
+   1.147,
+   -0.419
+  ],
+  "eyePortrait": [
+   -0.135,
+   1.557,
+   -1.049
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "teacup",
+   "saucer",
+   "liquid",
+   "dressing"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.986,
+  "tableZ": -0.22,
+  "deskFill": [
+   -0.47,
+   2.21,
+   -0.055
+  ]
+ },
+ "s02_town/blink": {
+  "kind": "blink",
+  "scene": "s02_town",
+  "file": "s02_blink.glb",
+  "actor": "cat",
+  "rig": "Harbour_shorthair_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_blink",
+  "body": true,
+  "eye": [
+   0.25,
+   0.152,
+   -0.389
+  ],
+  "look": [
+   0.0,
+   0.071,
+   -0.085
+  ],
+  "eyePortrait": [
+   0.429,
+   0.275,
+   -0.683
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street_corner"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "morphs": {
+   "Grey_tabby": [
+    [
+     0,
+     0.38
+    ],
+    [
+     0.56,
+     0.92
+    ],
+    [
+     1.32,
+     0.17
+    ],
+    [
+     2.4,
+     0.58
+    ]
+   ]
+  },
+  "clearRadius": 1.75
+ },
+ "s02_town/bowl": {
+  "kind": "bowl",
+  "scene": "s02_town",
+  "file": "s02_bowl.glb",
+  "actor": "cat",
+  "rig": "Harbour_shorthair_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_bowl",
+  "body": true,
+  "eye": [
+   0.17,
+   0.256,
+   -0.409
+  ],
+  "look": [
+   0.0,
+   0.028,
+   -0.243
+  ],
+  "eyePortrait": [
+   0.293,
+   0.441,
+   -0.55
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street_corner",
+   "bowl"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "morphs": {
+   "Grey_tabby": [
+    [
+     0,
+     0.38
+    ],
+    [
+     0.56,
+     0.92
+    ],
+    [
+     1.32,
+     0.17
+    ],
+    [
+     2.4,
+     0.58
+    ]
+   ]
+  },
+  "clearRadius": 1.75
+ },
+ "s02_town/lap": {
+  "kind": "lap",
+  "scene": "s02_town",
+  "file": "s02_lap.glb",
+  "actor": "cat",
+  "rig": "Harbour_shorthair_rig",
+  "seconds": 3.16,
+  "clip": "hands_town_lap",
+  "body": true,
+  "eye": [
+   0.376,
+   0.192,
+   -0.444
+  ],
+  "look": [
+   0.003,
+   0.093,
+   -0.13
+  ],
+  "eyePortrait": [
+   0.36,
+   0.318,
+   -0.855
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street_corner",
+   "bowl",
+   "ripple",
+   "ripple.001"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "morphs": {
+   "Grey_tabby": [
+    [
+     0,
+     0.38
+    ],
+    [
+     0.56,
+     0.92
+    ],
+    [
+     1.32,
+     0.17
+    ],
+    [
+     2.4,
+     0.58
+    ]
+   ]
+  },
+  "clearRadius": 1.75
+ },
+ "s02_town/tail": {
+  "kind": "tail",
+  "scene": "s02_town",
+  "file": "s02_tail.glb",
+  "actor": "cat",
+  "rig": "Harbour_shorthair_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_tail",
+  "body": true,
+  "eye": [
+   0.445,
+   0.279,
+   -0.224
+  ],
+  "look": [
+   0.027,
+   0.062,
+   0.015
+  ],
+  "eyePortrait": [
+   0.465,
+   0.488,
+   -0.754
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street_corner"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "morphs": {
+   "Grey_tabby": [
+    [
+     0,
+     0.38
+    ],
+    [
+     0.56,
+     0.92
+    ],
+    [
+     1.32,
+     0.17
+    ],
+    [
+     2.4,
+     0.58
+    ]
+   ]
+  },
+  "clearRadius": 1.75
+ },
+ "s02_town/water": {
+  "kind": "water",
+  "scene": "s02_town",
+  "file": "s02_water.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_water",
+  "body": false,
+  "eye": [
+   0.33,
+   1.523,
+   -0.219
+  ],
+  "look": [
+   0.005,
+   1.209,
+   -0.428
+  ],
+  "eyePortrait": [
+   0.499,
+   1.9469,
+   -0.1626
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street_corner",
+   "bowl",
+   "standpipe",
+   "disk",
+   "flow",
+   "splash",
+   "splash.001"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/bowlName": {
+  "kind": "bowlName",
+  "scene": "s02_town",
+  "file": "s02_bowlName.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_bowlName",
+  "body": false,
+  "eye": [
+   -0.125,
+   1.469,
+   -0.276
+  ],
+  "look": [
+   0.0,
+   1.215,
+   -0.464
+  ],
+  "eyePortrait": [
+   -0.216,
+   1.696,
+   -0.145
+  ],
+  "papers": {
+   "engraving": {
+    "label": "",
+    "fg": "#643923",
+    "bg": "#dfc490",
+    "font": "italic bold 132px Georgia",
+    "nameKey": "catName"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street_corner",
+   "bowl"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/notice": {
+  "kind": "notice",
+  "scene": "s02_town",
+  "file": "s02_notice.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 4.23,
+  "clip": "hands_town_notice",
+  "body": false,
+  "eye": [
+   -0.061,
+   1.45,
+   -0.282
+  ],
+  "look": [
+   0.0,
+   1.112,
+   -0.513
+  ],
+  "eyePortrait": [
+   -0.0927,
+   1.9063,
+   -0.2196
+  ],
+  "papers": {
+   "paper": {
+    "print": "notice"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "oak",
+   "oak.001",
+   "oak.002",
+   "paper",
+   "disk",
+   "disk.001"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/absence": {
+  "kind": "absence",
+  "scene": "s02_town",
+  "file": "s02_absence.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 4.23,
+  "clip": "hands_town_absence",
+  "body": false,
+  "eye": [
+   -0.061,
+   1.45,
+   -0.282
+  ],
+  "look": [
+   0.0,
+   1.112,
+   -0.513
+  ],
+  "eyePortrait": [
+   -0.0927,
+   1.9063,
+   -0.2196
+  ],
+  "papers": {
+   "paper": {
+    "print": "absence"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "oak",
+   "oak.001",
+   "oak.002",
+   "paper"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/carbon": {
+  "kind": "carbon",
+  "scene": "s02_town",
+  "file": "s02_carbon.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 3.64,
+  "clip": "hands_town_carbon",
+  "body": false,
+  "eye": [
+   -0.075,
+   1.508,
+   -0.23
+  ],
+  "look": [
+   0.0,
+   1.111,
+   -0.508
+  ],
+  "eyePortrait": [
+   -0.114,
+   2.0439,
+   -0.1549
+  ],
+  "papers": {
+   "carbon_under": {
+    "print": "workers"
+   },
+   "slip": {
+    "print": "workers"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "ledger",
+   "pages",
+   "carbon_under",
+   "slip",
+   "pen",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "variants": [
+   {
+    "node": "buy3",
+    "kind": "deduction"
+   }
+  ],
+  "clearRadius": 1.75
+ },
+ "s02_town/deduction": {
+  "kind": "deduction",
+  "scene": "s02_town",
+  "file": "s02_deduction.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 3.25,
+  "clip": "hands_town_deduction",
+  "body": false,
+  "eye": [
+   0.03,
+   1.454,
+   -0.292
+  ],
+  "look": [
+   0.021,
+   1.122,
+   -0.49
+  ],
+  "eyePortrait": [
+   0.0347,
+   1.9022,
+   -0.2385
+  ],
+  "papers": {
+   "carbon_under": {
+    "print": "workers"
+   },
+   "slip": {
+    "print": "deduction"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "ledger",
+   "pages",
+   "carbon_under",
+   "slip",
+   "pen",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/joe": {
+  "kind": "joe",
+  "scene": "s02_town",
+  "file": "s02_joe.glb",
+  "actor": "fisherman",
+  "rig": "Male_Adult_03_rig",
+  "seconds": 1.95,
+  "clip": "hands_town_joe",
+  "body": false,
+  "eye": [
+   -0.065,
+   1.438,
+   -0.304
+  ],
+  "look": [
+   0.003,
+   1.096,
+   -0.474
+  ],
+  "eyePortrait": [
+   -0.1004,
+   1.8997,
+   -0.2581
+  ],
+  "papers": {
+   "tag": {
+    "print": "cargoTag"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "bench",
+   "tag",
+   "disk",
+   "pen",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "nextTake": "storeTag"
+ },
+ "s02_town/storeTag": {
+  "kind": "storeTag",
+  "scene": "s02_town",
+  "file": "s02_storeTag.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 1.34,
+  "clip": "hands_town_storeTag",
+  "body": true,
+  "eye": [
+   0.535,
+   1.23,
+   -0.583
+  ],
+  "look": [
+   0.118,
+   1.075,
+   -0.13
+  ],
+  "eyePortrait": [
+   0.7,
+   1.263,
+   -0.815
+  ],
+  "papers": {
+   "cargo": {
+    "print": "cargoTag"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "card"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/sign": {
+  "kind": "sign",
+  "scene": "s02_town",
+  "file": "s02_sign.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_sign",
+  "body": false,
+  "eye": [
+   0.051,
+   1.479,
+   -0.14
+  ],
+  "look": [
+   0.0,
+   1.162,
+   -0.522
+  ],
+  "eyePortrait": [
+   0.092,
+   2.434,
+   -0.262
+  ],
+  "papers": {
+   "trade": {
+    "label": "ROPE  •  POTS  •  NET REPAIRS",
+    "fg": "#f7de99",
+    "bg": "#20514d",
+    "font": "bold 63px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street",
+   "swing"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "hideActor": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/propSign": {
+  "kind": "propSign",
+  "scene": "s02_town",
+  "file": "s02_propSign.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.63,
+  "clip": "hands_town_propSign",
+  "body": false,
+  "eye": [
+   0.051,
+   1.479,
+   -0.14
+  ],
+  "look": [
+   0.0,
+   1.162,
+   -0.522
+  ],
+  "eyePortrait": [
+   0.092,
+   2.434,
+   -0.262
+  ],
+  "papers": {
+   "trade": {
+    "label": "ROPE  •  POTS  •  NET REPAIRS",
+    "fg": "#f7de99",
+    "bg": "#20514d",
+    "font": "bold 63px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street",
+   "swing",
+   "chock"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/rockSign": {
+  "kind": "rockSign",
+  "scene": "s02_town",
+  "file": "s02_rockSign.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_rockSign",
+  "body": false,
+  "eye": [
+   0.051,
+   1.479,
+   -0.14
+  ],
+  "look": [
+   0.0,
+   1.162,
+   -0.522
+  ],
+  "eyePortrait": [
+   0.092,
+   2.434,
+   -0.262
+  ],
+  "papers": {
+   "trade": {
+    "label": "ROPE  •  POTS  •  NET REPAIRS",
+    "fg": "#f7de99",
+    "bg": "#20514d",
+    "font": "bold 63px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street",
+   "swing",
+   "chock"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "hideActor": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/chalk": {
+  "kind": "chalk",
+  "scene": "s02_town",
+  "file": "s02_chalk.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 4.24,
+  "clip": "hands_town_chalk",
+  "body": false,
+  "eye": [
+   -0.496,
+   1.417,
+   0.15
+  ],
+  "look": [
+   0.043,
+   1.312,
+   -0.524
+  ],
+  "eyePortrait": [
+   -0.887,
+   1.508,
+   -0.067
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street_corner",
+   "facade",
+   "fascia",
+   "lintel",
+   "door0",
+   "lintel.001",
+   "door1",
+   "lintel.002",
+   "door2"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "hideActor": true,
+  "variants": [
+   {
+    "node": "bakery",
+    "kind": "rollingPin"
+   },
+   {
+    "node": "bakery_leave",
+    "kind": "shutDoor"
+   }
+  ],
+  "clearRadius": 1.75
+ },
+ "s02_town/rollingPin": {
+  "kind": "rollingPin",
+  "scene": "s02_town",
+  "file": "s02_rollingPin.glb",
+  "actor": "brown",
+  "rig": "Business_Female_02_rig",
+  "seconds": 3.64,
+  "clip": "hands_town_rollingPin",
+  "body": false,
+  "eye": [
+   0.02,
+   1.358,
+   -1.034
+  ],
+  "look": [
+   0.009,
+   1.185,
+   -0.468
+  ],
+  "eyePortrait": [
+   -0.07,
+   1.787,
+   -1.588
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "lintel",
+   "loaf",
+   "roller"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/shutDoor": {
+  "kind": "shutDoor",
+  "scene": "s02_town",
+  "file": "s02_shutDoor.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 1.64,
+  "clip": "hands_town_shutDoor",
+  "body": false,
+  "eye": [
+   -0.066,
+   1.355,
+   -0.191
+  ],
+  "look": [
+   -0.143,
+   1.303,
+   -0.541
+  ],
+  "eyePortrait": [
+   -0.112,
+   1.379,
+   0.022
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street_corner",
+   "facade",
+   "fascia",
+   "lintel",
+   "door0"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "hideActor": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/tally": {
+  "kind": "tally",
+  "scene": "s02_town",
+  "file": "s02_tally.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_tally",
+  "body": false,
+  "eye": [
+   -0.028,
+   1.42,
+   -0.848
+  ],
+  "look": [
+   0.022,
+   1.141,
+   -0.489
+  ],
+  "eyePortrait": [
+   -0.16,
+   1.608,
+   -1.043
+  ],
+  "papers": {
+   "HALL": {
+    "label": "HALL",
+    "fg": "#3b2411",
+    "bg": "#d9a74f",
+    "font": "bold 150px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "tally"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/erase": {
+  "kind": "erase",
+  "scene": "s02_town",
+  "file": "s02_erase.glb",
+  "actor": "brown",
+  "rig": "Business_Female_02_rig",
+  "seconds": 2.53,
+  "clip": "hands_town_erase",
+  "body": false,
+  "eye": [
+   0.067,
+   1.404,
+   -0.871
+  ],
+  "look": [
+   -0.023,
+   1.164,
+   -0.488
+  ],
+  "eyePortrait": [
+   0.486,
+   1.747,
+   -1.242
+  ],
+  "papers": {
+   "HALL": {
+    "label": "HALL",
+    "fg": "#3b2411",
+    "bg": "#d9a74f",
+    "font": "bold 150px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "tally",
+   "bread_scale",
+   "tally_weight",
+   "apron"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "nextTake": "cleared",
+  "clearRadius": 1.75
+ },
+ "s02_town/cleared": {
+  "kind": "cleared",
+  "scene": "s02_town",
+  "file": "s02_cleared.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 1.38,
+  "clip": "hands_town_cleared",
+  "body": false,
+  "eye": [
+   -0.066,
+   1.355,
+   -0.191
+  ],
+  "look": [
+   -0.143,
+   1.303,
+   -0.541
+  ],
+  "eyePortrait": [
+   -0.112,
+   1.379,
+   0.022
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "street_corner",
+   "facade",
+   "fascia",
+   "lintel",
+   "door0"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "hideActor": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/sweet": {
+  "kind": "sweet",
+  "scene": "s02_town",
+  "file": "s02_sweet.glb",
+  "actor": "granny",
+  "rig": "Granny_F09_rig",
+  "seconds": 5.01,
+  "clip": "hands_town_sweet",
+  "body": false,
+  "eye": [
+   -0.52,
+   1.452,
+   -0.479
+  ],
+  "look": [
+   -0.01,
+   1.189,
+   -0.515
+  ],
+  "eyePortrait": [
+   -0.706,
+   1.792,
+   -0.605
+  ],
+  "papers": {
+   "stamp": {
+    "label": "TEA",
+    "fg": "#443010",
+    "bg": "#ccae76",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "last_box",
+   "sweet"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "partnerTake": "receive",
+  "clearRadius": 1.75
+ },
+ "s02_town/receive": {
+  "kind": "receive",
+  "scene": "s02_town",
+  "file": "s02_receive.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 5.01,
+  "clip": "hands_town_receive",
+  "body": false,
+  "eye": [
+   0.53,
+   1.452,
+   -0.516
+  ],
+  "look": [
+   0.01,
+   1.174,
+   -0.51
+  ],
+  "eyePortrait": [
+   0.8004,
+   1.8273,
+   -0.5176
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/radioTap": {
+  "kind": "radioTap",
+  "scene": "s02_town",
+  "file": "s02_radioTap.glb",
+  "actor": "granny",
+  "rig": "Granny_F09_rig",
+  "seconds": 3.04,
+  "clip": "hands_town_radioTap",
+  "body": false,
+  "eye": [
+   0.147,
+   1.427,
+   -0.868
+  ],
+  "look": [
+   0.0,
+   1.214,
+   -0.462
+  ],
+  "eyePortrait": [
+   0.287,
+   1.613,
+   -1.271
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "wireless"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/screws": {
+  "kind": "screws",
+  "scene": "s02_town",
+  "file": "s02_screws.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.38,
+  "clip": "hands_town_screws",
+  "body": false,
+  "eye": [
+   -0.039,
+   1.25,
+   -0.876
+  ],
+  "look": [
+   0.0,
+   1.189,
+   -0.554
+  ],
+  "eyePortrait": [
+   -0.128,
+   1.376,
+   -1.506
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "glint",
+   "glint.001",
+   "glint.002",
+   "glint.003",
+   "wireless"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "variants": [
+   {
+    "node": "radio_along",
+    "kind": "glint"
+   }
+  ],
+  "clearRadius": 1.75
+ },
+ "s02_town/glint": {
+  "kind": "glint",
+  "scene": "s02_town",
+  "file": "s02_glint.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 1.62,
+  "clip": "hands_town_glint",
+  "body": false,
+  "eye": [
+   -0.039,
+   1.25,
+   -0.876
+  ],
+  "look": [
+   0.0,
+   1.189,
+   -0.554
+  ],
+  "eyePortrait": [
+   -0.128,
+   1.376,
+   -1.506
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "glint",
+   "glint.001",
+   "glint.002",
+   "glint.003",
+   "wireless"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "hideActor": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/openBag": {
+  "kind": "openBag",
+  "scene": "s02_town",
+  "file": "s02_openBag.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_openBag",
+  "body": false,
+  "eye": [
+   0.052,
+   1.59,
+   -0.222
+  ],
+  "look": [
+   0.0,
+   1.182,
+   -0.491
+  ],
+  "eyePortrait": [
+   0.035,
+   2.266,
+   -0.247
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "rucksack",
+   "hinge",
+   "lifted_strap"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/stitch": {
+  "kind": "stitch",
+  "scene": "s02_town",
+  "file": "s02_stitch.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_stitch",
+  "body": false,
+  "eye": [
+   -0.052,
+   1.502,
+   -0.239
+  ],
+  "look": [
+   0.0,
+   1.218,
+   -0.462
+  ],
+  "eyePortrait": [
+   -0.133,
+   2.019,
+   -0.317
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "rucksack",
+   "hinge",
+   "lifted_strap"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/thread": {
+  "kind": "thread",
+  "scene": "s02_town",
+  "file": "s02_thread.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_thread",
+  "body": false,
+  "eye": [
+   -0.041,
+   1.651,
+   -0.253
+  ],
+  "look": [
+   0.005,
+   1.24,
+   -0.394
+  ],
+  "eyePortrait": [
+   -0.119,
+   1.904,
+   -0.301
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "rucksack",
+   "hinge",
+   "lifted_strap"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/net": {
+  "kind": "net",
+  "scene": "s02_town",
+  "file": "s02_net.glb",
+  "actor": "fisherman",
+  "rig": "Male_Adult_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_net",
+  "body": false,
+  "eye": [
+   0.071,
+   1.529,
+   -0.268
+  ],
+  "look": [
+   0.0,
+   1.137,
+   -0.489
+  ],
+  "eyePortrait": [
+   0.176,
+   2.225,
+   -0.239
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "coal_net",
+   "seat",
+   "line"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/weave": {
+  "kind": "weave",
+  "scene": "s02_town",
+  "file": "s02_weave.glb",
+  "actor": "fisherman",
+  "rig": "Male_Adult_03_rig",
+  "seconds": 2.85,
+  "clip": "hands_town_weave",
+  "body": false,
+  "eye": [
+   -0.285,
+   1.649,
+   -0.516
+  ],
+  "look": [
+   0.012,
+   1.149,
+   -0.519
+  ],
+  "eyePortrait": [
+   -0.899,
+   1.811,
+   -0.526
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "coal_net",
+   "seat",
+   "shuttle",
+   "repair0",
+   "repair1",
+   "repair2",
+   "line"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "partnerTake": "brace",
+  "clearRadius": 1.75
+ },
+ "s02_town/brace": {
+  "kind": "brace",
+  "scene": "s02_town",
+  "file": "s02_brace.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.85,
+  "clip": "hands_town_brace",
+  "body": false,
+  "eye": [
+   -0.3,
+   1.506,
+   -0.33
+  ],
+  "look": [
+   0.0,
+   1.086,
+   -0.54
+  ],
+  "eyePortrait": [
+   -0.456,
+   2.073,
+   -0.2733
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/knot": {
+  "kind": "knot",
+  "scene": "s02_town",
+  "file": "s02_knot.glb",
+  "actor": "fisherman",
+  "rig": "Male_Adult_03_rig",
+  "seconds": 2.46,
+  "clip": "hands_town_knot",
+  "body": false,
+  "eye": [
+   0.503,
+   1.544,
+   -0.685
+  ],
+  "look": [
+   0.014,
+   1.392,
+   -0.206
+  ],
+  "eyePortrait": [
+   0.511,
+   1.53,
+   -1.067
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "coal_net",
+   "seat",
+   "held",
+   "pulled",
+   "teeth",
+   "splice",
+   "knot0"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s02_town/loose": {
+  "kind": "loose",
+  "scene": "s02_town",
+  "file": "s02_loose.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_town_loose",
+  "body": false,
+  "eye": [
+   0.036,
+   1.379,
+   -0.812
+  ],
+  "look": [
+   0.0,
+   1.22,
+   -0.445
+  ],
+  "eyePortrait": [
+   0.038,
+   1.615,
+   -1.206
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "loose",
+   "loose.001",
+   "slip"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s02_town/triple": {
+  "kind": "triple",
+  "scene": "s02_town",
+  "file": "s02_triple.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.61,
+  "clip": "hands_town_triple",
+  "body": false,
+  "eye": [
+   0.503,
+   1.544,
+   -0.685
+  ],
+  "look": [
+   0.014,
+   1.392,
+   -0.206
+  ],
+  "eyePortrait": [
+   0.511,
+   1.53,
+   -1.067
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "held",
+   "pulled",
+   "teeth",
+   "knot0",
+   "knot1",
+   "knot2"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s03_workbench/compare": {
+  "kind": "compare",
+  "scene": "s03_workbench",
+  "file": "s03_compare.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 4.23,
+  "clip": "hands_bench_compare",
+  "body": false,
+  "eye": [
+   -0.029,
+   1.654,
+   -0.267
+  ],
+  "look": [
+   0.0,
+   1.096,
+   -0.504
+  ],
+  "eyePortrait": [
+   -0.032,
+   2.1,
+   -0.28
+  ],
+  "papers": {
+   "date_rota0": {
+    "workbench": "rota",
+    "day": 4
+   },
+   "date_rota1": {
+    "workbench": "rota",
+    "day": 5
+   },
+   "date_rota2": {
+    "workbench": "rota",
+    "day": 6
+   },
+   "date_rota3": {
+    "workbench": "rota",
+    "day": 7
+   },
+   "date_rota4": {
+    "workbench": "rota",
+    "day": 8
+   },
+   "date_rota5": {
+    "workbench": "rota",
+    "day": 9
+   },
+   "date_rota6": {
+    "workbench": "rota",
+    "day": 10
+   },
+   "date_rota7": {
+    "workbench": "rota",
+    "day": 11
+   },
+   "date_rota8": {
+    "workbench": "rota",
+    "day": 12
+   },
+   "date_pay0": {
+    "workbench": "settlement",
+    "day": 4
+   },
+   "date_pay1": {
+    "workbench": "settlement",
+    "day": 5
+   },
+   "date_pay2": {
+    "workbench": "settlement",
+    "day": 6
+   },
+   "date_pay3": {
+    "workbench": "settlement",
+    "day": 7
+   },
+   "date_pay4": {
+    "workbench": "settlement",
+    "day": 8
+   },
+   "date_pay5": {
+    "workbench": "settlement",
+    "day": 9
+   },
+   "date_pay6": {
+    "workbench": "settlement",
+    "day": 10
+   },
+   "date_pay7": {
+    "workbench": "settlement",
+    "day": 11
+   },
+   "date_pay8": {
+    "workbench": "settlement",
+    "day": 12
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "binding",
+   "felt",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "rota0",
+   "rota1",
+   "rota2",
+   "rota3",
+   "rota4",
+   "rota5",
+   "rota6",
+   "rota7",
+   "rota8",
+   "pay0",
+   "pay1",
+   "pay2",
+   "pay3",
+   "pay4",
+   "pay5",
+   "pay6",
+   "pay7",
+   "pay8"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s03_workbench/meterUp": {
+  "kind": "meterUp",
+  "scene": "s03_workbench",
+  "file": "s03_meterUp.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.72,
+  "clip": "hands_bench_meterUp",
+  "body": false,
+  "eye": [
+   -0.096,
+   1.461,
+   -0.168
+  ],
+  "look": [
+   0.018,
+   1.198,
+   -0.518
+  ],
+  "eyePortrait": [
+   -0.126,
+   2.012,
+   -0.214
+  ],
+  "papers": {
+   "volts": {
+    "workbench": "volts"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "plinth",
+   "support",
+   "support.001",
+   "frame",
+   "bezel",
+   "volts",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "terminal",
+   "contact",
+   "contact.001",
+   "terminal.001",
+   "contact.002",
+   "contact.003",
+   "switch",
+   "pointer"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s03_workbench/radio": {
+  "kind": "radio",
+  "scene": "s03_workbench",
+  "file": "s03_radio.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 3.23,
+  "clip": "hands_bench_radio",
+  "body": false,
+  "eye": [
+   0.137,
+   1.395,
+   -0.939
+  ],
+  "look": [
+   0.0,
+   1.201,
+   -0.555
+  ],
+  "eyePortrait": [
+   0.2,
+   1.451,
+   -1.413
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "wireless",
+   "tuner",
+   "ticket"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "hideActor": true
+ },
+ "s03_workbench/meterDown": {
+  "kind": "meterDown",
+  "scene": "s03_workbench",
+  "file": "s03_meterDown.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.03,
+  "clip": "hands_bench_meterDown",
+  "body": false,
+  "eye": [
+   -0.099,
+   1.439,
+   -0.242
+  ],
+  "look": [
+   -0.034,
+   1.206,
+   -0.519
+  ],
+  "eyePortrait": [
+   -0.134,
+   1.626,
+   0.063
+  ],
+  "papers": {
+   "volts": {
+    "workbench": "volts"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "plinth",
+   "support",
+   "support.001",
+   "frame",
+   "bezel",
+   "volts",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "terminal",
+   "contact",
+   "contact.001",
+   "terminal.001",
+   "contact.002",
+   "contact.003",
+   "switch",
+   "pointer"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "hideActor": true
+ },
+ "s03_workbench/ledger": {
+  "kind": "ledger",
+  "scene": "s03_workbench",
+  "file": "s03_ledger.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.47,
+  "clip": "hands_bench_ledger",
+  "body": false,
+  "eye": [
+   0.039,
+   1.512,
+   -0.967
+  ],
+  "look": [
+   0.0,
+   1.15,
+   -0.519
+  ],
+  "eyePortrait": [
+   0.135,
+   1.886,
+   -1.253
+  ],
+  "papers": {
+   "bookplate": {
+    "label": "TIME BOOK",
+    "fg": "#e4c990",
+    "bg": "#422821",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "book"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s03_workbench/screw": {
+  "kind": "screw",
+  "scene": "s03_workbench",
+  "file": "s03_screw.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.67,
+  "clip": "hands_bench_screw",
+  "body": false,
+  "eye": [
+   -0.21,
+   1.387,
+   -0.864
+  ],
+  "look": [
+   0.012,
+   1.215,
+   -0.541
+  ],
+  "eyePortrait": [
+   -0.289,
+   1.562,
+   -1.173
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "work_box",
+   "hinge_plate",
+   "screw",
+   "driver",
+   "slot",
+   "slot.001",
+   "slot.002",
+   "slot.003",
+   "slot.004",
+   "disk",
+   "disk.001"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s03_workbench/estimates": {
+  "kind": "estimates",
+  "scene": "s03_workbench",
+  "file": "s03_estimates.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_bench_estimates",
+  "body": false,
+  "eye": [
+   0.046,
+   1.282,
+   0.003
+  ],
+  "look": [
+   0.0,
+   1.253,
+   -0.531
+  ],
+  "eyePortrait": [
+   0.015,
+   1.288,
+   0.64
+  ],
+  "papers": {
+   "quote0": {
+    "workbench": "estimate",
+    "number": 1
+   },
+   "quote1": {
+    "workbench": "estimate",
+    "number": 2
+   },
+   "quote2": {
+    "workbench": "estimate",
+    "number": 3
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "wainscot",
+   "wainscot.001",
+   "wainscot.002",
+   "wainscot.003",
+   "wainscot.004",
+   "wainscot.005",
+   "wainscot.006",
+   "wainscot.007",
+   "wainscot.008",
+   "frame",
+   "board",
+   "disk",
+   "pinned0",
+   "disk.001",
+   "pinned1",
+   "disk.002",
+   "pinned2"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "hideActor": true
+ },
+ "s03_workbench/hours": {
+  "kind": "hours",
+  "scene": "s03_workbench",
+  "file": "s03_hours.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_bench_hours",
+  "body": false,
+  "eye": [
+   -0.027,
+   1.564,
+   -0.358
+  ],
+  "look": [
+   0.0,
+   1.117,
+   -0.501
+  ],
+  "eyePortrait": [
+   -0.029,
+   2.068,
+   -0.404
+  ],
+  "papers": {
+   "register": {
+    "workbench": "hours"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "binding",
+   "felt",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "boards",
+   "leaves",
+   "register",
+   "clip",
+   "clip.001"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s03_workbench/tide": {
+  "kind": "tide",
+  "scene": "s03_workbench",
+  "file": "s03_tide.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_bench_tide",
+  "body": false,
+  "eye": [
+   -0.034,
+   1.532,
+   -0.319
+  ],
+  "look": [
+   0.012,
+   1.128,
+   -0.492
+  ],
+  "eyePortrait": [
+   -0.029,
+   2.068,
+   -0.404
+  ],
+  "papers": {
+   "schedule": {
+    "workbench": "lock"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "binding",
+   "felt",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "leaves",
+   "schedule",
+   "pencil",
+   "red_rule"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s03_workbench/diagram": {
+  "kind": "diagram",
+  "scene": "s03_workbench",
+  "file": "s03_diagram.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 4.64,
+  "clip": "hands_bench_diagram",
+  "body": false,
+  "eye": [
+   -0.027,
+   1.564,
+   -0.358
+  ],
+  "look": [
+   0.0,
+   1.117,
+   -0.501
+  ],
+  "eyePortrait": [
+   -0.029,
+   2.068,
+   -0.404
+  ],
+  "papers": {
+   "chart": {
+    "workbench": "plan"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "binding",
+   "felt",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "chart",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s03_workbench/keepsake": {
+  "kind": "keepsake",
+  "scene": "s03_workbench",
+  "file": "s03_keepsake.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 3.45,
+  "clip": "hands_bench_keepsake",
+  "body": false,
+  "eye": [
+   -0.007,
+   1.608,
+   -0.395
+  ],
+  "look": [
+   0.018,
+   1.149,
+   -0.494
+  ],
+  "eyePortrait": [
+   -0.007,
+   2.065,
+   -0.424
+  ],
+  "papers": {
+   "message": {
+    "workbench": "gift"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "tray",
+   "lip",
+   "lip.001",
+   "lip.002",
+   "lip.003",
+   "cover",
+   "billet",
+   "potato",
+   "package"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "gift": {
+   "match": "土豆饼",
+   "food": "potato",
+   "parcel": "package"
+  }
+ },
+ "s03_workbench/food": {
+  "kind": "food",
+  "scene": "s03_workbench",
+  "file": "s03_food.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.4,
+  "clip": "hands_bench_food",
+  "body": true,
+  "eye": [
+   0.133,
+   0.185,
+   -0.519
+  ],
+  "look": [
+   0.0,
+   0.035,
+   -0.246
+  ],
+  "eyePortrait": [
+   0.087,
+   0.289,
+   -0.635
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "under_table",
+   "bowl",
+   "supper"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "hideActor": true
+ },
+ "s03_workbench/peek": {
+  "kind": "peek",
+  "scene": "s03_workbench",
+  "file": "s03_peek.glb",
+  "actor": "cat",
+  "rig": "Harbour_shorthair_rig",
+  "seconds": 2.46,
+  "clip": "hands_bench_peek",
+  "body": true,
+  "eye": [
+   0.156,
+   0.172,
+   -0.051
+  ],
+  "look": [
+   -0.063,
+   0.164,
+   0.304
+  ],
+  "eyePortrait": [
+   0.115,
+   0.232,
+   -0.227
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "under_table"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "guest": true,
+  "morphs": {
+   "Grey_tabby": [
+    [
+     0,
+     0.21
+    ],
+    [
+     0.72,
+     0.88
+    ],
+    [
+     1.66,
+     0.19
+    ],
+    [
+     2.46,
+     0.65
+    ]
+   ]
+  }
+ },
+ "s03_workbench/eat": {
+  "kind": "eat",
+  "scene": "s03_workbench",
+  "file": "s03_eat.glb",
+  "actor": "cat",
+  "rig": "Harbour_shorthair_rig",
+  "seconds": 3.24,
+  "clip": "hands_bench_eat",
+  "body": true,
+  "eye": [
+   0.42,
+   0.215,
+   -0.478
+  ],
+  "look": [
+   -0.015,
+   0.099,
+   -0.034
+  ],
+  "eyePortrait": [
+   0.157,
+   0.31,
+   -0.788
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "under_table",
+   "bowl",
+   "supper"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "guest": true,
+  "morphs": {
+   "Grey_tabby": [
+    [
+     0,
+     0.21
+    ],
+    [
+     0.72,
+     0.88
+    ],
+    [
+     1.66,
+     0.19
+    ],
+    [
+     2.46,
+     0.65
+    ]
+   ]
+  }
+ },
+ "s03_workbench/evidence": {
+  "kind": "evidence",
+  "scene": "s03_workbench",
+  "file": "s03_evidence.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 3.47,
+  "clip": "hands_bench_evidence",
+  "body": false,
+  "eye": [
+   -0.28,
+   1.548,
+   -0.219
+  ],
+  "look": [
+   0.022,
+   1.138,
+   -0.535
+  ],
+  "eyePortrait": [
+   -0.445,
+   1.882,
+   -0.199
+  ],
+  "papers": {
+   "proof0": {
+    "workbench": "lock"
+   },
+   "proof1": {
+    "workbench": "hours"
+   },
+   "proof2": {
+    "workbench": "evidence"
+   },
+   "window": {
+    "label": "RATES OFFICE",
+    "fg": "#eedbb5",
+    "bg": "#213c32",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "packet",
+   "staple",
+   "base",
+   "pivot",
+   "lever",
+   "panel",
+   "post",
+   "guide",
+   "panel.001",
+   "post.001",
+   "guide.001",
+   "header",
+   "shutter"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s03_workbench/approved": {
+  "kind": "approved",
+  "scene": "s03_workbench",
+  "file": "s03_approved.glb",
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 7.6,
+  "clip": "hands_bench_approved",
+  "body": false,
+  "eye": [
+   0.091,
+   1.484,
+   -0.922
+  ],
+  "look": [
+   0.012,
+   1.13,
+   -0.507
+  ],
+  "eyePortrait": [
+   0.078,
+   1.949,
+   -1.201
+  ],
+  "papers": {
+   "stub_face0": {
+    "workbench": "delivery",
+    "number": 1
+   },
+   "stub_face1": {
+    "workbench": "delivery",
+    "number": 2
+   },
+   "stub_face2": {
+    "workbench": "delivery",
+    "number": 3
+   },
+   "stub_face3": {
+    "workbench": "delivery",
+    "number": 4
+   },
+   "stub_face4": {
+    "workbench": "delivery",
+    "number": 5
+   },
+   "stub_face5": {
+    "workbench": "delivery",
+    "number": 6
+   },
+   "stub_face6": {
+    "workbench": "delivery",
+    "number": 7
+   },
+   "stub_face7": {
+    "workbench": "delivery",
+    "number": 8
+   },
+   "stub_face8": {
+    "workbench": "delivery",
+    "number": 9
+   },
+   "stub_face9": {
+    "workbench": "delivery",
+    "number": 10
+   },
+   "delivery0": {
+    "workbench": "delivery",
+    "number": 11
+   },
+   "delivery1": {
+    "workbench": "delivery",
+    "number": 12
+   },
+   "delivery2": {
+    "workbench": "delivery",
+    "number": 13
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "binding",
+   "felt",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "stub0",
+   "stub1",
+   "stub2",
+   "stub3",
+   "stub4",
+   "stub5",
+   "stub6",
+   "stub7",
+   "stub8",
+   "stub9",
+   "receipt0",
+   "receipt1",
+   "receipt2"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "guest": true
+ },
+ "s03_workbench/statement": {
+  "kind": "statement",
+  "scene": "s03_workbench",
+  "file": "s03_statement.glb",
+  "actor": "peake",
+  "rig": "Male_Adult_07_rig",
+  "seconds": 3.7,
+  "clip": "hands_bench_statement",
+  "body": false,
+  "eye": [
+   -0.046,
+   1.564,
+   -0.335
+  ],
+  "look": [
+   0.01,
+   1.119,
+   -0.495
+  ],
+  "eyePortrait": [
+   -0.041,
+   2.012,
+   -0.373
+  ],
+  "papers": {
+   "record": {
+    "workbench": "account"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "binding",
+   "felt",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "backing",
+   "stock",
+   "record",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "disk.031",
+   "disk.032",
+   "disk.033",
+   "disk.034",
+   "disk.035",
+   "disk.036",
+   "disk.037",
+   "disk.038",
+   "disk.039",
+   "disk.040",
+   "disk.041",
+   "disk.042",
+   "disk.043",
+   "disk.044",
+   "disk.045",
+   "disk.046",
+   "disk.047",
+   "disk.048",
+   "disk.049",
+   "disk.050",
+   "disk.051",
+   "disk.052",
+   "disk.053",
+   "disk.054",
+   "disk.055",
+   "disk.056",
+   "disk.057",
+   "disk.058",
+   "disk.059",
+   "disk.060",
+   "disk.061",
+   "disk.062",
+   "disk.063",
+   "disk.064",
+   "disk.065",
+   "disk.066",
+   "disk.067",
+   "disk.068",
+   "disk.069",
+   "disk.070",
+   "disk.071",
+   "disk.072",
+   "disk.073",
+   "disk.074",
+   "disk.075",
+   "disk.076",
+   "disk.077",
+   "disk.078",
+   "disk.079",
+   "disk.080",
+   "disk.081",
+   "disk.082",
+   "disk.083",
+   "disk.084",
+   "disk.085",
+   "disk.086",
+   "disk.087",
+   "disk.088",
+   "disk.089",
+   "disk.090",
+   "disk.091",
+   "disk.092",
+   "disk.093",
+   "disk.094",
+   "disk.095",
+   "disk.096",
+   "disk.097",
+   "disk.098",
+   "disk.099",
+   "disk.100",
+   "disk.101",
+   "disk.102",
+   "disk.103",
+   "disk.104",
+   "disk.105",
+   "disk.106",
+   "disk.107",
+   "disk.108",
+   "disk.109",
+   "disk.110",
+   "disk.111",
+   "disk.112",
+   "disk.113",
+   "disk.114",
+   "disk.115",
+   "disk.116",
+   "disk.117",
+   "disk.118",
+   "disk.119",
+   "disk.120",
+   "disk.121",
+   "disk.122",
+   "disk.123",
+   "disk.124",
+   "disk.125",
+   "disk.126",
+   "disk.127",
+   "disk.128",
+   "disk.129",
+   "disk.130",
+   "disk.131",
+   "disk.132",
+   "disk.133",
+   "disk.134",
+   "disk.135",
+   "disk.136",
+   "disk.137",
+   "disk.138",
+   "disk.139",
+   "disk.140",
+   "disk.141",
+   "disk.142",
+   "disk.143",
+   "disk.144",
+   "disk.145",
+   "disk.146",
+   "disk.147",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s03_workbench/signature": {
+  "kind": "signature",
+  "scene": "s03_workbench",
+  "file": "s03_signature.glb",
+  "actor": "peake",
+  "rig": "Male_Adult_07_rig",
+  "seconds": 2.84,
+  "clip": "hands_bench_signature",
+  "body": false,
+  "eye": [
+   -0.014,
+   1.494,
+   -0.259
+  ],
+  "look": [
+   0.021,
+   1.111,
+   -0.459
+  ],
+  "eyePortrait": [
+   -0.041,
+   2.012,
+   -0.373
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "binding",
+   "felt",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "backing",
+   "stock",
+   "empty",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "disk.031",
+   "disk.032",
+   "disk.033",
+   "disk.034",
+   "disk.035",
+   "disk.036",
+   "disk.037",
+   "disk.038",
+   "disk.039",
+   "disk.040",
+   "disk.041",
+   "disk.042",
+   "disk.043",
+   "disk.044",
+   "disk.045",
+   "disk.046",
+   "disk.047",
+   "disk.048",
+   "disk.049",
+   "disk.050",
+   "disk.051",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s07_station/packets": {
+  "kind": "packets",
+  "scene": "s07_station",
+  "file": "s07_packets.glb",
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 2.46,
+  "clip": "hands_hearing_packets",
+  "body": false,
+  "eye": [
+   -0.046,
+   1.557,
+   -1.048
+  ],
+  "look": [
+   -0.006,
+   1.163,
+   -0.431
+  ],
+  "eyePortrait": [
+   -0.04,
+   1.803,
+   -1.686
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Pay packets",
+   "Packet",
+   "Battery foot",
+   "Iron strap",
+   "Iron strap.001"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   2.46
+  ]
+ },
+ "s07_station/signal": {
+  "kind": "signal",
+  "scene": "s07_station",
+  "file": "s07_signal.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 0.9,
+  "clip": "hands_hearing_signal",
+  "body": false,
+  "eye": [
+   -0.31,
+   1.428,
+   -0.208
+  ],
+  "look": [
+   0.043,
+   1.239,
+   -0.447
+  ],
+  "eyePortrait": [
+   -0.4936,
+   1.6832,
+   -0.1435
+  ],
+  "papers": {
+   "Cell_plate": {
+    "label": "CELL  12",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Cell",
+   "Cell_plate",
+   "Contact"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   0.89
+  ]
+ },
+ "s07_station/phoneRight": {
+  "kind": "phoneRight",
+  "scene": "s07_station",
+  "file": "s07_phoneRight.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.89,
+  "clip": "hands_hearing_phoneRight",
+  "body": false,
+  "eye": [
+   -0.635,
+   1.519,
+   -0.622
+  ],
+  "look": [
+   -0.046,
+   1.336,
+   -0.51
+  ],
+  "eyePortrait": [
+   -1.233,
+   1.751,
+   -0.644
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Receiver",
+   "Stand",
+   "Flex",
+   "Flex.001",
+   "Flex.002",
+   "Flex.003",
+   "Flex.004",
+   "Flex.005",
+   "Flex.006"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   2.89
+  ],
+  "peer": "receiveRight"
+ },
+ "s07_station/phoneLeft": {
+  "kind": "phoneLeft",
+  "scene": "s07_station",
+  "file": "s07_phoneLeft.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.89,
+  "clip": "hands_hearing_phoneLeft",
+  "body": false,
+  "eye": [
+   -0.635,
+   1.519,
+   -0.622
+  ],
+  "look": [
+   0.021,
+   1.34,
+   -0.51
+  ],
+  "eyePortrait": [
+   -1.233,
+   1.751,
+   -0.644
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Receiver",
+   "Stand",
+   "Flex",
+   "Flex.001",
+   "Flex.002",
+   "Flex.003",
+   "Flex.004",
+   "Flex.005",
+   "Flex.006"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   2.89
+  ],
+  "peer": "receive"
+ },
+ "s07_station/phone": {
+  "kind": "phone",
+  "scene": "s07_station",
+  "file": "s07_phone.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.89,
+  "clip": "hands_hearing_phone",
+  "body": false,
+  "eye": [
+   -0.635,
+   1.519,
+   -0.622
+  ],
+  "look": [
+   0.021,
+   1.34,
+   -0.51
+  ],
+  "eyePortrait": [
+   -1.233,
+   1.751,
+   -0.644
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Receiver",
+   "Stand",
+   "Flex",
+   "Flex.001",
+   "Flex.002",
+   "Flex.003",
+   "Flex.004",
+   "Flex.005",
+   "Flex.006"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   2.89
+  ],
+  "peer": "receive"
+ },
+ "s07_station/receive": {
+  "kind": "receive",
+  "scene": "s07_station",
+  "file": "s07_receive.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.89,
+  "clip": "hands_hearing_receive",
+  "body": false,
+  "eye": [
+   0.68,
+   1.546,
+   -0.522
+  ],
+  "look": [
+   0.021,
+   1.287,
+   -0.51
+  ],
+  "eyePortrait": [
+   1.0227,
+   1.8957,
+   -0.5252
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s07_station/receiveRight": {
+  "kind": "receiveRight",
+  "scene": "s07_station",
+  "file": "s07_receiveRight.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.89,
+  "clip": "hands_hearing_receiveRight",
+  "body": false,
+  "eye": [
+   0.68,
+   1.546,
+   -0.522
+  ],
+  "look": [
+   0.021,
+   1.287,
+   -0.51
+  ],
+  "eyePortrait": [
+   1.0227,
+   1.8957,
+   -0.5252
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s07_station/stopPen": {
+  "kind": "stopPen",
+  "scene": "s07_station",
+  "file": "s07_stopPen.glb",
+  "actor": "dan",
+  "rig": "Delivery_Male_01_rig",
+  "seconds": 1.65,
+  "clip": "hands_hearing_stopPen",
+  "body": false,
+  "eye": [
+   -0.123,
+   1.524,
+   -0.171
+  ],
+  "look": [
+   0.048,
+   1.178,
+   -0.466
+  ],
+  "eyePortrait": [
+   -0.112,
+   2.12,
+   -0.171
+  ],
+  "papers": {
+   "Entry": {
+    "print": "stopPen"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Blotter",
+   "Stock",
+   "Entry",
+   "Ink",
+   "disk",
+   "disk.001",
+   "pen"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   1.65
+  ],
+  "peer": "checkNib",
+  "peerPose": [
+   0.401,
+   0,
+   0,
+   0
+  ]
+ },
+ "s07_station/checkNib": {
+  "kind": "checkNib",
+  "scene": "s07_station",
+  "file": "s07_checkNib.glb",
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 1.65,
+  "clip": "hands_hearing_checkNib",
+  "body": false,
+  "eye": [
+   -0.588,
+   1.441,
+   -0.491
+  ],
+  "look": [
+   -0.261,
+   1.191,
+   -0.49
+  ],
+  "eyePortrait": [
+   -0.758,
+   1.7785,
+   -0.4913
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s07_station/resumePen": {
+  "kind": "resumePen",
+  "scene": "s07_station",
+  "file": "s07_resumePen.glb",
+  "actor": "dan",
+  "rig": "Delivery_Male_01_rig",
+  "seconds": 1.51,
+  "clip": "hands_hearing_resumePen",
+  "body": false,
+  "eye": [
+   -0.123,
+   1.524,
+   -0.171
+  ],
+  "look": [
+   0.048,
+   1.178,
+   -0.466
+  ],
+  "eyePortrait": [
+   -0.112,
+   2.12,
+   -0.171
+  ],
+  "papers": {
+   "Entry": {
+    "print": "stopPen"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Blotter",
+   "Stock",
+   "Entry",
+   "Ink",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "pen"
+  ],
+  "keepPose": true,
+  "span": [
+   4.09,
+   5.6
+  ],
+  "peer": "freeNib",
+  "peerPose": [
+   0.401,
+   0,
+   0,
+   0
+  ]
+ },
+ "s07_station/freeNib": {
+  "kind": "freeNib",
+  "scene": "s07_station",
+  "file": "s07_freeNib.glb",
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 1.51,
+  "clip": "hands_hearing_freeNib",
+  "body": false,
+  "eye": [
+   -0.588,
+   1.441,
+   -0.491
+  ],
+  "look": [
+   -0.261,
+   1.191,
+   -0.49
+  ],
+  "eyePortrait": [
+   -0.758,
+   1.7785,
+   -0.4913
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s07_station/statement": {
+  "kind": "statement",
+  "scene": "s07_station",
+  "file": "s07_statement.glb",
+  "actor": "peake",
+  "rig": "Male_Adult_07_rig",
+  "seconds": 2.28,
+  "clip": "hands_hearing_statement",
+  "body": false,
+  "eye": [
+   -0.08,
+   1.568,
+   -0.263
+  ],
+  "look": [
+   0.008,
+   1.11,
+   -0.47
+  ],
+  "eyePortrait": [
+   -0.08,
+   2.161,
+   -0.26
+  ],
+  "papers": {
+   "Testimony": {
+    "print": "hearingSheet"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Pad",
+   "Ink",
+   "disk",
+   "disk.001",
+   "Signed_leaf",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "disk.031",
+   "disk.032",
+   "disk.033",
+   "disk.034",
+   "disk.035",
+   "disk.036",
+   "disk.037",
+   "disk.038",
+   "disk.039",
+   "disk.040",
+   "disk.041",
+   "disk.042",
+   "disk.043",
+   "disk.044",
+   "disk.045",
+   "disk.046",
+   "disk.047",
+   "disk.048",
+   "disk.049",
+   "disk.050",
+   "disk.051",
+   "disk.052",
+   "disk.053",
+   "disk.054",
+   "disk.055",
+   "disk.056",
+   "disk.057",
+   "disk.058",
+   "disk.059",
+   "disk.060",
+   "disk.061",
+   "disk.062",
+   "disk.063",
+   "disk.064",
+   "disk.065",
+   "disk.066",
+   "disk.067",
+   "disk.068",
+   "disk.069",
+   "disk.070",
+   "disk.071",
+   "disk.072",
+   "disk.073",
+   "disk.074",
+   "disk.075",
+   "disk.076",
+   "disk.077",
+   "disk.078",
+   "disk.079",
+   "disk.080",
+   "disk.081",
+   "disk.082",
+   "disk.083",
+   "disk.084",
+   "disk.085",
+   "disk.086",
+   "disk.087",
+   "disk.088",
+   "disk.089",
+   "disk.090",
+   "disk.091",
+   "disk.092",
+   "disk.093",
+   "disk.094",
+   "disk.095",
+   "disk.096",
+   "disk.097",
+   "disk.098",
+   "disk.099",
+   "disk.100",
+   "disk.101",
+   "disk.102",
+   "disk.103",
+   "disk.104",
+   "disk.105",
+   "disk.106",
+   "disk.107",
+   "disk.108",
+   "disk.109",
+   "disk.110",
+   "disk.111",
+   "disk.112",
+   "disk.113",
+   "disk.114",
+   "disk.115",
+   "disk.116",
+   "disk.117",
+   "disk.118",
+   "disk.119",
+   "disk.120",
+   "disk.121",
+   "disk.122",
+   "disk.123",
+   "disk.124",
+   "disk.125",
+   "disk.126",
+   "disk.127",
+   "disk.128",
+   "disk.129",
+   "disk.130",
+   "disk.131",
+   "disk.132",
+   "disk.133",
+   "disk.134",
+   "disk.135",
+   "disk.136",
+   "disk.137",
+   "disk.138",
+   "disk.139",
+   "disk.140",
+   "disk.141",
+   "disk.142",
+   "disk.143",
+   "disk.144",
+   "disk.145",
+   "pen"
+  ],
+  "keepPose": true,
+  "span": [
+   3.12,
+   5.4
+  ]
+ },
+ "s07_station/evidence": {
+  "kind": "evidence",
+  "scene": "s07_station",
+  "file": "s07_evidence.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.32,
+  "clip": "hands_hearing_evidence",
+  "body": false,
+  "eye": [
+   -0.063,
+   1.719,
+   -0.294
+  ],
+  "look": [
+   0.012,
+   1.169,
+   -0.546
+  ],
+  "eyePortrait": [
+   -0.064,
+   2.358,
+   -0.285
+  ],
+  "papers": {
+   "Testimony": {
+    "print": "hearingSheet"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Deposition",
+   "pen"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   2.32
+  ]
+ },
+ "s07_station/ledger": {
+  "kind": "ledger",
+  "scene": "s07_station",
+  "file": "s07_ledger.glb",
+  "actor": "carver",
+  "rig": "Gardener_Male_01_rig",
+  "seconds": 2.27,
+  "clip": "hands_hearing_ledger",
+  "body": false,
+  "eye": [
+   0.006,
+   1.876,
+   -0.391
+  ],
+  "look": [
+   0.006,
+   1.181,
+   -0.434
+  ],
+  "eyePortrait": [
+   0.006,
+   2.745,
+   -0.366
+  ],
+  "papers": {
+   "Freight": {
+    "label": "FREIGHT",
+    "fg": "#f9d999",
+    "bg": "#341d11",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Ledger"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   2.27
+  ],
+  "more": [
+   "drawPen"
+  ]
+ },
+ "s07_station/drawPen": {
+  "kind": "drawPen",
+  "scene": "s07_station",
+  "file": "s07_drawPen.glb",
+  "actor": "lawson",
+  "rig": "Male_Adult_02_rig",
+  "seconds": 1.41,
+  "clip": "hands_hearing_drawPen",
+  "body": true,
+  "eye": [
+   -0.259,
+   1.361,
+   -0.72
+  ],
+  "look": [
+   0.092,
+   1.204,
+   -0.259
+  ],
+  "eyePortrait": [
+   -0.393,
+   1.479,
+   -0.94
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "pen"
+  ],
+  "keepPose": true,
+  "span": [
+   4.34,
+   5.75
+  ]
+ },
+ "s07_station/receipt": {
+  "kind": "receipt",
+  "scene": "s07_station",
+  "file": "s07_receipt.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.59,
+  "clip": "hands_hearing_receipt",
+  "body": false,
+  "eye": [
+   -0.068,
+   1.783,
+   -0.426
+  ],
+  "look": [
+   -0.035,
+   1.115,
+   -0.544
+  ],
+  "eyePortrait": [
+   -0.038,
+   2.53,
+   -0.418
+  ],
+  "papers": {
+   "Blank": {
+    "print": "receipt"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Pay packets",
+   "Ink",
+   "disk",
+   "disk.001",
+   "pen",
+   "Slip"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   2.59
+  ]
+ },
+ "s07_station/lace": {
+  "kind": "lace",
+  "scene": "s07_station",
+  "file": "s07_lace.glb",
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 2.64,
+  "clip": "hands_hearing_lace",
+  "body": false,
+  "eye": [
+   0.012,
+   1.367,
+   -0.865
+  ],
+  "look": [
+   0.0,
+   1.271,
+   -0.434
+  ],
+  "eyePortrait": [
+   0.021,
+   1.388,
+   -1.326
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Old pay bag",
+   "Loose tie",
+   "Loose tie.001"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   2.64
+  ]
+ },
+ "s07_station/flip": {
+  "kind": "flip",
+  "scene": "s07_station",
+  "file": "s07_flip.glb",
+  "actor": "postman",
+  "rig": "Pilot_Male_01_rig",
+  "seconds": 1.48,
+  "clip": "hands_hearing_flip",
+  "body": false,
+  "eye": [
+   -0.238,
+   1.544,
+   -0.132
+  ],
+  "look": [
+   -0.016,
+   1.226,
+   -0.5
+  ],
+  "eyePortrait": [
+   -0.32,
+   2.19,
+   -0.13
+  ],
+  "papers": {
+   "Street": {
+    "label": "OLD  STREET",
+    "fg": "#f9d999",
+    "bg": "#341d11",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Amplifier",
+   "Plate",
+   "Street",
+   "Horn",
+   "Switch",
+   "Vent",
+   "Vent.001",
+   "Vent.002",
+   "Vent.003",
+   "Vent.004",
+   "Vent.005",
+   "Vent.006",
+   "disk",
+   "disk.001"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   1.48
+  ],
+  "more": [
+   "turnBags"
+  ]
+ },
+ "s07_station/turnBags": {
+  "kind": "turnBags",
+  "scene": "s07_station",
+  "file": "s07_turnBags.glb",
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 4.2,
+  "clip": "hands_hearing_turnBags",
+  "body": false,
+  "eye": [
+   0.016,
+   1.756,
+   -1.101
+  ],
+  "look": [
+   0.014,
+   1.138,
+   -0.418
+  ],
+  "eyePortrait": [
+   0.012,
+   2.498,
+   -2.25
+  ],
+  "papers": {
+   "Tag0": {
+    "label": "No.  25",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   },
+   "Tag1": {
+    "label": "No.  26",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   },
+   "Tag2": {
+    "label": "No.  27",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Pay",
+   "Pay.001",
+   "Pay.002"
+  ],
+  "keepPose": true,
+  "span": [
+   2.8,
+   7
+  ]
+ },
+ "s07_station/keys": {
+  "kind": "keys",
+  "scene": "s07_station",
+  "file": "s07_keys.glb",
+  "actor": "postman",
+  "rig": "Pilot_Male_01_rig",
+  "seconds": 2.12,
+  "clip": "hands_hearing_keys",
+  "body": false,
+  "eye": [
+   -0.217,
+   1.538,
+   -0.151
+  ],
+  "look": [
+   0.032,
+   1.215,
+   -0.456
+  ],
+  "eyePortrait": [
+   -0.252,
+   1.978,
+   -0.167
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Ring",
+   "Key",
+   "Key.001",
+   "Key.002"
+  ],
+  "keepPose": true,
+  "span": [
+   0.7,
+   2.82
+  ],
+  "more": [
+   "cash"
+  ]
+ },
+ "s07_station/cash": {
+  "kind": "cash",
+  "scene": "s07_station",
+  "file": "s07_cash.glb",
+  "actor": "dan",
+  "rig": "Delivery_Male_01_rig",
+  "seconds": 2.62,
+  "clip": "hands_hearing_cash",
+  "body": false,
+  "eye": [
+   -0.107,
+   1.534,
+   -0.898
+  ],
+  "look": [
+   0.024,
+   1.115,
+   -0.45
+  ],
+  "eyePortrait": [
+   -0.092,
+   2.028,
+   -1.657
+  ],
+  "papers": {
+   "Counterfoil": {
+    "print": "receipt"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Counterfoil",
+   "Coin",
+   "Coin.001",
+   "Coin.002",
+   "Change"
+  ],
+  "keepPose": true,
+  "span": [
+   5.38,
+   8
+  ]
+ },
+ "s07_station/vote": {
+  "kind": "vote",
+  "scene": "s07_station",
+  "file": "s07_vote.glb",
+  "actor": "dan",
+  "rig": "Delivery_Male_01_rig",
+  "seconds": 3,
+  "clip": "hands_hearing_vote",
+  "body": false,
+  "eye": [
+   0.022,
+   1.896,
+   0.014
+  ],
+  "look": [
+   0.0,
+   1.151,
+   -0.531
+  ],
+  "eyePortrait": [
+   0.04,
+   2.936,
+   0.386
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Pan",
+   "Ring",
+   "Check_01",
+   "Check_02",
+   "Check_03",
+   "Check_04",
+   "Check_05",
+   "Check_06",
+   "Check_07",
+   "Check_08",
+   "Check_09",
+   "Check_10",
+   "Check_11",
+   "Check_12",
+   "Check_13",
+   "Check_14",
+   "Check_15",
+   "Check_16",
+   "Check_17",
+   "Check_18",
+   "Check_19",
+   "Check_20",
+   "Check_21",
+   "Check_22",
+   "Check_23",
+   "Check_24",
+   "Check_25",
+   "Check_26",
+   "Check_27"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   3
+  ],
+  "hideActor": true
+ },
+ "s07_station/sealCase": {
+  "kind": "sealCase",
+  "scene": "s07_station",
+  "file": "s07_sealCase.glb",
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 1.69,
+  "clip": "hands_hearing_sealCase",
+  "body": false,
+  "eye": [
+   -0.107,
+   1.593,
+   -0.311
+  ],
+  "look": [
+   0.012,
+   1.116,
+   -0.461
+  ],
+  "eyePortrait": [
+   -0.1,
+   2.178,
+   -0.299
+  ],
+  "papers": {
+   "Entry": {
+    "print": "hearingCount"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Blotter",
+   "Stock",
+   "Entry",
+   "Ink",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "pen"
+  ],
+  "keepPose": true,
+  "span": [
+   0,
+   1.69
+  ],
+  "more": [
+   "pledge",
+   "stamp"
+  ]
+ },
+ "s07_station/pledge": {
+  "kind": "pledge",
+  "scene": "s07_station",
+  "file": "s07_pledge.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 1.81,
+  "clip": "hands_hearing_pledge",
+  "body": false,
+  "eye": [
+   0.038,
+   1.58,
+   -0.33
+  ],
+  "look": [
+   0.012,
+   1.116,
+   -0.461
+  ],
+  "eyePortrait": [
+   0.04,
+   2.1,
+   -0.326
+  ],
+  "papers": {
+   "Entry": {
+    "print": "hearingBond"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Blotter",
+   "Stock",
+   "Entry",
+   "Ink",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "pen"
+  ],
+  "keepPose": true,
+  "span": [
+   1.69,
+   3.5
+  ]
+ },
+ "s07_station/stamp": {
+  "kind": "stamp",
+  "scene": "s07_station",
+  "file": "s07_stamp.glb",
+  "actor": "postman",
+  "rig": "Pilot_Male_01_rig",
+  "seconds": 2.5,
+  "clip": "hands_hearing_stamp",
+  "body": false,
+  "eye": [
+   -0.071,
+   1.707,
+   -0.334
+  ],
+  "look": [
+   -0.009,
+   1.172,
+   -0.471
+  ],
+  "eyePortrait": [
+   -0.068,
+   2.337,
+   -0.295
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Open case",
+   "Old seal"
+  ],
+  "keepPose": true,
+  "span": [
+   3.5,
+   6
+  ]
+ },
+ "s07_station/vale": {
+  "kind": "vale",
+  "scene": "s07_station",
+  "file": "s07_vale.glb",
+  "actor": "victor",
+  "rig": "Business_Male_02_rig",
+  "seconds": 3.82,
+  "clip": "hands_hearing_vale",
+  "body": true,
+  "eye": [
+   -0.1,
+   1.688,
+   -0.33
+  ],
+  "look": [
+   0.008,
+   1.227,
+   -0.525
+  ],
+  "eyePortrait": [
+   -0.097,
+   2.239,
+   -0.348
+  ],
+  "papers": {
+   "OldSlip": {
+    "print": "receipt"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Folded file",
+   "OldSlip",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "pen"
+  ],
+  "keepPose": true,
+  "span": [
+   2.08,
+   5.9
+  ],
+  "peer": "holdSlip"
+ },
+ "s07_station/holdSlip": {
+  "kind": "holdSlip",
+  "scene": "s07_station",
+  "file": "s07_holdSlip.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 3.82,
+  "clip": "hands_hearing_holdSlip",
+  "body": true,
+  "eye": [
+   0.361,
+   1.505,
+   -0.432
+  ],
+  "look": [
+   0.061,
+   1.2,
+   -0.432
+  ],
+  "eyePortrait": [
+   0.517,
+   1.9168,
+   -0.432
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75
+ },
+ "s04_fix/stain": {
+  "kind": "stain",
+  "scene": "s04_fix",
+  "file": "s04_stain.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.19,
+  "clip": "hands_quay_stain",
+  "body": false,
+  "eye": [
+   -0.074,
+   1.538,
+   -0.376
+  ],
+  "look": [
+   -0.017,
+   1.115,
+   -0.453
+  ],
+  "eyePortrait": [
+   -0.009,
+   2.208,
+   -0.418
+  ],
+  "papers": {
+   "Pump": {
+    "label": "PUMP",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   },
+   "Bell": {
+    "label": "BELL",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Case"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s04_fix/wires": {
+  "kind": "wires",
+  "scene": "s04_fix",
+  "file": "s04_wires.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.18,
+  "clip": "hands_quay_wires",
+  "body": false,
+  "eye": [
+   -0.04,
+   1.506,
+   -0.36
+  ],
+  "look": [
+   0.012,
+   1.122,
+   -0.486
+  ],
+  "eyePortrait": [
+   -0.036,
+   2.073,
+   -0.41
+  ],
+  "papers": {
+   "Pump": {
+    "label": "PUMP",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   },
+   "Bell": {
+    "label": "BELL",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Case"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s04_fix/separate": {
+  "kind": "separate",
+  "scene": "s04_fix",
+  "file": "s04_separate.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.36,
+  "clip": "hands_quay_separate",
+  "body": false,
+  "eye": [
+   0.016,
+   1.808,
+   -0.605
+  ],
+  "look": [
+   0.0,
+   1.161,
+   -0.522
+  ],
+  "eyePortrait": [
+   0.008,
+   2.321,
+   -0.592
+  ],
+  "papers": {
+   "Pump": {
+    "label": "PUMP",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   },
+   "Bell": {
+    "label": "BELL",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Case",
+   "Braid",
+   "Braid.001",
+   "Braid.002",
+   "Braid.003",
+   "Braid.004",
+   "Braid.005",
+   "Braid.006",
+   "Braid.007",
+   "Woven strap",
+   "driver",
+   "Fastener"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "partnerTake": "undo"
+ },
+ "s04_fix/undo": {
+  "kind": "undo",
+  "scene": "s04_fix",
+  "file": "s04_undo.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 3.36,
+  "clip": "hands_quay_undo",
+  "body": false,
+  "eye": [
+   0.446,
+   1.407,
+   -0.506
+  ],
+  "look": [
+   0.142,
+   1.198,
+   -0.463
+  ],
+  "eyePortrait": [
+   -0.048,
+   2.226,
+   -0.272
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s04_fix/seal": {
+  "kind": "seal",
+  "scene": "s04_fix",
+  "file": "s04_seal.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.46,
+  "clip": "hands_quay_seal",
+  "body": false,
+  "eye": [
+   0.054,
+   1.882,
+   -0.755
+  ],
+  "look": [
+   0.077,
+   1.142,
+   -0.455
+  ],
+  "eyePortrait": [
+   0.061,
+   2.776,
+   -1.038
+  ],
+  "papers": {
+   "Pump": {
+    "label": "PUMP",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   },
+   "Bell": {
+    "label": "BELL",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   },
+   "Works": {
+    "label": "GREY  LOCK",
+    "fg": "#291e0d",
+    "bg": "#c49651",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Case",
+   "Lid",
+   "Brick",
+   "Brick.001",
+   "disk.001",
+   "disk.002",
+   "Wax",
+   "disk.003"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s04_fix/closeBox": {
+  "kind": "closeBox",
+  "scene": "s04_fix",
+  "file": "s04_closeBox.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.84,
+  "clip": "hands_quay_closeBox",
+  "body": false,
+  "eye": [
+   -0.013,
+   1.581,
+   -0.928
+  ],
+  "look": [
+   0.03,
+   1.25,
+   -0.434
+  ],
+  "eyePortrait": [
+   0.022,
+   2.28,
+   -1.098
+  ],
+  "papers": {
+   "Pump": {
+    "label": "PUMP",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   },
+   "Bell": {
+    "label": "BELL",
+    "fg": "#33251a",
+    "bg": "#e4cc97",
+    "font": "bold 94px Georgia"
+   },
+   "Works": {
+    "label": "GREY  LOCK",
+    "fg": "#291e0d",
+    "bg": "#c49651",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Brick",
+   "Brick.001",
+   "Case",
+   "Lid",
+   "Fastener.001",
+   "driver"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s04_fix/meterDip": {
+  "kind": "meterDip",
+  "scene": "s04_fix",
+  "file": "s04_meterDip.glb",
+  "actor": "peake",
+  "rig": "Male_Adult_07_rig",
+  "seconds": 5.13,
+  "clip": "hands_quay_meterDip",
+  "body": false,
+  "eye": [
+   -0.021,
+   1.73,
+   -0.333
+  ],
+  "look": [
+   -0.014,
+   1.135,
+   -0.486
+  ],
+  "eyePortrait": [
+   -0.02,
+   2.578,
+   -0.418
+  ],
+  "papers": {
+   "Gauge": {
+    "workbench": "volts"
+   },
+   "Record": {
+    "workbench": "inspection"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Casing",
+   "Brass",
+   "Gauge",
+   "Base",
+   "Leg",
+   "Leg.001",
+   "Needle",
+   "Pocket watch",
+   "Seconds",
+   "Folio",
+   "Paper",
+   "Record",
+   "Ink",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "guest": true
+ },
+ "s04_fix/steady": {
+  "kind": "steady",
+  "scene": "s04_fix",
+  "file": "s04_steady.glb",
+  "actor": "peake",
+  "rig": "Male_Adult_07_rig",
+  "seconds": 5.56,
+  "clip": "hands_quay_steady",
+  "body": false,
+  "eye": [
+   -0.021,
+   1.73,
+   -0.333
+  ],
+  "look": [
+   -0.014,
+   1.135,
+   -0.486
+  ],
+  "eyePortrait": [
+   -0.02,
+   2.578,
+   -0.418
+  ],
+  "papers": {
+   "Gauge": {
+    "workbench": "volts"
+   },
+   "Record": {
+    "workbench": "restored"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Casing",
+   "Brass",
+   "Gauge",
+   "Base",
+   "Leg",
+   "Leg.001",
+   "Needle",
+   "Pocket watch",
+   "Seconds",
+   "Folio",
+   "Slip",
+   "Slip.001",
+   "Slip.002",
+   "Slip.003",
+   "Slip.004",
+   "Slip.005",
+   "Slip.006",
+   "Slip.007",
+   "Slip.008",
+   "Slip.009",
+   "Slip.010",
+   "Slip.011",
+   "Slip.012",
+   "Slip.013",
+   "Slip.014",
+   "Slip.015",
+   "Slip.016",
+   "Slip.017",
+   "Paper",
+   "Record",
+   "Ink",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "disk.031",
+   "disk.032",
+   "disk.033",
+   "disk.034",
+   "disk.035",
+   "disk.036",
+   "disk.037",
+   "disk.038",
+   "disk.039",
+   "disk.040",
+   "disk.041",
+   "disk.042",
+   "disk.043",
+   "disk.044",
+   "disk.045",
+   "disk.046",
+   "disk.047",
+   "disk.048",
+   "disk.049",
+   "disk.050",
+   "disk.051",
+   "disk.052",
+   "disk.053",
+   "disk.054",
+   "disk.055",
+   "disk.056",
+   "disk.057",
+   "disk.058",
+   "disk.059",
+   "disk.060",
+   "disk.061",
+   "disk.062",
+   "disk.063",
+   "disk.064",
+   "disk.065",
+   "disk.066",
+   "disk.067",
+   "disk.068",
+   "disk.069",
+   "disk.070",
+   "disk.071",
+   "disk.072",
+   "disk.073",
+   "disk.074",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "guest": true
+ },
+ "s04_fix/blue": {
+  "kind": "blue",
+  "scene": "s04_fix",
+  "file": "s04_blue.glb",
+  "nodes": [
+   "fix4",
+   "out"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.37,
+  "clip": "hands_quay_blue",
+  "body": true,
+  "eye": [
+   -0.031,
+   1.354,
+   -0.871
+  ],
+  "look": [
+   -0.017,
+   1.283,
+   -0.331
+  ],
+  "eyePortrait": [
+   -0.012,
+   1.407,
+   -1.238
+  ],
+  "papers": {
+   "BlueCopy": {
+    "workbench": "payCopy"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Counterfoil"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "variants": [
+   {
+    "node": "out",
+    "kind": "matchInk"
+   }
+  ]
+ },
+ "s04_fix/matchInk": {
+  "kind": "matchInk",
+  "scene": "s04_fix",
+  "file": "s04_matchInk.glb",
+  "nodes": [
+   "out"
+  ],
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 5.81,
+  "clip": "hands_quay_matchInk",
+  "body": false,
+  "eye": [
+   0.001,
+   1.709,
+   -0.352
+  ],
+  "look": [
+   0.0,
+   1.105,
+   -0.489
+  ],
+  "eyePortrait": [
+   0.004,
+   2.507,
+   -0.382
+  ],
+  "papers": {
+   "BlueCopy": {
+    "workbench": "payCopy"
+   },
+   "Handwriting": {
+    "workbench": "inkTest"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Counter",
+   "Preserved slip",
+   "Ink",
+   "disk",
+   "disk.001",
+   "Handwriting",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "disk.031",
+   "disk.032",
+   "disk.033",
+   "disk.034",
+   "disk.035",
+   "disk.036",
+   "disk.037",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "guest": true
+ },
+ "s04_fix/vale": {
+  "kind": "vale",
+  "scene": "s04_fix",
+  "file": "s04_vale.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 5.72,
+  "clip": "hands_quay_vale",
+  "body": false,
+  "eye": [
+   -0.026,
+   1.608,
+   -0.335
+  ],
+  "look": [
+   0.012,
+   1.127,
+   -0.473
+  ],
+  "eyePortrait": [
+   -0.023,
+   2.243,
+   -0.368
+  ],
+  "papers": {
+   "Reply": {
+    "workbench": "reply"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Letter",
+   "Envelope",
+   "Face",
+   "disk",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s04_fix/tool": {
+  "kind": "tool",
+  "scene": "s04_fix",
+  "file": "s04_tool.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.19,
+  "clip": "hands_quay_tool",
+  "body": true,
+  "eye": [
+   -0.281,
+   1.327,
+   -0.633
+  ],
+  "look": [
+   0.142,
+   1.187,
+   -0.341
+  ],
+  "eyePortrait": [
+   -0.491,
+   1.397,
+   -0.884
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "driver"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.86
+ },
+ "s04_fix/putTool": {
+  "kind": "putTool",
+  "scene": "s04_fix",
+  "file": "s04_putTool.glb",
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.67,
+  "clip": "hands_quay_putTool",
+  "body": false,
+  "eye": [
+   0.664,
+   1.271,
+   -0.717
+  ],
+  "look": [
+   0.081,
+   1.162,
+   -0.381
+  ],
+  "eyePortrait": [
+   1.441,
+   1.337,
+   -0.758
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "driver"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.86,
+  "partnerTake": "passDriver"
+ },
+ "s04_fix/passDriver": {
+  "kind": "passDriver",
+  "scene": "s04_fix",
+  "file": "s04_passDriver.glb",
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 3.67,
+  "clip": "hands_quay_passDriver",
+  "body": false,
+  "eye": [
+   -0.539,
+   1.293,
+   -0.591
+  ],
+  "look": [
+   0.023,
+   1.179,
+   -0.457
+  ],
+  "eyePortrait": [
+   -0.048,
+   2.226,
+   -0.272
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.86
+ },
+ "s04_fix/whisky": {
+  "kind": "whisky",
+  "scene": "s04_fix",
+  "file": "s04_whisky.glb",
+  "actor": "lawson",
+  "rig": "Male_Adult_02_rig",
+  "seconds": 5.28,
+  "clip": "hands_quay_whisky",
+  "body": false,
+  "eye": [
+   -0.136,
+   1.402,
+   -1.028
+  ],
+  "look": [
+   0.053,
+   1.2,
+   -0.47
+  ],
+  "eyePortrait": [
+   -0.097,
+   1.667,
+   -1.563
+  ],
+  "papers": {
+   "Brand": {
+    "label": "WHISKY",
+    "fg": "#342613",
+    "bg": "#d3b878",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Small stove",
+   "disk",
+   "Bottle",
+   "Offered",
+   "disk.001",
+   "Lawson",
+   "disk.002"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "guest": true
+ },
+ "s04_fix/refill": {
+  "kind": "refill",
+  "scene": "s04_fix",
+  "file": "s04_refill.glb",
+  "actor": "lawson",
+  "rig": "Male_Adult_02_rig",
+  "seconds": 2.77,
+  "clip": "hands_quay_refill",
+  "body": false,
+  "eye": [
+   0.022,
+   1.48,
+   -0.937
+  ],
+  "look": [
+   -0.017,
+   1.215,
+   -0.458
+  ],
+  "eyePortrait": [
+   -0.023,
+   1.6,
+   -1.48
+  ],
+  "papers": {
+   "Brand": {
+    "label": "WHISKY",
+    "fg": "#342613",
+    "bg": "#d3b878",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Small stove",
+   "disk",
+   "Bottle",
+   "Lawson",
+   "disk.001",
+   "disk.002"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "guest": true
+ },
+ "s04_fix/returnDrink": {
+  "kind": "returnDrink",
+  "scene": "s04_fix",
+  "file": "s04_returnDrink.glb",
+  "actor": "lawson",
+  "rig": "Male_Adult_02_rig",
+  "seconds": 3.12,
+  "clip": "hands_quay_returnDrink",
+  "body": false,
+  "eye": [
+   0.196,
+   1.524,
+   -0.987
+  ],
+  "look": [
+   0.021,
+   1.278,
+   -0.495
+  ],
+  "eyePortrait": [
+   0.317,
+   1.679,
+   -1.608
+  ],
+  "papers": {
+   "Brand": {
+    "label": "WHISKY",
+    "fg": "#342613",
+    "bg": "#d3b878",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Small stove",
+   "disk",
+   "Returned",
+   "disk.001",
+   "Bottle",
+   "Lawson",
+   "disk.002",
+   "disk.003"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "guest": true
+ },
+ "s05_warning/write": {
+  "kind": "write",
+  "scene": "s05_warning",
+  "file": "s05_write.glb",
+  "nodes": [
+   "weeks_shot",
+   "learn_writes",
+   "prepare_pay",
+   "prepare_seat"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 5.1,
+  "clip": "hands_warning_write",
+  "body": false,
+  "eye": [
+   -0.104,
+   1.462,
+   -0.325
+  ],
+  "look": [
+   0.003,
+   1.112,
+   -0.471
+  ],
+  "eyePortrait": [
+   -0.074,
+   2.003,
+   -0.348
+  ],
+  "papers": {
+   "Entry": {
+    "workbench": "beam"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Blotter",
+   "Stock",
+   "Entry",
+   "Ink",
+   "disk",
+   "disk.001",
+   "Pen cap",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "disk.031",
+   "disk.032",
+   "disk.033",
+   "disk.034",
+   "disk.035",
+   "disk.036",
+   "disk.037",
+   "disk.038",
+   "disk.039",
+   "disk.040",
+   "disk.041",
+   "disk.042",
+   "disk.043",
+   "disk.044",
+   "disk.045",
+   "disk.046",
+   "disk.047",
+   "disk.048",
+   "disk.049",
+   "disk.050",
+   "disk.051",
+   "disk.052",
+   "disk.053",
+   "disk.054",
+   "disk.055",
+   "disk.056",
+   "disk.057",
+   "disk.058",
+   "disk.059",
+   "disk.060",
+   "disk.061",
+   "disk.062",
+   "disk.063",
+   "disk.064",
+   "disk.065",
+   "disk.066",
+   "disk.067",
+   "disk.068",
+   "disk.069",
+   "disk.070",
+   "disk.071",
+   "disk.072",
+   "disk.073",
+   "disk.074",
+   "disk.075",
+   "disk.076",
+   "disk.077",
+   "disk.078",
+   "disk.079",
+   "disk.080",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "variants": [
+   {
+    "node": "learn_writes",
+    "kind": "dictate"
+   },
+   {
+    "node": "prepare_pay",
+    "kind": "proposal"
+   },
+   {
+    "node": "prepare_seat",
+    "index": 0,
+    "kind": "nominate"
+   },
+   {
+    "node": "prepare_seat",
+    "index": 2,
+    "kind": "guarantee"
+   }
+  ]
+ },
+ "s05_warning/palm": {
+  "kind": "palm",
+  "scene": "s05_warning",
+  "file": "s05_palm.glb",
+  "nodes": [
+   "weeks_hand"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 6.56,
+  "clip": "hands_warning_palm",
+  "body": false,
+  "eye": [
+   0.131,
+   1.473,
+   -0.054
+  ],
+  "look": [
+   0.042,
+   1.191,
+   -0.482
+  ],
+  "eyePortrait": [
+   0.17,
+   2.166,
+   -0.146
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "dressing",
+   "unfinished_clock",
+   "unfinished_clock.001",
+   "unfinished_clock.002"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s05_warning/dictate": {
+  "kind": "dictate",
+  "scene": "s05_warning",
+  "file": "s05_dictate.glb",
+  "nodes": [
+   "learn_writes"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.65,
+  "clip": "hands_warning_dictate",
+  "body": false,
+  "eye": [
+   -0.066,
+   1.526,
+   -0.314
+  ],
+  "look": [
+   0.005,
+   1.117,
+   -0.456
+  ],
+  "eyePortrait": [
+   -0.071,
+   2.136,
+   -0.335
+  ],
+  "papers": {
+   "Entry": {
+    "workbench": "deposition"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Blotter",
+   "Stock",
+   "Entry",
+   "Ink",
+   "disk",
+   "disk.001",
+   "Pen cap",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "disk.031",
+   "disk.032",
+   "disk.033",
+   "disk.034",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s05_warning/proposal": {
+  "kind": "proposal",
+  "scene": "s05_warning",
+  "file": "s05_proposal.glb",
+  "nodes": [
+   "prepare_pay"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 8.24,
+  "clip": "hands_warning_proposal",
+  "body": false,
+  "eye": [
+   -0.066,
+   1.526,
+   -0.314
+  ],
+  "look": [
+   0.005,
+   1.117,
+   -0.456
+  ],
+  "eyePortrait": [
+   -0.071,
+   2.136,
+   -0.335
+  ],
+  "papers": {
+   "Entry": {
+    "workbench": "proposal"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Blotter",
+   "Stock",
+   "Entry",
+   "Ink",
+   "disk",
+   "disk.001",
+   "Pen cap",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "disk.031",
+   "disk.032",
+   "disk.033",
+   "disk.034",
+   "disk.035",
+   "disk.036",
+   "disk.037",
+   "disk.038",
+   "disk.039",
+   "disk.040",
+   "disk.041",
+   "disk.042",
+   "disk.043",
+   "disk.044",
+   "disk.045",
+   "disk.046",
+   "disk.047",
+   "disk.048",
+   "disk.049",
+   "disk.050",
+   "disk.051",
+   "disk.052",
+   "disk.053",
+   "disk.054",
+   "disk.055",
+   "disk.056",
+   "disk.057",
+   "disk.058",
+   "disk.059",
+   "disk.060",
+   "disk.061",
+   "disk.062",
+   "disk.063",
+   "disk.064",
+   "disk.065",
+   "disk.066",
+   "disk.067",
+   "disk.068",
+   "disk.069",
+   "disk.070",
+   "disk.071",
+   "disk.072",
+   "disk.073",
+   "disk.074",
+   "disk.075",
+   "disk.076",
+   "disk.077",
+   "disk.078",
+   "disk.079",
+   "disk.080",
+   "disk.081",
+   "disk.082",
+   "disk.083",
+   "disk.084",
+   "disk.085",
+   "disk.086",
+   "disk.087",
+   "disk.088",
+   "disk.089",
+   "disk.090",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s05_warning/nominate": {
+  "kind": "nominate",
+  "scene": "s05_warning",
+  "file": "s05_nominate.glb",
+  "nodes": [
+   "prepare_seat"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.56,
+  "clip": "hands_warning_nominate",
+  "body": false,
+  "eye": [
+   -0.02,
+   1.593,
+   -0.298
+  ],
+  "look": [
+   -0.03,
+   1.115,
+   -0.464
+  ],
+  "eyePortrait": [
+   -0.004,
+   2.354,
+   -0.36
+  ],
+  "papers": {
+   "Entry": {
+    "workbench": "nomination"
+   },
+   "Blue": {
+    "workbench": "payCopy"
+   },
+   "Witness": {
+    "workbench": "boatman"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Blotter",
+   "Stock",
+   "Entry",
+   "Ink",
+   "disk",
+   "disk.001",
+   "Pen cap",
+   "disk.002",
+   "Blue",
+   "Witness",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "disk.031",
+   "disk.032",
+   "disk.033",
+   "disk.034",
+   "disk.035",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s05_warning/guarantee": {
+  "kind": "guarantee",
+  "scene": "s05_warning",
+  "file": "s05_guarantee.glb",
+  "nodes": [
+   "prepare_seat"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 5.45,
+  "clip": "hands_warning_guarantee",
+  "body": false,
+  "eye": [
+   -0.066,
+   1.526,
+   -0.314
+  ],
+  "look": [
+   0.005,
+   1.117,
+   -0.456
+  ],
+  "eyePortrait": [
+   -0.071,
+   2.136,
+   -0.335
+  ],
+  "papers": {
+   "Entry": {
+    "workbench": "surety"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Blotter",
+   "Stock",
+   "Entry",
+   "Ink",
+   "disk",
+   "disk.001",
+   "Pen cap",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "disk.006",
+   "disk.007",
+   "disk.008",
+   "disk.009",
+   "disk.010",
+   "disk.011",
+   "disk.012",
+   "disk.013",
+   "disk.014",
+   "disk.015",
+   "disk.016",
+   "disk.017",
+   "disk.018",
+   "disk.019",
+   "disk.020",
+   "disk.021",
+   "disk.022",
+   "disk.023",
+   "disk.024",
+   "disk.025",
+   "disk.026",
+   "disk.027",
+   "disk.028",
+   "disk.029",
+   "disk.030",
+   "disk.031",
+   "disk.032",
+   "disk.033",
+   "pen"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7
+ },
+ "s05_warning/give": {
+  "kind": "give",
+  "scene": "s05_warning",
+  "file": "s05_give.glb",
+  "nodes": [
+   "n5"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.8,
+  "clip": "hands_warning_give",
+  "body": false,
+  "eye": [
+   -0.661,
+   1.731,
+   -0.692
+  ],
+  "look": [
+   0.001,
+   1.177,
+   -0.516
+  ],
+  "eyePortrait": [
+   -1.309,
+   2.053,
+   -0.815
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Oilskin"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "variants": [
+   {
+    "index": 4,
+    "kind": "shoulder"
+   },
+   {
+    "index": 5,
+    "kind": "leftCoat"
+   },
+   {
+    "index": 6,
+    "kind": "emptyCoat"
+   }
+  ],
+  "partnerTake": "accept"
+ },
+ "s05_warning/accept": {
+  "kind": "accept",
+  "scene": "s05_warning",
+  "file": "s05_accept.glb",
+  "nodes": [
+   "n5"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.8,
+  "clip": "hands_warning_accept",
+  "body": false,
+  "eye": [
+   -0.725,
+   1.397,
+   -0.856
+  ],
+  "look": [
+   0.001,
+   1.167,
+   -0.516
+  ],
+  "eyePortrait": [
+   -1.302,
+   1.483,
+   -0.82
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7
+ },
+ "s05_warning/leftCoat": {
+  "kind": "leftCoat",
+  "scene": "s05_warning",
+  "file": "s05_leftCoat.glb",
+  "nodes": [
+   "n5"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.8,
+  "clip": "hands_warning_leftCoat",
+  "body": false,
+  "eye": [
+   0.784,
+   1.717,
+   -0.606
+  ],
+  "look": [
+   0.006,
+   1.18,
+   -0.431
+  ],
+  "eyePortrait": [
+   1.623,
+   2.071,
+   -0.756
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Oilskin",
+   "dressing"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "partnerTake": "acceptLeft"
+ },
+ "s05_warning/acceptLeft": {
+  "kind": "acceptLeft",
+  "scene": "s05_warning",
+  "file": "s05_acceptLeft.glb",
+  "nodes": [
+   "n5"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.8,
+  "clip": "hands_warning_acceptLeft",
+  "body": false,
+  "eye": [
+   -0.725,
+   1.397,
+   -0.856
+  ],
+  "look": [
+   0.001,
+   1.167,
+   -0.516
+  ],
+  "eyePortrait": [
+   -1.302,
+   1.483,
+   -0.82
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7
+ },
+ "s05_warning/emptyCoat": {
+  "kind": "emptyCoat",
+  "scene": "s05_warning",
+  "file": "s05_emptyCoat.glb",
+  "nodes": [
+   "n5"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 4.57,
+  "clip": "hands_warning_emptyCoat",
+  "body": false,
+  "eye": [
+   -0.661,
+   1.731,
+   -0.692
+  ],
+  "look": [
+   0.001,
+   1.177,
+   -0.516
+  ],
+  "eyePortrait": [
+   -1.309,
+   2.053,
+   -0.815
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Oilskin"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "deskFill": [
+   -0.92,
+   1.97,
+   -0.73
+  ],
+  "views": [
+   {
+    "at": 0,
+    "eye": [
+     -0.611,
+     1.093,
+     -0.513
+    ],
+    "look": [
+     -0.18,
+     1.036,
+     -0.858
+    ],
+    "eyePortrait": [
+     -0.936,
+     1.187,
+     -0.182
+    ]
+   },
+   {
+    "at": 1.785,
+    "eye": [
+     -0.661,
+     1.731,
+     -0.692
+    ],
+    "look": [
+     0.001,
+     1.177,
+     -0.516
+    ],
+    "eyePortrait": [
+     -1.309,
+     2.053,
+     -0.815
+    ]
+   }
+  ],
+  "partnerTake": "feelPocket"
+ },
+ "s05_warning/feelPocket": {
+  "kind": "feelPocket",
+  "scene": "s05_warning",
+  "file": "s05_feelPocket.glb",
+  "nodes": [
+   "n5"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 4.57,
+  "clip": "hands_warning_feelPocket",
+  "body": false,
+  "eye": [
+   -0.661,
+   1.731,
+   -0.692
+  ],
+  "look": [
+   0.001,
+   1.177,
+   -0.516
+  ],
+  "eyePortrait": [
+   -1.309,
+   2.053,
+   -0.815
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7
+ },
+ "s05_warning/shoulder": {
+  "kind": "shoulder",
+  "scene": "s05_warning",
+  "file": "s05_shoulder.glb",
+  "nodes": [
+   "n5"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 7.56,
+  "clip": "hands_warning_shoulder",
+  "body": false,
+  "eye": [
+   -0.661,
+   1.731,
+   -0.692
+  ],
+  "look": [
+   0.001,
+   1.177,
+   -0.516
+  ],
+  "eyePortrait": [
+   -1.309,
+   2.053,
+   -0.815
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Oilskin"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "views": [
+   {
+    "at": 0,
+    "eye": [
+     -0.962,
+     1.63,
+     -0.228
+    ],
+    "look": [
+     0.001,
+     1.512,
+     -0.664
+    ],
+    "eyePortrait": [
+     -1.876,
+     1.764,
+     -0.257
+    ]
+   },
+   {
+    "at": 1.453,
+    "eye": [
+     -0.661,
+     1.731,
+     -0.692
+    ],
+    "look": [
+     0.001,
+     1.177,
+     -0.516
+    ],
+    "eyePortrait": [
+     -1.309,
+     2.053,
+     -0.815
+    ]
+   },
+   {
+    "at": 4.651,
+    "eye": [
+     -0.52,
+     1.534,
+     -0.403
+    ],
+    "look": [
+     -0.069,
+     1.503,
+     -0.779
+    ],
+    "eyePortrait": [
+     -0.867,
+     1.518,
+     -0.01
+    ]
+   }
+  ],
+  "partnerTake": "lastCrumb"
+ },
+ "s05_warning/lastCrumb": {
+  "kind": "lastCrumb",
+  "scene": "s05_warning",
+  "file": "s05_lastCrumb.glb",
+  "nodes": [
+   "n5"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 7.56,
+  "clip": "hands_warning_lastCrumb",
+  "body": false,
+  "eye": [
+   -0.661,
+   1.731,
+   -0.692
+  ],
+  "look": [
+   0.001,
+   1.177,
+   -0.516
+  ],
+  "eyePortrait": [
+   -1.309,
+   2.053,
+   -0.815
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Last bite"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "carryProps": true
+ },
+ "s06_storm/flood": {
+  "kind": "flood",
+  "scene": "s06_storm",
+  "file": "s06_flood.glb",
+  "nodes": [
+   "n1"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.54,
+  "clip": "hands_towpath_flood",
+  "body": true,
+  "eye": [
+   0.25,
+   0.147,
+   -1.267
+  ],
+  "look": [
+   -0.34,
+   -0.095,
+   -0.515
+  ],
+  "eyePortrait": [
+   0.204,
+   0.236,
+   -1.91
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Rivets",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "quay": [
+   -0.66,
+   0.294,
+   3.425,
+   0
+  ],
+  "variants": [
+   {
+    "index": 0,
+    "kind": "toe"
+   },
+   {
+    "index": 1,
+    "kind": "pocketCheck"
+   }
+  ]
+ },
+ "s06_storm/toe": {
+  "kind": "toe",
+  "scene": "s06_storm",
+  "file": "s06_toe.glb",
+  "nodes": [
+   "n1"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 9.18,
+  "clip": "hands_towpath_toe",
+  "body": true,
+  "eye": [
+   0.778,
+   0.424,
+   -0.783
+  ],
+  "look": [
+   0.038,
+   0.112,
+   -0.28
+  ],
+  "eyePortrait": [
+   1.217,
+   0.586,
+   -0.849
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Rivets",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "quay": [
+   -0.66,
+   0.294,
+   3.425,
+   0
+  ],
+  "views": [
+   {
+    "at": 0,
+    "eye": [
+     0.25,
+     0.147,
+     -1.267
+    ],
+    "look": [
+     -0.34,
+     -0.095,
+     -0.515
+    ],
+    "eyePortrait": [
+     0.204,
+     0.236,
+     -1.91
+    ]
+   },
+   {
+    "at": 2.96,
+    "eye": [
+     0.59,
+     1.485,
+     -1.244
+    ],
+    "look": [
+     0.0,
+     1.498,
+     -0.15
+    ],
+    "eyePortrait": [
+     0.943,
+     1.582,
+     -1.575
+    ]
+   },
+   {
+    "at": 5.977,
+    "eye": [
+     0.778,
+     0.424,
+     -0.783
+    ],
+    "look": [
+     0.038,
+     0.112,
+     -0.28
+    ],
+    "eyePortrait": [
+     1.217,
+     0.586,
+     -0.849
+    ]
+   }
+  ]
+ },
+ "s06_storm/pocketCheck": {
+  "kind": "pocketCheck",
+  "scene": "s06_storm",
+  "file": "s06_pocketCheck.glb",
+  "nodes": [
+   "n1"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.94,
+  "clip": "hands_towpath_pocketCheck",
+  "body": true,
+  "eye": [
+   0.72,
+   1.102,
+   -0.483
+  ],
+  "look": [
+   0.128,
+   1.014,
+   -0.17
+  ],
+  "eyePortrait": [
+   0.994,
+   1.15,
+   -0.74
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Rivets",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "quay": [
+   -0.66,
+   0.294,
+   3.425,
+   0
+  ],
+  "views": [
+   {
+    "at": 0,
+    "eye": [
+     0.25,
+     0.147,
+     -1.267
+    ],
+    "look": [
+     -0.34,
+     -0.095,
+     -0.515
+    ],
+    "eyePortrait": [
+     0.204,
+     0.236,
+     -1.91
+    ]
+   },
+   {
+    "at": 0.872,
+    "eye": [
+     0.72,
+     1.102,
+     -0.483
+    ],
+    "look": [
+     0.128,
+     1.014,
+     -0.17
+    ],
+    "eyePortrait": [
+     0.994,
+     1.15,
+     -0.74
+    ]
+   }
+  ]
+ },
+ "s06_storm/lantern": {
+  "kind": "lantern",
+  "scene": "s06_storm",
+  "file": "s06_lantern.glb",
+  "nodes": [
+   "lamp"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.9,
+  "clip": "hands_towpath_lantern",
+  "body": true,
+  "eye": [
+   -0.106,
+   1.614,
+   0.313
+  ],
+  "look": [
+   0.021,
+   1.424,
+   -0.507
+  ],
+  "eyePortrait": [
+   0.01,
+   1.764,
+   1.314
+  ],
+  "papers": {
+   "Arrow": {
+    "label": "TOWPATH   /   BANK  →",
+    "fg": "#ffdfa3",
+    "bg": "#23392e",
+    "font": "bold 98px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Sign",
+   "Arrow",
+   "Tight binding",
+   "Tucked end",
+   "Pendulum"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "hideActor": true
+ },
+ "s06_storm/hook": {
+  "kind": "hook",
+  "scene": "s06_storm",
+  "file": "s06_hook.glb",
+  "nodes": [
+   "lamp_look"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 1.86,
+  "clip": "hands_towpath_hook",
+  "body": true,
+  "eye": [
+   0.144,
+   1.429,
+   -0.088
+  ],
+  "look": [
+   0.064,
+   1.479,
+   -0.434
+  ],
+  "eyePortrait": [
+   0.424,
+   1.421,
+   0.051
+  ],
+  "papers": {
+   "Arrow": {
+    "label": "TOWPATH   /   BANK  →",
+    "fg": "#ffdfa3",
+    "bg": "#23392e",
+    "font": "bold 98px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Sign",
+   "Arrow",
+   "Tight binding",
+   "Tucked end",
+   "Pendulum"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "variants": [
+   {
+    "index": 1,
+    "kind": "binding"
+   }
+  ]
+ },
+ "s06_storm/binding": {
+  "kind": "binding",
+  "scene": "s06_storm",
+  "file": "s06_binding.glb",
+  "nodes": [
+   "lamp_look"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 1.8,
+  "clip": "hands_towpath_binding",
+  "body": true,
+  "eye": [
+   -0.043,
+   1.58,
+   -0.184
+  ],
+  "look": [
+   0.035,
+   1.496,
+   -0.426
+  ],
+  "eyePortrait": [
+   -0.347,
+   1.627,
+   -0.013
+  ],
+  "papers": {
+   "Arrow": {
+    "label": "TOWPATH   /   BANK  →",
+    "fg": "#ffdfa3",
+    "bg": "#23392e",
+    "font": "bold 98px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Sign",
+   "Arrow",
+   "Tight binding",
+   "Tucked end",
+   "Pendulum"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s06_storm/carryLeft": {
+  "kind": "carryLeft",
+  "scene": "s06_storm",
+  "file": "s06_carryLeft.glb",
+  "nodes": [
+   "n1"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 2.86,
+  "clip": "hands_towpath_carryLeft",
+  "body": true,
+  "eye": [
+   -0.594,
+   1.496,
+   -1.586
+  ],
+  "look": [
+   -0.09,
+   1.304,
+   -0.205
+  ],
+  "eyePortrait": [
+   -0.835,
+   1.541,
+   -2.68
+  ],
+  "papers": {
+   "Cell": {
+    "label": "CELL  12",
+    "fg": "#282821",
+    "bg": "#deb879",
+    "font": "bold 112px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Rivets",
+   "disk.001",
+   "disk.002",
+   "disk.003",
+   "disk.004",
+   "disk.005",
+   "Handle",
+   "Shoulder pad",
+   "Sling",
+   "Piping",
+   "Sling.001",
+   "Piping.001",
+   "Sling.002",
+   "Piping.002",
+   "Sling.003",
+   "Piping.003",
+   "Sling.004",
+   "Piping.004",
+   "Sling.005",
+   "Piping.005",
+   "Sling.006",
+   "Piping.006",
+   "Sling.007",
+   "Piping.007",
+   "dressing"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "quay": [
+   -0.66,
+   0.294,
+   3.425,
+   0
+  ],
+  "views": [
+   {
+    "at": 0,
+    "eye": [
+     0.25,
+     0.147,
+     -1.267
+    ],
+    "look": [
+     -0.34,
+     -0.095,
+     -0.515
+    ],
+    "eyePortrait": [
+     0.204,
+     0.236,
+     -1.91
+    ]
+   },
+   {
+    "at": 0.837,
+    "eye": [
+     -0.594,
+     1.496,
+     -1.586
+    ],
+    "look": [
+     -0.09,
+     1.304,
+     -0.205
+    ],
+    "eyePortrait": [
+     -0.835,
+     1.541,
+     -2.68
+    ]
+   }
+  ]
+ },
+ "s06_storm/switchLoad": {
+  "kind": "switchLoad",
+  "scene": "s06_storm",
+  "file": "s06_switchLoad.glb",
+  "nodes": [
+   "barge_leave"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.28,
+  "clip": "hands_towpath_switchLoad",
+  "body": true,
+  "eye": [
+   0.213,
+   1.582,
+   -1.668
+  ],
+  "look": [
+   0.001,
+   1.277,
+   -0.295
+  ],
+  "eyePortrait": [
+   0.301,
+   1.621,
+   -3.124
+  ],
+  "papers": {
+   "Cell": {
+    "label": "CELL  12",
+    "fg": "#282821",
+    "bg": "#deb879",
+    "font": "bold 112px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Handle",
+   "Shoulder pad",
+   "Sling",
+   "Piping",
+   "Sling.001",
+   "Piping.001",
+   "Sling.002",
+   "Piping.002",
+   "Sling.003",
+   "Piping.003",
+   "Sling.004",
+   "Piping.004",
+   "Sling.005",
+   "Piping.005",
+   "Sling.006",
+   "Piping.006",
+   "Sling.007",
+   "Piping.007"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "quay": [
+   4.414,
+   0.32,
+   4.17,
+   -1.75
+  ],
+  "variants": [
+   {
+    "flag": "brum_hero_hand",
+    "kind": "switchWrapped"
+   }
+  ]
+ },
+ "s06_storm/switchWrapped": {
+  "kind": "switchWrapped",
+  "scene": "s06_storm",
+  "file": "s06_switchWrapped.glb",
+  "nodes": [
+   "barge_leave"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.28,
+  "clip": "hands_towpath_switchWrapped",
+  "body": true,
+  "eye": [
+   0.213,
+   1.582,
+   -1.668
+  ],
+  "look": [
+   0.001,
+   1.277,
+   -0.295
+  ],
+  "eyePortrait": [
+   0.301,
+   1.621,
+   -3.124
+  ],
+  "papers": {
+   "Cell": {
+    "label": "CELL  12",
+    "fg": "#282821",
+    "bg": "#deb879",
+    "font": "bold 112px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Handle",
+   "Shoulder pad",
+   "Sling",
+   "Piping",
+   "Sling.001",
+   "Piping.001",
+   "Sling.002",
+   "Piping.002",
+   "Sling.003",
+   "Piping.003",
+   "Sling.004",
+   "Piping.004",
+   "Sling.005",
+   "Piping.005",
+   "Sling.006",
+   "Piping.006",
+   "Sling.007",
+   "Piping.007",
+   "dressing"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "quay": [
+   4.414,
+   0.32,
+   4.17,
+   -1.75
+  ]
+ },
+ "s06_storm/liftLoad": {
+  "kind": "liftLoad",
+  "scene": "s06_storm",
+  "file": "s06_liftLoad.glb",
+  "nodes": [
+   "slope"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 1.72,
+  "clip": "hands_towpath_liftLoad",
+  "body": true,
+  "eye": [
+   0.739,
+   1.419,
+   -1.43
+  ],
+  "look": [
+   0.143,
+   1.165,
+   -0.228
+  ],
+  "eyePortrait": [
+   0.922,
+   1.359,
+   -2.56
+  ],
+  "papers": {
+   "Cell": {
+    "label": "CELL  12",
+    "fg": "#282821",
+    "bg": "#deb879",
+    "font": "bold 112px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Handle",
+   "Shoulder pad",
+   "Sling",
+   "Piping",
+   "Sling.001",
+   "Piping.001",
+   "Sling.002",
+   "Piping.002",
+   "Sling.003",
+   "Piping.003",
+   "Sling.004",
+   "Piping.004",
+   "Sling.005",
+   "Piping.005",
+   "Sling.006",
+   "Piping.006",
+   "Sling.007",
+   "Piping.007"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "variants": [
+   {
+    "flag": "brum_hero_hand",
+    "kind": "liftWrapped"
+   }
+  ]
+ },
+ "s06_storm/liftWrapped": {
+  "kind": "liftWrapped",
+  "scene": "s06_storm",
+  "file": "s06_liftWrapped.glb",
+  "nodes": [
+   "slope"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 1.72,
+  "clip": "hands_towpath_liftWrapped",
+  "body": true,
+  "eye": [
+   -0.737,
+   1.474,
+   -1.464
+  ],
+  "look": [
+   -0.092,
+   1.147,
+   -0.218
+  ],
+  "eyePortrait": [
+   -0.925,
+   1.344,
+   -2.54
+  ],
+  "papers": {
+   "Cell": {
+    "label": "CELL  12",
+    "fg": "#282821",
+    "bg": "#deb879",
+    "font": "bold 112px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Handle",
+   "Shoulder pad",
+   "Sling",
+   "Piping",
+   "Sling.001",
+   "Piping.001",
+   "Sling.002",
+   "Piping.002",
+   "Sling.003",
+   "Piping.003",
+   "Sling.004",
+   "Piping.004",
+   "Sling.005",
+   "Piping.005",
+   "Sling.006",
+   "Piping.006",
+   "Sling.007",
+   "Piping.007",
+   "dressing"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s06_storm/takeLoad": {
+  "kind": "takeLoad",
+  "scene": "s06_storm",
+  "file": "s06_takeLoad.glb",
+  "nodes": [
+   "take"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.92,
+  "clip": "hands_towpath_takeLoad",
+  "body": true,
+  "eye": [
+   -0.529,
+   1.443,
+   -1.416
+  ],
+  "look": [
+   0.112,
+   1.206,
+   -0.223
+  ],
+  "eyePortrait": [
+   -0.887,
+   1.552,
+   -2.452
+  ],
+  "papers": {
+   "Cell": {
+    "label": "CELL  12",
+    "fg": "#282821",
+    "bg": "#deb879",
+    "font": "bold 112px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Handle",
+   "Shoulder pad",
+   "Sling",
+   "Piping",
+   "Sling.001",
+   "Piping.001",
+   "Sling.002",
+   "Piping.002",
+   "Sling.003",
+   "Piping.003",
+   "Sling.004",
+   "Piping.004",
+   "Sling.005",
+   "Piping.005",
+   "Sling.006",
+   "Piping.006",
+   "Sling.007",
+   "Piping.007"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
  }
 }

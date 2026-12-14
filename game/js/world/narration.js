@@ -19,6 +19,8 @@ export function setupNarration(context) {
     staged=null;
     workshop.leave();
   }
+  // 片头字幕期间就取动作，避免第一句先闪一下旧镜头。导演在此时还可能指向上一场。
+  engine.addListener('scene', scene=>handTakes.prepare(scene,cast));
   engine.addListener('line', leave);
   ui.onReset(leave);
   function stage(meta,seconds,node,scene) {
@@ -34,10 +36,12 @@ export function setupNarration(context) {
   }
 
   function insert(act,seconds) {
+    handTakes.prepare(world.storyDirector?.scene,cast);
     // The first insert can precede the first frame of the shop.
     if(shopScenes.active&&!shopScenes.stage)shopScenes.frame(0);
     if(act.do==='tea'&&shopScenes.active){const take=shopScenes.teaAction();if(take)return take;}
-    if(!storyBeats[act.do])return workshop.start(act,seconds);
+    // 修理间的写字、摊手和递物原由 WorkshopAction 播放。保留它作为缺件、异骨架时的回退。
+    if(!storyBeats[act.do]&&!(act.shot==='hands'&&handTakes.get(act.do,context)))return workshop.start(act,seconds);
     detail=new StoryCloseup(context,act,seconds);
     // 刚进一场时，Blender 做好的那段可能晚几十毫秒才加载完：头半秒里到了就换上（见 frame）
     const box={detail,act,seconds};
@@ -45,7 +49,7 @@ export function setupNarration(context) {
     return detail.handle;
   }
   function upgrade(){
-    if(!detail||detail.take||detail.elapsed>.5||!handTakes.takes.has(handTakes.scene+'/'+detail.kind))return;
+    if(!detail||detail.take||detail.elapsed>.5||!handTakes.get(detail.kind,context))return;
     const box=detail.handle?.box;if(!box)return;
     const handle=detail.handle,spent=detail.elapsed;
     detail.leave();
@@ -89,8 +93,8 @@ export function setupNarration(context) {
     get attention(){return detail?.table?detail.root:null;},
     restore(){detail?.restore();workshop.restore();},
     owns(ch){return !!detail?.owns(ch);},
-    late(){detail?.poseTake();},
-    frame(dt){handTakes.prepare(world.storyDirector?.scene);upgrade();staged?.tick(dt);detail?.frame(dt);workshop.frame(dt);}
+    late(){detail?.poseTake();detail?.clearForeground();},
+    frame(dt){upgrade();staged?.tick(dt);detail?.frame(dt);workshop.frame(dt);}
   };
 }
 

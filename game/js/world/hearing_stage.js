@@ -3,6 +3,7 @@ import * as T from 'three';
 import {LockStage,head,hand,at,PI,yaw} from './lock_stage.js';
 import {V,ease,label} from './story_objects.js';
 import {hall,chair,deskY} from './hearing_set.js';
+import {HearingInserts} from './hearing_inserts.js';
 import {audience} from './hearing_audience.js';
 import {audio} from '../audio/audio.js';
 import {getFlag} from '../state.js';
@@ -26,6 +27,14 @@ export async function build(w){
 }
 
 class Hearing extends LockStage{
+  line(key,i,line){
+    super.line(key,i,line);
+    const act=line[2]?.act;
+    this.handKind=act?.shot==='hands'?act.do:null;
+    this.handInsert=null;
+    if(this.handKind)this.inserts??=new HearingInserts(this);
+    this.inserts?.plan();
+  }
   durationFor(key,i){
     const lengths={top:[6],n1:[6.3,6.89],n2:[2.46,4,2.89,2.89,2.89],n3:[2.7,6,6,6,5,1.65,1,5.6,5.4,4.73,5.17,5.75],
       mirror_receipt:[2.59,5,5,6],dock_witness:[7,3,4,4.58],public_record:[8,7,4,3,7],pay_record:[5,8,3,3,6],
@@ -85,7 +94,10 @@ class Hearing extends LockStage{
     this.stats={extras:this.crowdSize};
     for(const o of [this.ledger,this.keys,this.cuffs,this.blanket,this.cover,this.peakeCap,this.workCap,this.pan,this.seal,this.sling,this.exitSign])o.visible=false;
     const end=key==='n4'||key==='n5',landing=key.startsWith('v_')||key==='reckon'&&(i||u>4.36);
-    const signal=key==='top'||key==='n1'?0:key==='n2'&&i===0?ease(u,.47,.88):1;
+    // 有开关特写时，切到窗外再让观众看到红灯转白。旧舞台沿用原时间。
+    const switchEnd=this.inserts?.span('signal')?.[1];
+    const change=switchEnd?ease(u,switchEnd+.04,switchEnd+.53):ease(u,.47,.88);
+    const signal=key==='top'||key==='n1'?0:key==='n2'&&i===0?change:1;
     this.signal.emissive.setHex(0xff2906).lerp(new T.Color(0xfff7dc),signal);
     this.lights.forEach((m,j)=>m.emissiveIntensity=key==='n3'&&!i?1.13*ease(u,.2+j*.26,.51+j*.26):
       ['top','n1','n2'].includes(key)?.021:1.13);
@@ -366,7 +378,7 @@ class Hearing extends LockStage{
     }else if(key==='public_record'||key==='legacy_record'){
       if(i===1||key==='legacy_record'){
         this.packets.forEach((b,j)=>b.rotation.x=PI*ease(u,.16*j,.16*j+.37));
-        if(u<1.92)this.frame(hero,.49,.38);
+        if(u<(this.inserts?.span('turnBags')?.[0]??1.92))this.frame(hero,.49,.38);
         else if(u<4.67)this.insert(V(-.466,1.112,1.91),1.726,.464);
         else this.frame(elsie,-.48,.341);
       }else if(u<2.13)this.insert(this.pen.position,.816);
@@ -376,7 +388,8 @@ class Hearing extends LockStage{
         const f=ease(u,.374,1.634);this.keys.visible=true;
         this.keys.position.copy(mix(at(postman.root,.172,1.14,-.245),V(1.602,.872,1.469),f));
         this.reach(postman,'r',this.keys.position.clone().add(V(.031,.062,-.082)));
-        if(u<2.82)this.insert(this.keys.position,.951,-.169);
+        if(u<(this.inserts?.span('keys')?.[0]??0))this.frame(victor,.627,.328);
+        else if(u<2.82)this.insert(this.keys.position,.951,-.169);
         else if(u<5.38)this.frame(fisherman,.369,.58);
         else this.room(t);
       }else{
@@ -470,7 +483,7 @@ class Hearing extends LockStage{
         this.pen.visible=true;this.pen.position.copy(at(p,-.084+.17*f,.102,.02+.047*Math.sin(PI*2*f)));
         this.write(v);
         this.reach(player,'r',at(p,-.11,-.048,.11));
-        if(u<1.09)this.frame(v,.336,.64);
+        if(u<(this.inserts?.span('vale')?.[0]??1.09))this.frame(v,.336,.64);
         else this.shot(p.position,V(.669,1.102,.456),this.phone?1.163:.686,.047);
       }else if(i<3)this.frame(i===1?v:player,i===1?.383:-.581,.307);
       else{

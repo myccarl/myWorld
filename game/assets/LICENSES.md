@@ -427,4 +427,11 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 | 素材 | 用途 | 来源 | 许可 |
 | --- | --- | --- | --- |
+| 第 2 章 `anim/hands/s02_*.glb` | 旧街的招牌、门框、面包铺柜台、水碗、货签、箱子、糖、收音机、背包和绳网等道具及动作 | `tools/blender/hand_shots/s02.py` 自建道具与手工编排动画，沿用上文已登记的 Microsoft Rocketbox 骨架、待机底姿和项目原创灰猫 | 自建部分归项目，人物沿用前述许可 |
+| 第 3 章 `anim/hands/s03_*.glb` | 修理间仪表、收音机、工价处小窗、簿册、回执、铁盒、猫粮和签字动作 | `tools/blender/hand_shots/s03.py` 自建道具与手工编排动画，沿用已登记的 Rocketbox 骨架、待机姿势、项目原创灰猫和自建收音机、钢笔等，字面由 `workbench_print.js` 绘制 | 自建部分归项目，人物沿用前述许可 |
+| 第 4 章 `anim/hands/s04_*.glb` | 旧煤栈接线盒、螺丝刀、布扎带、蜡盒、砖块、怀表、表盘、纸件、后屋铁炉和酒具及手部动画 | `tools/blender/hand_shots/s04.py` 自建道具及手工关键帧，复用项目钢笔、螺丝刀造型与已登记的 Microsoft Rocketbox 骨架及待机底姿，纸面由 `workbench_print.js` 绘制 | 自建部分归项目，人物沿用前述许可 |
+| 第 5 章 `anim/hands/s05_*.glb` | 房梁描图、记录证词、清偿提案、参选与担保书、座钟前的伤手、雨衣双人交接与面包 | `tools/blender/hand_shots/s05.py` 自建道具、纸面笔迹与手工编排动画，沿用项目钢笔、座钟、纱布造型及已登记的 Microsoft Rocketbox 骨架和待机姿势，纸面由 `workbench_print.js` 绘制 | 自建部分归项目，人物沿用前述许可 |
+| 第 6 章 `anim/hands/s06_*.glb` | 铁箍水位、探路鞋尖、空口袋、路牌灯笼、缠布挂钩、蓄电池箱、背带及左右肩负重动作 | `tools/blender/hand_shots/s06.py` 自建道具和手工关键帧，复用项目运河布景、缠布结构及已登记的 Microsoft Rocketbox 骨架和待机姿势 | 自建部分归项目，人物沿用前述许可 |
+| 第 7 章 `anim/hands/s07_*.glb` | 听证桌薪袋、自制旧麻布纹理与黑鞋带、蓄电池开关、听筒、笔录、账本、喇叭、钥匙、工牌、印匣及双人交接和签字动作 | `tools/blender/hand_shots/s07.py` 自建道具和手工关键帧，复用已登记的 Microsoft Rocketbox 骨架及待机底姿、项目钢笔、匹克签名笔画与纸面印字 | 自建部分归项目，人物沿用前述许可 |
+| 第 8 章 `anim/hands/s08_*.glb` | 修理间的打字机、钟表、台灯、纸件、纱布、茶具和手部动画 | `tools/blender/hand_shots/s08.py` 自建道具、手工编排动作，沿用上文已登记的 Microsoft Rocketbox 骨架及待机底姿 | 自建部分归项目，人物沿用前述许可 |
 | screwdriver（PierreB3D） | 第 9 章「拧螺丝」里的螺丝刀（1k） | [Poly Haven](https://polyhaven.com/a/screwdriver) | [CC0 1.0](https://polyhaven.com/license) |

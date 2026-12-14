@@ -18,6 +18,11 @@ let frame = 0;
 
 export function trackPose(ch) { live.add(new WeakRef(ch)); }
 
+// 手和道具由同一时间轴驱动时，只给人物补惯性会把接触点拖开。
+// 标记只对当帧有效，切镜和跳过都无需清理角色上的开关。
+const synced = new WeakMap();
+export function keepBakedPose(ch) { synced.set(ch, frame); }
+
 function topOf(o) { while (o.parent) o = o.parent; return o; }
 function shown(o) { for (let a = o; a; a = a.parent) if (!a.visible) return false; return true; }
 
@@ -35,7 +40,7 @@ function smooth(scene, camera) {
     if (!ch) { live.delete(ref); continue; }
     const root = ch.object;
     if (!root || topOf(root) !== scene) continue;
-    if (!shown(root)) { state.delete(ch); continue; }
+    if (synced.get(ch) === frame || !shown(root)) { state.delete(ch); continue; }
     let s = state.get(ch);
     const fresh = !s || s.seen !== frame - 1 || cut || !dt;
     if (!s) { s = { bones: new Map(), seen: frame }; state.set(ch, s); }

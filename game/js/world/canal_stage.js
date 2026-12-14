@@ -6,6 +6,9 @@ import {group,V,ease,label} from './story_objects.js';
 import {LockStage,PI,at,head,hand,batch} from './lock_stage.js';
 import {weather} from './canal_weather.js';
 import {dock,barge,cargo,lineTube} from './canal_set.js';
+import {handTakes} from './hand_take.js';
+import {resetHands} from './story_hands.js';
+import {releaseObject} from './weigh_room_cast.js';
 
 const deck=.32,bank=(x,z)=>V(x,deck,z);
 const centre=(a,b,k=.5)=>a.clone().lerp(b,k);
@@ -19,6 +22,43 @@ export async function build(w){
 }
 
 class Canal extends LockStage{
+  // 近景也在同一片码头里拍，保留实时水面、雨幕和驳船。换句时交回人物和摄影机。
+  line(key,i,line){
+    super.line(key,i,line);
+    this.handInsert?.take.root.removeFromParent();
+    this.handInsert=null;
+    const act=line[2]?.act;
+    if(act?.shot!=='hands')return;
+    const take=handTakes.select(act.do,key,i);
+    if(!take?.quay||!this.people[take.actor]?.ch.object.getObjectByName(take.rig))return;
+    this.inserts??={frame:u=>this.insertFrame(u),dispose:()=>{
+      for(const t of this.insertProps)releaseObject(t.root);
+    }};
+    this.insertProps??=new Set();
+    this.insertProps.add(take);
+    this.handInsert={take};
+    take.dress();
+    this.scene.add(take.root);
+    if(take.seconds>this.duration&&line[2].vo)this.length=take.seconds;
+  }
+  insertFrame(u){
+    if(!this.handInsert)return;
+    const {take}=this.handInsert,t=take.seconds*u/this.duration;
+    const {ch,root,ik}=this.people[take.actor];
+    this.faces.restore();resetHands(ch);ik.reset();
+    this.wrap.visible=this.battery.visible=false;
+    if(take.actor==='player')this.people.hero.root.visible=false;
+    const [x,y,z,heading]=take.quay;
+    root.visible=true;
+    root.position.set(x,y,z);root.rotation.set(0,heading,0);
+    take.root.position.copy(root.position);take.root.quaternion.copy(root.quaternion);
+    take.pose(ch,t);take.seek(t);
+    const view=take.views?.findLast(v=>t>=v.at)??take;
+    const focus=root.localToWorld(V(...view.look));
+    const offset=root.localToWorld(V(...(this.phone&&view.eyePortrait||view.eye))).sub(focus);
+    this.shot(focus,offset,2*offset.length()*Math.tan(21*PI/180),.038);
+    return this.scene;
+  }
   props(){
     this.shake=.0058;this.squint=.36;
     this.rope=lineTube(this,.026);

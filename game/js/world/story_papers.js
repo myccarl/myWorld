@@ -3,8 +3,14 @@ import {V,box,cyl,group,paint,plane,ease,shadow,brass,cream,ink} from './story_o
 // Only lettering on physical props lives here. Spoken text and IDs stay in
 // the voice tables and localised names are resolved when the slip is built.
 const entries={
+  hearingSheet:['WITNESS    STATEMENT','','','','________________'],
+  hearingCount:['VOTE    /    27','GREY LOCK','Scrutineer','__________________'],
+  hearingBond:['PARTNERSHIP','Share in pledge','Repayment','__________________'],
   notice:['GREY LOCK  •  NOTICE','WAGES ON DEPOSIT','Will you keep the interest too?'],
   absence:['ATTENDANCE','DAN WARD','SATURDAY   /   LATE SHIFT','ABSENT'],
+  workers:['BASKETS    I    II    III    IV','01 02 03 04 05 06 07 08 09','10 11 12 13 14 15 16 17 18','19 20 21 22 23 24 25'],
+  deduction:['WAGE SLIP    /    REVERSE','SATURDAY     •     1 MARCH','LATE SHIFT     D. WARD','CLOCK NUMBERS'],
+  cargoTag:['GREY LOCK     /     WHARF','','oe Ward','I     II     III     IV'],
   carbon:['CARBON COPY','BASKET       CLOCK No.','01   02   03   04','05   06   07   08','09   10   11   12'],
   compare:['MARCH     /     GREY LOCK','PUMP ROTA     PAY OFFICE','  4 MAR     |      4 MAR','  5 MAR     |      5 MAR','  6 MAR     |      6 MAR'],
   estimates:['ESTIMATES','Bell clapper','New relay','Replace clock'],
@@ -23,14 +29,17 @@ const entries={
   letter:['TO THE 27 MEN','My account of that evening','I took the money ...','','Signed  ___________'],
   map:['OLD STREET','                 HANDRAIL','                 CROSS HERE','                 REST','                 WEIGH-HOUSE'],
   signed:['STATEMENT','11 APRIL','GREY LOCK WEIGH-HOUSE','Signed','',''],
+  admission:['POLICE     /     STATEMENT','I shot Slater at Grey Lock','on 11 April.','Weigh-house'],
+  policeForm:['POLICE   /   STATEMENT','No. _______      Date _______','Name ______________________','___________________________'],
   confession:['POLICE     /     STATEMENT','11 APRIL','GREY LOCK WEIGH-HOUSE','Statement of the witness'],
   errors:['GREY LOCK','I txxtook the packets','to the offxxxice.','I xxxx handed them over.'],
+  watchTicket:['REPAIR TICKET','CUSTOMER','','POCKET WATCH       1','When my hand heals.'],
   repair:['REPAIR TICKET','CUSTOMER','POCKET WATCH       1'],
   correction:['THE POST    /    CORRECTION','VALE HANDLED THE WAGES','HALL SIGNED THE RECEIPT','WITHOUT CHECKING'],
   post:['THE POST      •      3','FRIDAY','GREY LOCK']
 };
 function print(c,kind,progress,name){
-  const rows=entries[kind],blue=['blue','carbon'].includes(kind);
+  const rows=entries[kind],blue=['blue','carbon','workers'].includes(kind);
   c.fillStyle=blue?'#a1bcc2':'#efe0b8';c.fillRect(0,0,512,320);
   c.fillStyle='#67492a10';
   for(let i=0;i<2200;i++)c.fillRect(i*167%512,(i*743+i*i)%319,2,2);
@@ -47,6 +56,7 @@ function print(c,kind,progress,name){
     }
     c.fillStyle=kind==='approved'||kind==='absence'&&i===3?'#8a3026':'#283a41';
     c.font=kind==='vale'&&i===4?'italic bold 96px Georgia':kind==='signature'||kind==='notice'&&i===2?'italic 36px Georgia':'bold 29px monospace';
+    if(kind==='cargoTag'&&i===2)c.font='italic bold 40px Georgia';
     c.fillText(rows[i],256,y,444);c.restore();
   }
   c.strokeStyle='#98372e';c.lineWidth=5;
@@ -67,9 +77,9 @@ function print(c,kind,progress,name){
       c.beginPath();c.moveTo(255,97);c.lineTo(302,152);c.lineTo(245,202);c.lineTo(273,260);c.stroke();
     }
   }
-  if(kind==='repair'||kind==='letter'||kind==='signed'){
+  if(kind==='watchTicket'||kind==='repair'||kind==='letter'||kind==='signed'){
     c.fillStyle='#223856';c.font='italic 31px Georgia,serif';
-    c.fillText(name,256,kind==='repair'?238:263,261);
+    c.fillText(name,256,kind==='watchTicket'?167:kind==='repair'?238:263,261);
   }
   if(kind==='post'){
     c.fillStyle='#5e5346';
@@ -163,4 +173,13 @@ export function paperShot(s){
 }
 
 // 在 Blender 里做好的手部特写（hand_take.js）也用这套印字：纸面 UV 铺满，贴图就是这张。
-export function printedPaper(kind,name){return paint(c=>print(c,kind,1,name));}
+export function printedPaper(kind,name,number){
+  return paint(c=>{
+    print(c,kind,1,name);
+    if(kind==='receipt'&&number){
+      if(number>1){c.fillStyle='#80583560';c.fillRect(0,0,512,320);}
+      c.fillStyle='#883724';c.font='bold 34px monospace';c.textAlign='right';
+      c.fillText('№ '+String(number).padStart(2,'0'),487,286);
+    }
+  });
+}

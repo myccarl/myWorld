@@ -14,8 +14,10 @@ import {witnessHands} from './story_witness.js';
 import {bodyShot} from './story_motion.js';
 import {getConfig} from '../config.js';
 import {handTakes} from './hand_take.js';
+import {reverseWall} from './street_interiors.js';
 
-const rigs={recovery:recoveryShot,body:bodyShot,paper:paperShot,bench:benchShot,radio:radioShot,animal:animalShot,
+import {cutaway} from './street_cutaways.js';
+const rigs={cutaway,recovery:recoveryShot,body:bodyShot,paper:paperShot,bench:benchShot,radio:radioShot,animal:animalShot,
   meter:meterShot,box:boxShot,tea:teaShot,canal:canalShot,vote:voteShot,keys:keysShot,kite:kiteShot};
 
 // Build the actual first insert behind the chapter curtain. Its meshes
@@ -58,7 +60,7 @@ export class StoryCloseup {
     p.frozen=true;
     // The camera is sometimes at the listener's eye, inside the coat or
     // directly behind the cap. Keep the rig alive, but out of these inserts.
-    this.hidePlayer=this.take?!!this.take.hideActor:['animal','canal','radio','kite'].includes(rig);
+    this.hidePlayer=this.take?!!this.take.hideActor:['animal','canal','radio','kite','cutaway'].includes(rig);
     this.saved.visible=p.object.visible;
     if(this.hidePlayer)p.object.visible=false;
     if(!this.take&&this.sips&&this.world.teaTable){
@@ -69,9 +71,10 @@ export class StoryCloseup {
     this.root.name='Story / '+this.kind;
     this.heading=p.heading;
     this.root.position.copy(p.position);this.root.rotation.y=p.heading;
-    const table=this.take?!this.take.body:!['body','animal','canal','kite'].includes(rig);
+    const table=this.take?!this.take.body:!['body','animal','canal','kite','cutaway'].includes(rig);
     if(this.take?table:rig!=='body')this.root.translateZ(rig==='tea'&&!this.take?-.35:-.51);
     this.table=table;
+    if(rig==='radio'&&this.world.storyDirector.scene?.indoor)this.backdrop=reverseWall(this.world,p,false);
     if(table){
       this.root.position.y+=p.forcedAnim==='sit'&&!this.take ? .84:1.086;
       if(rig==='radio'&&this.shopScenes.kind==='shop'){
@@ -267,6 +270,7 @@ export class StoryCloseup {
   }
   leave(){
     this.restore();
+    if(this.backdrop)releaseObject(this.backdrop);
     // Mail props share their atlas with the existing postman sequence.
     if(this.shared){this.shared.removeFromParent();this.shared.geometry.dispose();if(this.privateMaterial)this.shared.material.dispose();}
     if(this.witness){

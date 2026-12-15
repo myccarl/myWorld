@@ -8,6 +8,7 @@ import {lightWeighRoom} from './weigh_lighting.js';
 import {focusEyes} from './film.js';
 import {makeWeighLens} from './weigh_lens.js';
 import {beatClock} from './beat_clock.js';
+import {handTakes} from './hand_take.js';
 import {payDayCoverage} from './weigh_coverage.js';
 import {cinema} from './cinema.js';
 import {audio} from '../audio/audio.js';
@@ -48,7 +49,10 @@ export function createWeighRoom(world){
   set.dressCounterfoil(scene.getObjectByName('Weigh room blue counterfoil'));
   const compose=payDayCoverage(scene,actors.actors);
   const eyes={},roots={},focalPoint=V(0,0,0);
+  const parcel=new T.Group(),offset=V(-1.6,0,1.6);
   const ready=Promise.all([actors.ready,set.ready,lighting.ready]).then(()=>{
+    if(!set.root.parent)return; // A return to the title may have disposed the set during loading.
+    parcel.add(scene.getObjectByName('Player stage prop').children[0].clone());
     for(const role of new Set(Object.values(subjects))){
       roots[role]=scene.getObjectByName('weigh_actor_'+role);
       eyes[role]=roots[role]?.getObjectByName('head');
@@ -66,7 +70,50 @@ export function createWeighRoom(world){
   const spark=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(flashCanvas),transparent:true,
     depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
   spark.name='Weigh room · report';spark.visible=false;scene.add(spark);
-  const mark=V(0,0,.13);
+  const mark=V(0,.024,.144);
+  // 最后一句切回秤台。手、布边和道具都用同一条时间轴，交接期间不换道具。
+  parcel.rotation.set(0,Math.PI/2,Math.PI/2,'YXZ');
+  parcel.position.set(-.029,0,-.013);
+  let wrap;
+  function pocket(t,ratio,inside=false){
+    const take=inside?handTakes.select('insidePocket','draw',0):handTakes.select('pocketWeight','n1',1);
+    const a=actors.actors.player;
+    if(!take||!a.ch.object.getObjectByName(take.rig))return false;
+    if(wrap!==take.root){detach();wrap=take.root;scene.add(wrap);}
+    a.ik.reset();resetHands(a.ch);take.pose(a.ch,t);take.seek(t);
+    wrap.position.copy(a.stage.position).add(a.ch.object.position);
+    wrap.rotation.y=a.ch.heading;
+    // 贴袋以大腿根为基准。舞台的站姿和烘焙初始姿势有前后偏差。
+    const thigh=a.bones.thigh_r;
+    if(thigh){
+      const offset=wrap.worldToLocal(thigh.getWorldPosition(aim));
+      wrap.translateZ((offset.z+.024)*.66);
+    }
+    camera.position.copy(wrap.localToWorld(eye.fromArray(ratio<1?take.eyePortrait:take.eye)));
+    camera.lookAt(wrap.localToWorld(focalPoint.fromArray(take.look)));
+    return true;
+  }
+  function handover(t,ratio){
+    const take=handTakes.select('napkin','shot',5),other=handTakes.select(take?.partnerTake,'shot',5);
+    const {elsie,player}=actors.actors;
+    if(!take||!other||!elsie.ch.object.getObjectByName(take.rig)||!player.ch.object.getObjectByName(other.rig))return false;
+    if(wrap!==take.root){
+      detach();wrap=take.root;scene.add(wrap);wrap.position.copy(offset);
+      wrap.getObjectByName('Parcel').add(parcel);parcel.visible=true;
+    }
+    scene.getObjectByName('Player stage prop').visible=false;
+    for(const a of [elsie,player]){
+      a.ik.reset();resetHands(a.ch);a.stage.position.copy(offset);
+      if(a===player)a.stage.position.z-=1.02;
+      a.ch.object.position.set(0,0,0);a.ch.heading=a===player?Math.PI:0;
+      (a===player?other:take).pose(a.ch,t);
+    }
+    take.seek(t);
+    camera.position.fromArray(ratio<1?take.eyePortrait:take.eye).add(offset);
+    camera.lookAt(focalPoint.fromArray(take.look).add(offset));
+    return true;
+  }
+  function detach(){parcel.removeFromParent();wrap?.removeFromParent();wrap=null;}
   let clock, limit=Infinity, index=0;
   let afterReport=false,reported=false,heldThreat=2;
   return {
@@ -88,6 +135,7 @@ export function createWeighRoom(world){
       }
     },
     action(duration, seconds) {
+      if(cue==='shot'&&index===5)duration=handTakes.select('napkin','shot',5)?.length||duration;
       const end=age+duration;
       return clock=beatClock(duration, seconds, () => {
         age=Math.min(limit,Math.max(age,end));
@@ -134,9 +182,9 @@ export function createWeighRoom(world){
       afterReport=false;reported=false;spark.visible=false;
       cue=next;age=0;limit=Infinity;clock=null;index=0;
     },
-    dispose(){cinema.fade(0);spark.material.map.dispose();spark.material.dispose();actors.dispose?.();set.dispose?.();lens.dispose();lighting.dispose();scene.clear();},
+    dispose(){detach();cinema.fade(0);spark.material.map.dispose();spark.material.dispose();actors.dispose?.();set.dispose?.();lens.dispose();lighting.dispose();scene.clear();},
     render(dt){
-      for(const a of Object.values(actors.actors))resetHands(a.ch);
+      for(const a of Object.values(actors.actors)){a.propIK?.reset();resetHands(a.ch);}
       age=Math.min(limit,age+(clock ? clock.tick(dt) : dt));expression.restore();
       cinema.fade(cue==='entry'?.66*(1-T.MathUtils.smoothstep(age,0,.42)):0);
       const result=outcomes.has(cue),reportAt=cue==='gunshot'?.40:.23;
@@ -159,7 +207,7 @@ export function createWeighRoom(world){
         const free=accent?.id===id&&!['l','r'].some(s=>a.ik.saved.has(a.ik.bones['upperarm_'+s]));
         finishHands(a.ch,'counter',free?speak(accent,expression.since,audio.voiceHandle?.opening?.()||0,dt):null);
       }
-      actors.seatPaper();
+      actors.seatPaper();actors.poseProps();
       set.pose?.(cue,age,expression,dt);
       if(set.needle)set.needle.rotation.z=cue==='shot'?-1.12*Math.exp(-age*1.8)*Math.sin(Math.min(age,.8)*17):0;
       const canvas=world.renderer.domElement,ratio=canvas.width/Math.max(1,canvas.height);
@@ -169,6 +217,13 @@ export function createWeighRoom(world){
         camera.projectionMatrix.elements[9]-=ratio<1?.10:.08;
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       }
+      const decision=cue==='threat'&&world.storyDirector?.node?.system==='quickdraw';
+      if(decision&&pocket(expression.since,ratio,true)||
+         cue==='entry'&&index===1&&pocket(expression.since,ratio)||
+         cue==='shot'&&index===5&&handover(expression.since,ratio)){
+        lens.render(focalPoint,dt,true);return;
+      }
+      if(wrap)detach();
       const shot=cue==='shot' && index===2 ? 'entry' :
         cue==='shot' && index>=3 ? 'outstretched' :
         cue==='froze' && index===3 ? 'handover' : hold?(cue==='shot'?'playerResponds':'threat'):cue==='ledger'?ledgerShot:cue==='paper'?paperShot:cue;
@@ -177,7 +232,7 @@ export function createWeighRoom(world){
       const fit=width/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*aspect);
       if(ratio>=1&&fit>desired.length())desired.setLength(fit);
       desired.add(aim);
-      const coverage=(!hold||cue==='froze')&&compose(cue,index,expression.speaker,expression.since,age,ratio,desired,aim,focalPoint,ledgerShot);
+      const coverage=(!hold||cue==='froze'||cue==='gunshot'||cue==='shot')&&compose(cue,index,expression.speaker,expression.since,age,ratio,desired,aim,focalPoint,ledgerShot);
       const hardCut=cut||desired.distanceToSquared(eye)>1.10,k=hardCut?1:1-Math.exp(-dt*9);
       eye.lerp(desired,k);look.lerp(aim,k);cut=false;
       camera.position.copy(eye);camera.lookAt(look);
@@ -196,7 +251,7 @@ export function createWeighRoom(world){
           shadows.needsUpdate=true;shadowTime=hardCut?0:shadowTime%interval;
         }
       }
-      try{lens.render(focalPoint,dt,hardCut);}finally{shadows.autoUpdate=auto;}
+      try{lens.render(focalPoint,dt,hardCut,cue==='gunshot'&&index===1?T.MathUtils.smoothstep(expression.since,0,.54):0);}finally{shadows.autoUpdate=auto;}
     }
   };
 }

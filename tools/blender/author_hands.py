@@ -10,7 +10,9 @@
   quay=[x,y,z,偏航弧度] 把人物、道具和机位一起放进运河舞台的游戏坐标。
   听证会在原舞台时间 span=[起, 止] 内插入近景。more 是本句后续插镜的键，peer 是同框对手的键，
   peerPose=[x,y,z,偏航弧度] 用游戏坐标描述对手站位，默认隔桌相向。
-  <章>：hand_shots/ 下的模块名，比如 s09。
+  <章>：hand_shots/ 下的模块名，比如 s09。末尾加 --female 时只导出女性玩家的镜头，
+  人物目录另放 rb_suit_female.glb，输出到单独目录，沿用同一把尺和同一份道具轨迹。
+  压缩后放到 hands/female/，把 file（加 female/ 前缀）、rig 和 keepPose 写进同一键的 female 子项。
   每个镜头输出 <输出目录>/<章>_<镜头>.glb（人物骨架的一段动画 + 带动画的道具），并更新 <输出目录>/takes.json
  （时长、谁的手、镜头、纸面印什么）。
 
@@ -31,6 +33,9 @@ from hands_lib import Actor, Stage, b2g, bake, base_rows, build_extras, export, 
 from hand_shots.common import TABLE, L, mats  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
+FEMALE = "--female" in ARGS
+if FEMALE:
+    ARGS.remove("--female")
 CHARS, OUT, CHAPTER = Path(ARGS[0]), Path(ARGS[1]), ARGS[2]
 PREVIEW = ARGS[3] if len(ARGS) > 3 and ARGS[3] != "-" else None
 ONLY = ARGS[4].split(",") if len(ARGS) > 4 else None
@@ -50,8 +55,13 @@ CAST = {
     "cat": ("cat.glb", 1, 0, "Harbour_shorthair_rig"),
     "elsie": ("rb_suit_elsie.glb", .94808, .00047, "Business_Female_01_rig"),
 }
+if FEMALE:
+    CAST["player"] = ("rb_suit_female.glb", .975298262, .000488418, "Business_Female_03_rig")
 mod = importlib.import_module("hand_shots." + CHAPTER)
 mod.SRC_DIR = HERE / "tea_sources"
+if CHAPTER == "s09":
+    # 额外镜头复用 s02 的手型，而 s02 里的笔、砝码取自 s09。基本部件先加载。
+    mod.SHOTS.update(importlib.import_module("hand_shots.s09_extras").SHOTS)
 
 
 def run(key, cls):
@@ -110,9 +120,20 @@ def run(key, cls):
 manifest_path = OUT / "takes.json"
 manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
 for key, cls in mod.SHOTS.items():
+    if FEMALE and cls.actor != "player":
+        continue
     if ONLY and key not in ONLY:
         continue
-    manifest[f"{mod.SCENE}/{key}"] = run(key, cls)
+    name = f"{mod.SCENE}/{key}"
+    info = run(key, cls)
+    if FEMALE:
+        # --hand-take 会省略常量轨道，运行时必须从这套骨架而非上一动作补齐。
+        info["keepPose"] = True
+    elif "female" in manifest.get(name, {}):
+        info["female"] = manifest[name]["female"]
+    manifest[name] = info
+    for alias in getattr(mod, "ALIASES", {}).get(key, []):
+        manifest[f"{alias['scene']}/{alias['kind']}"] = {**info, **alias}
     print("TAKE", key, cls.seconds)
 manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
 print("DONE")

@@ -3,13 +3,14 @@ import {mesh} from './story_objects.js';
 
 // The inserts are shot at a different scale from the navigable canal.
 // Displace only the visible patch. Use a broad crest shape underneath the smaller ripples.
-export function current(root,low){
+export function current(root,low,calm=false){
   const n=low?32:72,geo=new T.PlaneGeometry(3.9,3.9,n,n);geo.rotateX(-Math.PI/2);
   const surface=mesh(root,geo,0x645646),mat=surface.material;
   const phase={value:0};
   mat.roughness=.26;mat.emissiveIntensity=.08;
   mat.onBeforeCompile=shader=>{
     shader.uniforms.flow=phase;
+    shader.uniforms.calm={value:calm?1:0};
     shader.vertexShader='uniform float flow; varying vec3 wave;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec2 p=position.xz;
@@ -19,6 +20,7 @@ export function current(root,low){
       wave=transformed;`);
     shader.fragmentShader=`
       uniform float flow;
+      uniform float calm;
       varying vec3 wave;
       float randWater(vec2 p){
         vec3 a=fract(p.xyx*vec3(.1031,.11369,.13787));
@@ -42,6 +44,7 @@ export function current(root,low){
       float fres=1.-abs(dot(normal,normalize(vViewPosition)));
       outgoingLight=mix(s,gleam,.08+smoothstep(.34,.85,rough)*.82+fres*.08);
       outgoingLight+=vec3(.9,.91,.85)*foam;
+      outgoingLight=mix(outgoingLight,vec3(.018,.021,.022)+outgoingLight*.37,calm);
       #include <opaque_fragment>`);
   };
   return u=>{phase.value=u;};

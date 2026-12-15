@@ -1,9 +1,9 @@
-import {followGrip} from './story_hands.js';
+import {batteryCase,carryCase} from './story_battery.js';
 import * as T from 'three';
 import {getFlag} from '../state.js';
 import {audio} from '../audio/audio.js';
-import {group,V,ease,label} from './story_objects.js';
-import {LockStage,PI,at,head,hand,batch} from './lock_stage.js';
+import {group,V,ease} from './story_objects.js';
+import {LockStage,PI,at,head,hand} from './lock_stage.js';
 import {weather} from './canal_weather.js';
 import {dock,barge,cargo,lineTube} from './canal_set.js';
 import {handTakes} from './hand_take.js';
@@ -63,18 +63,7 @@ class Canal extends LockStage{
     this.shake=.0058;this.squint=.36;
     this.rope=lineTube(this,.026);
     this.splash=V();
-    const box=this.battery=group(this.scene),iron=this.mat('iron',0xb89d7b,.29);
-    this.block(box,this.mat('oak',0x976648),.49,.327,.332,0,0,0);
-    for(const d of [-1,1]){
-      this.block(box,iron,.052,.35,.35,d*.17,0,0);
-      this.post(box,iron,.022,.12,d*.114,.218,0);
-    }
-    this.post(box,iron,.023,.249,0,.27,0).rotation.z=PI/2;
-    for(const d of [-1,1]){
-      const sign=label(box,'CELL  12',.216,.102,'#d5b373','#241e1b',0,0,d*.168);
-      sign.rotation.set(0,d===1?0:PI,0);
-    }
-    batch(box);
+    this.battery=batteryCase(this.world,this.scene);
     const cap=this.cap=group(this.scene),felt=this.mat('cloth',0x53504c);
     this.solid(cap,new T.SphereGeometry(.122,18,10),felt).scale.set(1,.65,1.25);
     this.post(cap,felt,.114,.016,0,-.042,.076).scale.z=.88;
@@ -160,22 +149,9 @@ class Canal extends LockStage{
     return a;
   }
   carry(a,k,walking=false){
-    const box=this.battery,injured=!!getFlag('brum_hero_hand');
-    const side=(injured?-1:1)*(1-2*k),lift=Math.sin(k*PI),bounce=.021*Math.cos(this.t*8);
-    box.visible=true;
-    box.position.copy(at(a.root,.348*side,1.296-lift*.33+bounce,-.176-.24*lift));
-    box.quaternion.copy(a.root.quaternion);box.rotateY(PI/2-.84*side);box.rotateZ(.082+.038*Math.cos(this.t*(walking?8:3)));
-    // A quarter of the crossing is double support. Switch the lead only
-    // within that interval, keeping both hands on separate parts of the bar.
-    const lead=side>=0?1:-1;
-    const axis=V(1,0,0).applyQuaternion(box.quaternion);
-    for(const d of [lead,-lead]){
-      const arm=d>0?'r':'l',w=ease(d*side,-.68,-.22);
-      if(w<1)this.reach(a,arm,at(a.root,d*.22,1.04,-.196));
-      const local=V(.055*d,.27,0);
-      const pad=this.grip(a,arm,box.localToWorld(local.clone()),axis,V(-d,-.26,-.32).applyQuaternion(a.root.quaternion),w,.023);
-      if(d===lead)followGrip(box,local,pad);
-    }
+    const injured=!!getFlag('brum_hero_hand');
+    const phase=this.clock*6.38,step=walking?Math.sin(phase):.08*Math.sin(phase*.4);
+    carryCase(a.ik,a.root,this.battery,injured?-1:1-2*k,step);
     if(injured){
       this.wrap.visible=true;this.wrap.position.copy(hand(a,'r'));
       this.wrap.quaternion.copy(a.ik.bones.hand_r.getWorldQuaternion(new T.Quaternion()));
@@ -225,7 +201,7 @@ class Canal extends LockStage{
     this.grip(p,'l',left,V(0,0,1),V(1,0,0));
     for(const d of [-1,1])this.grip(hero,d===1?'r':'l',at(hero.root,d*.093,1.17,-.44-.13*d+.08*tug),V(0,0,1),V(1,0,0));
     this.face(hero,head(this.first));this.face(p,head(this.first));
-    this.battery.visible=true;this.battery.position.set(-2.72,.51,4.77);this.battery.rotation.set(0,.22,0);
+    this.battery.visible=true;this.battery.position.set(-2.72,.451,4.77);this.battery.rotation.set(0,.22,0);
     const a=hand(p,'r'),b=hand(this.first,'r');
     const target=attempt===2?b:V(attempt?-1.76:-.75,0,attempt?.64:1.04);
     const tip=centre(a,target,.027+.973*reach);
@@ -316,7 +292,10 @@ class Canal extends LockStage{
       const axis=wrist.clone().sub(hero.ik.bones.lowerarm_r.getWorldPosition(V())).normalize();
       this.grip(p,'l',wrist.addScaledVector(axis,-.046),axis,V(.25,-1,.1),ease(u,0,.4),.031);
     }
-    if(this.who==='hero'){
+    if(!feeling&&i<=1){
+      // 顺着桥板望下去，让两侧的断面、停住的脚和下面的渠水同时入画。
+      this.shot(V(0,.224,3.98),V(.16,1.816,.83),this.phone?3.48:1.55,.032);
+    }else if(this.who==='hero'){
       this.shot(head(hero).add(V(0,-.14,0)),V(-1.24,.08,1.18),this.phone?2:1.46,.07);
     }
     else if(!feeling&&i===2&&u<2.64)this.shot(V(.51,.38,3.63),V(-.62,.68,1.39),this.phone?1.83:1.12,.038);

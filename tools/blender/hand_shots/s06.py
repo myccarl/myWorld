@@ -422,3 +422,22 @@ class Take(Lift):
 
 SHOTS.update(carryLeft=Left,switchLoad=Change,switchWrapped=ChangeWrapped,liftLoad=Lift,
              liftWrapped=LiftWrapped,takeLoad=Take)
+
+class March(Load):
+    """踏上坡前扶住肩带，步子渐慢。岔口与坡上共用同一个扛箱动作。"""
+    nodes=["slope"]
+    seconds=3.63
+    step=.082
+    eye,look=V(-.641,1.475,1.437),V(-.111,.247,1.351)
+    eye_portrait=V(-.983,2.31,1.581)
+
+    def motion(self,t):
+        beat=7*t-.683*t*t
+        return -1,.024,1.326+.018*sin(beat)-.034*ease(t,.627,3.54)
+
+    def lean(self,t):
+        beat=7*t-.683*t*t
+        return self.look_down(11+6*ease(t,.31,3.47)+2*sin(beat),9,3*cos(beat))
+
+SHOTS["slow"]=March
+ALIASES={"slow":[dict(scene="s05_warning",kind="carry",nodes=["n7"])]}

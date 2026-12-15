@@ -244,8 +244,8 @@ class Offer(Town):
     seconds=2.8
     step=.064
     side=V(.82,.565,1.39),V(.001,.51,1.167)
-    eye,look=V(-.661,.692,1.731),V(.001,.516,1.177)
-    eye_portrait=V(-1.309,.815,2.053)
+    eye,look=V(-.533,.615,1.61),V(.001,.516,1.201)
+    eye_portrait=V(-1.02,.697,1.844)
     delay=0
     injured=food=pocket=False
 
@@ -315,8 +315,8 @@ class Accept(Offer):
 class LeftCoat(Offer):
     partnerTake="acceptLeft"
     injured=True
-    eye,look=V(.784,.606,1.717),V(.006,.431,1.18)
-    eye_portrait=V(1.623,.756,2.071)
+    eye,look=V(.57,.564,1.603),V(.006,.469,1.199)
+    eye_portrait=V(1.11,.628,1.821)
 
 
 class AcceptLeft(Accept):
@@ -395,3 +395,233 @@ class LastCrumb(Accept):
 
 SHOTS.update(give=Offer,accept=Accept,leftCoat=LeftCoat,acceptLeft=AcceptLeft,
              emptyCoat=EmptyCoat,feelPocket=FeelPocket,shoulder=Shoulder,lastCrumb=LastCrumb)
+
+# 秤台上的交接。两个人共用一个中心，布边绕各自的折痕翻过去。
+def bundle_at(t):
+    k=ease(t,1.34,2.77)
+    return arc(L(-.041,.067,.166),L(.012,-.034,.049),k,.028)
+
+
+class Napkin(Town):
+    actor="elsie"
+    nodes=["shot"]
+    partnerTake="releaseParcel"
+    seconds=6.9
+    step=.082
+    eye,look=L(.192,.295,.557),L(0,-.013,.079)
+    eye_portrait=L(.305,.288,1.113)
+    side=L(.735,-.014,.261),look
+    options=dict(SET,guest=True)
+
+    def edge(self,d,t):
+        k=ease(t,2.94,4.179) if d==-1 else ease(t,4.34,5.64)
+        return anchor(L(.012+.123*d,-.034,.008+.078*k+.012*(d==1)*k),
+                      rot(FWD,-d*(179 if d==-1 else 176)*k))
+
+    def build(self):
+        m=self.M
+        cloth=material("Washed linen",(.791,.709,.534,1),.98)
+        selvedge=material("Blue thread",(.15,.202,.24,1),.81)
+        self.part(box("Scale",1.17,.69,.07,m["wood"]),L(0,0,-.073))
+        for d in (-1,1):
+            self.part(box("Lip",1.17,.018,.009,m["brass"]),L(0,.325*d,-.006))
+        # 剧场将现有道具挂到此节点。预览时用同尺寸的包裹代替。
+        socket=self.group("Parcel",lambda t:anchor(bundle_at(t),rot(UP,8-12*ease(t,.98,2.67))))
+        dummy=box("Check",.192,.101,.06,m["iron"],-.03)
+        dummy.parent=socket
+        self.debug.append(dummy)
+        self.part(box("Cloth",.247,.242,.007,cloth),L(.012,-.034))
+        for d in (-1,1):
+            flap=self.group("Fold",lambda t,d=d:self.edge(d,t))
+            vs,fs=[],[]
+            for i in range(19):
+                for j in range(19):
+                    vs.append(V(d*.202*i/18,.24*(j/18-.5),.0028*sin(.88*j+.3*i)+.002*cos(i+j)))
+                    n=len(vs)-1
+                    if i*j:fs.append((n-20,n-1,n,n-19))
+            ob=mesh_obj("Linen",vs,fs,cloth)
+            for poly in ob.data.polygons:poly.use_smooth=True
+            self.part(ob,V(0,0),root=flap)
+            self.part(box("Hem",.008,.24,.007,selvedge,-.003),V(d*.184,0),root=flap)
+            def crease(t,d=d):
+                h=self.edge(d,t).translation.z-1.086
+                return pose_m(L(.012+.123*d,-.034),rot(UP,0),(1,1,h+.003))
+            self.add(box("Turn",.007,.24,1,cloth),crease)
+
+    def hand(self,s,t):
+        d=1 if s=="r" else -1
+        k=ease(t,.28,1.12)
+        p=arc(L(.226*d,-.166,.084),bundle_at(t)+V(.086*d,-.027,.001),k,.046)
+        a,b=(2.76,2.971) if d<0 else (3.49,4.32)
+        q=self.edge(d,t)@V(.19*d,-.015,.009)
+        p=arc(p,q,ease(t,a,b),.082)
+        last=4.21 if d<0 else 5.67
+        p=arc(p,L(.236*d,-.143,.081),ease(t,last,last+.859),.089)
+        return self.pinch(s,p)
+
+    def lean(self,t):
+        return self.look_down(11+14*bump(t,.1,.97,2.213,3.407),18)
+
+    def grips(self,t):
+        return [(s,"pinch",.24+.76*bump(t,.29,1.11,end,end+.31)) for s,end in (("l",4.16),("r",5.66))]
+
+
+class ReleaseParcel(Town):
+    seconds=Napkin.seconds
+    nodes=["shot"]
+    step=.067
+    options=SET
+    eye,look=L(.412,.177,.37),L(0,-.061,.139)
+
+    def build(self):
+        pass
+
+    def hand(self,s,t):
+        if s=="l":return None,0
+        p=arc(opposite(bundle_at(t)+V(-.022,.032,.011)),L(.199,-.214,.144),ease(t,1.207,2.167),.085)
+        return self.pinch(s,p)
+
+    def grips(self,t):
+        return [("r","grip",1-.91*ease(t,1.084,1.441))]
+
+
+class Escapement(Town):
+    nodes=["learn_hands"]
+    seconds=7.65
+    step=.068
+    options=DESK
+    eye,look=L(-.067,-.213,.385),L(0,-.046,.029)
+    eye_portrait=L(-.08,-.199,.857)
+    side=L(.472,-.074,.167),look
+    seat=L(.018,-.028,.03)
+
+    def wheel(self,r,teeth):
+        m=self.M
+        parts=[disk(.008,.009,m["brass"])]
+        for i in range(teeth):
+            q=rot(UP,i*360/teeth)
+            parts.append(put(box("Tooth",r*.219,.006,.006,m["brass"]),q@V(r,0),q))
+            if i%4==0:parts.append(put(box("Spoke",r,.004,.004,m["brass"]),q@V(r*.465,0),q))
+        parts.append(lathe("Rim",[(r-.005,0),(r,0),(r,.006),(r-.005,.006),(r-.005,0)],36,m["brass"],False))
+        return combine(parts,"Wheel")
+
+    def fit(self,t):
+        p=arc(L(.114,-.112,.004),self.seat,ease(t,.384,2.205),.054)
+        p.z+=.071*bump(t,2.556,3.313,3.852,4.824)
+        turn=180*(1-ease(t,3.013,3.87))
+        return anchor(p,rot(UP,158*max(t-5.22,0))@rot(FWD,turn))
+
+    def build(self):
+        m=self.M
+        clock(self,L(-.192,.116))
+        self.part(disk(.109,.015,m["wood"],48),L(-.017,-.032))
+        self.part(disk(.098,.011,m["iron"],48),L(-.017,-.032,.015))
+        self.part(disk(.004,.033,m["silver"]),self.seat-UP*.005)
+        self.add(self.wheel(.035,24),self.fit)
+        self.add(self.wheel(.044,32),lambda t:anchor(self.seat-RIGHT*.082,rot(UP,7-118.5*max(0,t-5.22))))
+        for x in (-.127,.059):
+            self.part(disk(.014,.003,m["copper"]),L(x,-.154,.001))
+        pivot=L(-.025,.027,.039)
+        self.add(box("Pendulum",.005,.074,.006,m["silver"]),lambda t:anchor(pivot,rot(UP,23*sin(19*t)*ease(t,5.27,5.56))))
+
+    def hand(self,s,t):
+        if s=="l":return self.press(s,L(-.126,-.08,.017))
+        p=self.fit(t)@V(.021,0,.005)
+        return self.pinch(s,arc(p,L(.149,-.13,.089),ease(t,4.862,5.429),.038))
+
+    def grips(self,t):
+        return [("r","pinch",1-.8*ease(t,4.819,5.32)),("l","flat",1)]
+
+
+SHOTS.update(napkin=Napkin,releaseParcel=ReleaseParcel,escapement=Escapement)
+
+class PocketWeight(Town):
+    """袋口贴合外套。中间受力下坠，袋角留在侧缝。"""
+    body=True
+    nodes=["n1"]
+    seconds=4.46
+    step=.078
+    eye,look=V(.57,.489,1.169),V(.111,.129,1.012)
+    eye_portrait=V(.683,.632,1.222)
+    side=V(.893,-.022,1.021),look
+    options=dict(keepPose=True)
+    inside=False
+
+    def depth(self,t):
+        if self.inside:return .024+.013*ease(t,.272,1.06)
+        return .027*ease(t,.192,1.417)-.005*ease(t,2.1,3.8)
+
+    def shell(self,u,v):
+        # 横向包住腰线，底部随重量鼓起，袋口与里衬有不同的弧度。
+        a=(36+u*(38 if self.female else 32))*pi/180
+        k=max(0,1-u**4)
+        r=self.radius+(.008 if self.female else .013)*v
+        puff=(.041+.029*sin(pi*v)-.006*v) if self.inside else (.015+.021*v)
+        pleat=.003*sin(u*11-6*v)*(.3+v)+.006*sin(6*u+4*v)*v+.01*max(0,1-abs(u+.46-.42*v)*2.5)
+        r+=k*(puff*(1-v**10)+pleat)-.019*abs(u)**9-.011*v**9
+        return V(r*sin(a),r*cos(a),-.153*v-.012*k-.018*k*v-.011*u)
+
+    def build(self):
+        # 从两份衣装网格在大腿根上方的横截面分别量得，避免按身高等比缩放。
+        self.female="Female" in self.a.arm.name
+        hip=self.a.bone_world(0,"thigh_r")
+        self.radius=.139 if self.female else .17
+        self.top=hip.z+(.198 if self.female else .202)
+        fabric=(.19,.12,.083,1) if self.female else (.025,.025,.031,1)
+        cloth=material("Tailored wool",fabric,.95)
+        shadow=material("Pocket lining",(.012,.008,.006,1),.93)
+        def shade(z):
+            return material("Seam",tuple(c*z for c in fabric[:3])+(1,),.89)
+        piping,thread=shade(.45),shade(2.11)
+        def cut(name,fn,n,m,mat):
+            verts,faces,uv=[],[],[]
+            for j in range(m+1):
+                for i in range(n+1):
+                    verts.append(fn(i*2/n-1,j/m))
+                    uv.append((i/n,j/m))
+                    if i*j:
+                        k=len(verts)-1
+                        faces.append((k-n-2,k-n-1,k,k-1))
+            obj=mesh_obj(name,verts,faces,mat,uv)
+            for poly in obj.data.polygons:poly.use_smooth=True
+            return obj
+        def drop(t):
+            return anchor(V(0,0,self.top-self.depth(t)))
+        g=self.group("Pocket",drop)
+        self.part(cut("Gusset",self.shell,26,16,cloth),V(0,0),root=g)
+        def recess(u,v):
+            p=self.shell(u,0)
+            return p*(1-.39*v)-UP*(v*.013)
+        self.part(cut("Mouth",recess,24,2,shadow),V(0,0),root=g)
+        def seam(u,v):
+            return self.shell(u,v)+V(.618,.786)*.002
+        for a,b,mat in [(0,.019,piping),(.02,.031,thread),(.032,.105,cloth),(.106,.121,piping),(.925,.943,piping),(.91,.92,thread)]:
+            obj=cut("Welt",lambda u,v:seam(u,a+(b-a)*v),24,2,mat)
+            self.part(obj,V(.001*a,.001*a),root=g)
+        for side in (-1,1):
+            self.part(cut("Binding",lambda u,v:seam(side*.875+u*.013,v),1,12,piping),V(0,0),root=g)
+
+    def hand(self,s,t):
+        if s=="l":return None,0
+        n=V(.612,.791)
+        if self.inside:
+            point=n*(self.radius+.041)+UP*(self.top-self.depth(t)-.022-.02*ease(t,.14,1.05))
+            return self.at(s,point,V(-.21,.17,-1),-n),1
+        touch=ease(t,.014,.816)
+        point=self.shell(.181,.157)+V(0,0,self.top-self.depth(t))+.04*n
+        point=arc(point+V(.066,.041,-.052),point,touch,.065)
+        return self.at(s,point,V(-.251,.31,-1),-n),1
+
+    def grips(self,t):
+        return [("r","grip",.51+.45*ease(t,.14,.903))] if self.inside else [("r","flat",.902)]
+
+
+class InsidePocket(PocketWeight):
+    nodes=["draw"]
+    inside=True
+    seconds=2.74
+    eye,look=V(.538,.444,1.235),V(.127,.131,1.016)
+    eye_portrait=V(.642,.575,1.286)
+
+
+SHOTS.update(pocketWeight=PocketWeight,insidePocket=InsidePocket)

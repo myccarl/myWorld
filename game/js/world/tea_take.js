@@ -2,6 +2,7 @@
 //   - 埃尔西、玩家各一段烘焙好的骨骼动画，手和茶具的接触已经对好，这里不再用 IK 掰手；
 //   - 茶具、折凳、茶水带自己的动画，坐标就是门口那一场的世界坐标；
 //   - 喝的那一下取自 CMU 动捕 79_38（头、颈、上身），其余是手动关键帧。
+import {getConfig} from '../config.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -17,7 +18,10 @@ const RIGS={elsie:'Business_Female_01_rig',player:'Business_Male_03_rig'};
 export class TeaTake{
   constructor(world){this.world=world;this.root=null;this.ready=null;this.length=0;}
   load(){
-    return this.ready??=Promise.all(['props/tea_s09','anim/tea_elsie','anim/tea_player'].map(n=>load(`assets/${n}.glb`)))
+    const female=getConfig()?.player==='f';
+    this.rig=female?'Business_Female_03_rig':RIGS.player;
+    const pair=female?['props/tea_s09_female','anim/tea_female']:['props/tea_s09','anim/tea_player'];
+    return this.ready??=Promise.all([pair[0],'anim/tea_elsie',pair[1]].map(n=>load(`assets/${n}.glb`)))
       .then(([props,elsie,player])=>{
         this.root=props.scene;this.root.name='tea_s09';
         this.root.traverse(o=>{if(o.isMesh){o.castShadow=o.name!=='tea_stream';o.receiveShadow=true;}});
@@ -41,7 +45,7 @@ export class TeaTake{
     this.mixer.update(0);
   }
   matches(elsie,player){
-    return [['elsie',elsie],['player',player]].every(([id,ch])=>ch?.addClip&&ch.object.getObjectByName(RIGS[id]));
+    return [['elsie',elsie],['player',player]].every(([id,ch])=>ch?.addClip&&ch.object.getObjectByName(id==='player'?this.rig:RIGS.elsie));
   }
   fits(id,ch){
     const [x,z]=SEATS[id],p=ch.object.getWorldPosition(new T.Vector3());

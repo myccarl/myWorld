@@ -34,12 +34,12 @@ export const directions={
   lawson_no:'lawson react -',lawson_feint:'lawson nod close',elsie_seen:'elsie door away -'
  },
  s05:{
-  weeks_shot:'elsie @evidence @shut @removePage knock -',learn_unarmed:'fisherman @flood nod',
+  weeks_shot:'elsie @inquest @shutters @removePage knock -',learn_unarmed:'fisherman @ripples @bow',
   learn_visits:'elsie @envelope @tea me @cup',n3:'elsie me @removePage knock @shiftCup',
   learn_rail:'hero @rail @cup',learn_names:'elsie me close',weeks_hand:'hero @palm @removePage elsie - close',
-  learn_hands:'hero - nod',learn_writes:'hero - - close',n4:'postman wide elsie',
+  learn_hands:'hero @escapement nod',learn_writes:'hero - - close',n4:'postman wide elsie',
   prepare_public:'postman @evidence elsie me',prepare_pay:'postman - close me',
-  prepare_seat:'elsie - close -',n4_wind:'elsie wide close',n5:'hero @notice @flood wide close - - - -',
+  prepare_seat:'elsie - close -',n4_wind:'elsie wide close',n5:'hero @hearingNotice @alarmBell wide close - - - -',
   n6_ask:'hero nod',n7:'elsie - close away'
  },
  s06:{
@@ -68,7 +68,7 @@ export const directions={
   n1:'elsie @map me - - - - - -',
   end_public:'elsie - wide close me',end_pay:'elsie - - nod',end_seat:'elsie - me close -',
   end_legacy:'elsie @ledger',sister:'elsie - - me close - - nod',
-  district:'elsie - stroll - @reflections - @empty'
+  district:'elsie - stroll - @reflections - oldStreet'
  }
 };
 export function directedLines(n){

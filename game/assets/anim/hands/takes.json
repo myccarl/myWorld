@@ -38,7 +38,12 @@
   ],
   "kind": "coins",
   "scene": "s09_daybreak",
-  "file": "s09_coins.glb"
+  "file": "s09_coins.glb",
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s09_coins.glb",
+   "keepPose": true
+  }
  },
  "s09_daybreak/correction": {
   "actor": "player",
@@ -75,7 +80,12 @@
   ],
   "kind": "correction",
   "scene": "s09_daybreak",
-  "file": "s09_correction.glb"
+  "file": "s09_correction.glb",
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s09_correction.glb",
+   "keepPose": true
+  }
  },
  "s09_daybreak/lastPay": {
   "actor": "elsie",
@@ -142,7 +152,12 @@
   ],
   "kind": "pocketLetter",
   "scene": "s09_daybreak",
-  "file": "s09_pocketLetter.glb"
+  "file": "s09_pocketLetter.glb",
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s09_pocketLetter.glb",
+   "keepPose": true
+  }
  },
  "s09_daybreak/post": {
   "actor": "player",
@@ -199,9 +214,18 @@
   ],
   "kind": "post",
   "scene": "s09_daybreak",
-  "file": "s09_post.glb"
+  "file": "s09_post.glb",
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s09_post.glb",
+   "keepPose": true
+  }
  },
  "s09_daybreak/receipt": {
+  "kind": "receipt",
+  "scene": "s09_daybreak",
+  "file": "s09_receipt.glb",
+  "nodes": null,
   "actor": "player",
   "rig": "Business_Male_03_rig",
   "seconds": 9.6,
@@ -235,9 +259,18 @@
    "inkwell",
    "pen"
   ],
-  "kind": "receipt",
-  "scene": "s09_daybreak",
-  "file": "s09_receipt.glb"
+  "variants": [
+   {
+    "node": "end_seat",
+    "index": 0,
+    "kind": "removeName"
+   }
+  ],
+  "keepPose": true,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s09_receipt.glb"
+  }
  },
  "s09_daybreak/screw": {
   "actor": "hero",
@@ -305,9 +338,18 @@
   "props": [
    "stamp",
    "pencil_tick"
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s09_stamp.glb",
+   "keepPose": true
+  }
  },
  "s09_daybreak/tally": {
+  "kind": "tally",
+  "scene": "s09_daybreak",
+  "file": "s09_tally.glb",
+  "nodes": null,
   "actor": "player",
   "rig": "Business_Male_03_rig",
   "seconds": 6.4,
@@ -342,9 +384,18 @@
    "tally_tag",
    "tally_cord"
   ],
-  "kind": "tally",
-  "scene": "s09_daybreak",
-  "file": "s09_tally.glb"
+  "variants": [
+   {
+    "node": "district",
+    "index": 0,
+    "kind": "signHall"
+   }
+  ],
+  "keepPose": true,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s09_tally.glb"
+  }
  },
  "s08_night/letter": {
   "kind": "letter",
@@ -392,7 +443,11 @@
    -0.47,
    2.21,
    -0.055
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_letter.glb"
+  }
  },
  "s08_night/map": {
   "kind": "map",
@@ -440,7 +495,11 @@
    -0.47,
    2.21,
    -0.055
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_map.glb"
+  }
  },
  "s08_night/confession": {
   "kind": "confession",
@@ -488,7 +547,11 @@
    -0.47,
    2.21,
    -0.055
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_confession.glb"
+  }
  },
  "s08_night/errors": {
   "kind": "errors",
@@ -536,7 +599,11 @@
    -0.47,
    2.21,
    -0.055
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_errors.glb"
+  }
  },
  "s08_night/repair": {
   "kind": "repair",
@@ -586,7 +653,11 @@
    -0.47,
    2.21,
    -0.055
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_repair.glb"
+  }
  },
  "s08_night/pocket": {
   "kind": "pocket",
@@ -624,7 +695,11 @@
    0.69,
    1.58,
    -0.71
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_pocket.glb"
+  }
  },
  "s08_night/typeBlue": {
   "kind": "typeBlue",
@@ -1178,7 +1253,11 @@
    -0.47,
    2.21,
    -0.055
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_carbonStack.glb"
+  }
  },
  "s08_night/empty": {
   "kind": "empty",
@@ -1222,7 +1301,11 @@
    -0.47,
    2.21,
    -0.055
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_empty.glb"
+  }
  },
  "s08_night/clock": {
   "kind": "clock",
@@ -1264,7 +1347,11 @@
    -0.47,
    2.21,
    -0.055
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_clock.glb"
+  }
  },
  "s08_night/fold": {
   "kind": "fold",
@@ -1429,7 +1516,11 @@
    -0.47,
    2.21,
    -0.055
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_sort.glb"
+  }
  },
  "s08_night/tea": {
   "kind": "tea",
@@ -1481,7 +1572,11 @@
     "node": "n1",
     "kind": "firstPour"
    }
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_tea.glb"
+  }
  },
  "s08_night/firstPour": {
   "kind": "firstPour",
@@ -1572,7 +1667,11 @@
    -0.47,
    2.21,
    -0.055
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s08_firstSip.glb"
+  }
  },
  "s08_night/cup": {
   "kind": "cup",
@@ -1942,7 +2041,11 @@
   ],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_water.glb"
+  }
  },
  "s02_town/bowlName": {
   "kind": "bowlName",
@@ -1988,7 +2091,11 @@
   ],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_bowlName.glb"
+  }
  },
  "s02_town/notice": {
   "kind": "notice",
@@ -2035,7 +2142,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_notice.glb"
+  }
  },
  "s02_town/absence": {
   "kind": "absence",
@@ -2080,7 +2191,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_absence.glb"
+  }
  },
  "s02_town/carbon": {
   "kind": "carbon",
@@ -2150,7 +2265,11 @@
     "kind": "deduction"
    }
   ],
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_carbon.glb"
+  }
  },
  "s02_town/deduction": {
   "kind": "deduction",
@@ -2214,7 +2333,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_deduction.glb"
+  }
  },
  "s02_town/joe": {
   "kind": "joe",
@@ -2309,7 +2432,11 @@
   ],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_storeTag.glb"
+  }
  },
  "s02_town/sign": {
   "kind": "sign",
@@ -2355,7 +2482,11 @@
   "keepPose": true,
   "customSet": true,
   "hideActor": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_sign.glb"
+  }
  },
  "s02_town/propSign": {
   "kind": "propSign",
@@ -2401,7 +2532,11 @@
   ],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_propSign.glb"
+  }
  },
  "s02_town/rockSign": {
   "kind": "rockSign",
@@ -2448,7 +2583,11 @@
   "keepPose": true,
   "customSet": true,
   "hideActor": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_rockSign.glb"
+  }
  },
  "s02_town/chalk": {
   "kind": "chalk",
@@ -2504,7 +2643,11 @@
     "kind": "shutDoor"
    }
   ],
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_chalk.glb"
+  }
  },
  "s02_town/rollingPin": {
   "kind": "rollingPin",
@@ -2586,7 +2729,11 @@
   "keepPose": true,
   "customSet": true,
   "hideActor": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_shutDoor.glb"
+  }
  },
  "s02_town/tally": {
   "kind": "tally",
@@ -2631,7 +2778,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_tally.glb"
+  }
  },
  "s02_town/erase": {
   "kind": "erase",
@@ -2722,7 +2873,11 @@
   "keepPose": true,
   "customSet": true,
   "hideActor": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_cleared.glb"
+  }
  },
  "s02_town/sweet": {
   "kind": "sweet",
@@ -2805,7 +2960,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_receive.glb"
+  }
  },
  "s02_town/radioTap": {
   "kind": "radioTap",
@@ -2891,7 +3050,11 @@
     "kind": "glint"
    }
   ],
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_screws.glb"
+  }
  },
  "s02_town/glint": {
   "kind": "glint",
@@ -2934,7 +3097,11 @@
   "tableDepth": 0.98,
   "tableZ": -0.22,
   "hideActor": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_glint.glb"
+  }
  },
  "s02_town/openBag": {
   "kind": "openBag",
@@ -2974,7 +3141,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_openBag.glb"
+  }
  },
  "s02_town/stitch": {
   "kind": "stitch",
@@ -3014,7 +3185,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_stitch.glb"
+  }
  },
  "s02_town/thread": {
   "kind": "thread",
@@ -3054,7 +3229,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_thread.glb"
+  }
  },
  "s02_town/net": {
   "kind": "net",
@@ -3172,7 +3351,11 @@
   "props": [],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_brace.glb"
+  }
  },
  "s02_town/knot": {
   "kind": "knot",
@@ -3255,7 +3438,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s02_loose.glb"
+  }
  },
  "s02_town/triple": {
   "kind": "triple",
@@ -3431,7 +3618,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s03_compare.glb"
+  }
  },
  "s03_workbench/meterUp": {
   "kind": "meterUp",
@@ -3531,7 +3722,11 @@
   "tableDepth": 1.02,
   "tableZ": -0.23,
   "clearRadius": 1.7,
-  "hideActor": true
+  "hideActor": true,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s03_radio.glb"
+  }
  },
  "s03_workbench/meterDown": {
   "kind": "meterDown",
@@ -3591,7 +3786,11 @@
   "tableDepth": 1.02,
   "tableZ": -0.23,
   "clearRadius": 1.7,
-  "hideActor": true
+  "hideActor": true,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s03_meterDown.glb"
+  }
  },
  "s03_workbench/ledger": {
   "kind": "ledger",
@@ -3751,7 +3950,11 @@
   "keepPose": true,
   "customSet": true,
   "clearRadius": 1.7,
-  "hideActor": true
+  "hideActor": true,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s03_estimates.glb"
+  }
  },
  "s03_workbench/hours": {
   "kind": "hours",
@@ -3803,7 +4006,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s03_hours.glb"
+  }
  },
  "s03_workbench/tide": {
   "kind": "tide",
@@ -3854,7 +4061,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s03_tide.glb"
+  }
  },
  "s03_workbench/diagram": {
   "kind": "diagram",
@@ -3907,7 +4118,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s03_diagram.glb"
+  }
  },
  "s03_workbench/keepsake": {
   "kind": "keepsake",
@@ -3962,6 +4177,10 @@
    "match": "土豆饼",
    "food": "potato",
    "parcel": "package"
+  },
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s03_keepsake.glb"
   }
  },
  "s03_workbench/food": {
@@ -4002,7 +4221,11 @@
   "keepPose": true,
   "customSet": true,
   "clearRadius": 1.7,
-  "hideActor": true
+  "hideActor": true,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s03_food.glb"
+  }
  },
  "s03_workbench/peek": {
   "kind": "peek",
@@ -4186,7 +4409,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s03_evidence.glb"
+  }
  },
  "s03_workbench/approved": {
   "kind": "approved",
@@ -4677,7 +4904,11 @@
   "span": [
    0,
    0.89
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s07_signal.glb"
+  }
  },
  "s07_station/phoneRight": {
   "kind": "phoneRight",
@@ -4857,7 +5088,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s07_receive.glb"
+  }
  },
  "s07_station/receiveRight": {
   "kind": "receiveRight",
@@ -4893,7 +5128,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s07_receiveRight.glb"
+  }
  },
  "s07_station/stopPen": {
   "kind": "stopPen",
@@ -5322,7 +5561,11 @@
   "span": [
    0,
    2.32
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s07_evidence.glb"
+  }
  },
  "s07_station/ledger": {
   "kind": "ledger",
@@ -5458,7 +5701,11 @@
   "span": [
    0,
    2.59
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s07_receipt.glb"
+  }
  },
  "s07_station/lace": {
   "kind": "lace",
@@ -5627,25 +5874,26 @@
   "kind": "keys",
   "scene": "s07_station",
   "file": "s07_keys.glb",
+  "nodes": null,
   "actor": "postman",
   "rig": "Pilot_Male_01_rig",
   "seconds": 2.12,
   "clip": "hands_hearing_keys",
   "body": false,
   "eye": [
-   -0.217,
-   1.538,
-   -0.151
+   -0.134,
+   1.515,
+   -0.344
   ],
   "look": [
-   0.032,
-   1.215,
-   -0.456
+   0.03,
+   1.144,
+   -0.474
   ],
   "eyePortrait": [
-   -0.252,
-   1.978,
-   -0.167
+   -0.222,
+   1.934,
+   -0.262
   ],
   "papers": {},
   "table": [
@@ -5661,8 +5909,8 @@
   ],
   "keepPose": true,
   "span": [
-   0.7,
-   2.82
+   0.18,
+   3.027
   ],
   "more": [
    "cash"
@@ -5937,7 +6185,11 @@
   "span": [
    1.69,
    3.5
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s07_pledge.glb"
+  }
  },
  "s07_station/stamp": {
   "kind": "stamp",
@@ -5983,6 +6235,7 @@
   "kind": "vale",
   "scene": "s07_station",
   "file": "s07_vale.glb",
+  "nodes": null,
   "actor": "victor",
   "rig": "Business_Male_02_rig",
   "seconds": 3.82,
@@ -6047,7 +6300,7 @@
   ],
   "keepPose": true,
   "span": [
-   2.08,
+   0.06,
    5.9
   ],
   "peer": "holdSlip"
@@ -6086,7 +6339,11 @@
   "keepPose": true,
   "tableDepth": 0.98,
   "tableZ": -0.22,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s07_holdSlip.glb"
+  }
  },
  "s04_fix/stain": {
   "kind": "stain",
@@ -6137,7 +6394,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s04_stain.glb"
+  }
  },
  "s04_fix/wires": {
   "kind": "wires",
@@ -6188,7 +6449,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s04_wires.glb"
+  }
  },
  "s04_fix/separate": {
   "kind": "separate",
@@ -6287,7 +6552,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s04_undo.glb"
+  }
  },
  "s04_fix/seal": {
   "kind": "seal",
@@ -6413,7 +6682,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s04_closeBox.glb"
+  }
  },
  "s04_fix/meterDip": {
   "kind": "meterDip",
@@ -6838,7 +7111,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s04_vale.glb"
+  }
  },
  "s04_fix/tool": {
   "kind": "tool",
@@ -6875,7 +7152,11 @@
   ],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.86
+  "clearRadius": 1.86,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s04_tool.glb"
+  }
  },
  "s04_fix/putTool": {
   "kind": "putTool",
@@ -6948,7 +7229,11 @@
   "props": [],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.86
+  "clearRadius": 1.86,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s04_passDriver.glb"
+  }
  },
  "s04_fix/whisky": {
   "kind": "whisky",
@@ -7387,7 +7672,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_dictate.glb"
+  }
  },
  "s05_warning/proposal": {
   "kind": "proposal",
@@ -7528,7 +7817,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_proposal.glb"
+  }
  },
  "s05_warning/nominate": {
   "kind": "nominate",
@@ -7622,7 +7915,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_nominate.glb"
+  }
  },
  "s05_warning/guarantee": {
   "kind": "guarantee",
@@ -7706,7 +8003,11 @@
   "keepPose": true,
   "tableDepth": 1.02,
   "tableZ": -0.23,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_guarantee.glb"
+  }
  },
  "s05_warning/give": {
   "kind": "give",
@@ -7721,19 +8022,19 @@
   "clip": "hands_warning_give",
   "body": false,
   "eye": [
-   -0.661,
-   1.731,
-   -0.692
+   -0.533,
+   1.61,
+   -0.615
   ],
   "look": [
    0.001,
-   1.177,
+   1.201,
    -0.516
   ],
   "eyePortrait": [
-   -1.309,
-   2.053,
-   -0.815
+   -1.02,
+   1.844,
+   -0.697
   ],
   "papers": {},
   "table": [
@@ -7799,7 +8100,11 @@
   "props": [],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_accept.glb"
+  }
  },
  "s05_warning/leftCoat": {
   "kind": "leftCoat",
@@ -7814,19 +8119,19 @@
   "clip": "hands_warning_leftCoat",
   "body": false,
   "eye": [
-   0.784,
-   1.717,
-   -0.606
+   0.57,
+   1.603,
+   -0.564
   ],
   "look": [
    0.006,
-   1.18,
-   -0.431
+   1.199,
+   -0.469
   ],
   "eyePortrait": [
-   1.623,
-   2.071,
-   -0.756
+   1.11,
+   1.821,
+   -0.628
   ],
   "papers": {},
   "table": [
@@ -7879,7 +8184,11 @@
   "props": [],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_acceptLeft.glb"
+  }
  },
  "s05_warning/emptyCoat": {
   "kind": "emptyCoat",
@@ -7894,19 +8203,19 @@
   "clip": "hands_warning_emptyCoat",
   "body": false,
   "eye": [
-   -0.661,
-   1.731,
-   -0.692
+   -0.533,
+   1.61,
+   -0.615
   ],
   "look": [
    0.001,
-   1.177,
+   1.201,
    -0.516
   ],
   "eyePortrait": [
-   -1.309,
-   2.053,
-   -0.815
+   -1.02,
+   1.844,
+   -0.697
   ],
   "papers": {},
   "table": [
@@ -7947,19 +8256,19 @@
    {
     "at": 1.785,
     "eye": [
-     -0.661,
-     1.731,
-     -0.692
+     -0.533,
+     1.61,
+     -0.615
     ],
     "look": [
      0.001,
-     1.177,
+     1.201,
      -0.516
     ],
     "eyePortrait": [
-     -1.309,
-     2.053,
-     -0.815
+     -1.02,
+     1.844,
+     -0.697
     ]
    }
   ],
@@ -8001,7 +8310,11 @@
   "props": [],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.7
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_feelPocket.glb"
+  }
  },
  "s05_warning/shoulder": {
   "kind": "shoulder",
@@ -8016,19 +8329,19 @@
   "clip": "hands_warning_shoulder",
   "body": false,
   "eye": [
-   -0.661,
-   1.731,
-   -0.692
+   -0.533,
+   1.61,
+   -0.615
   ],
   "look": [
    0.001,
-   1.177,
+   1.201,
    -0.516
   ],
   "eyePortrait": [
-   -1.309,
-   2.053,
-   -0.815
+   -1.02,
+   1.844,
+   -0.697
   ],
   "papers": {},
   "table": [
@@ -8064,19 +8377,19 @@
    {
     "at": 1.453,
     "eye": [
-     -0.661,
-     1.731,
-     -0.692
+     -0.533,
+     1.61,
+     -0.615
     ],
     "look": [
      0.001,
-     1.177,
+     1.201,
      -0.516
     ],
     "eyePortrait": [
-     -1.309,
-     2.053,
-     -0.815
+     -1.02,
+     1.844,
+     -0.697
     ]
    },
    {
@@ -8139,7 +8452,11 @@
   "keepPose": true,
   "customSet": true,
   "clearRadius": 1.7,
-  "carryProps": true
+  "carryProps": true,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_lastCrumb.glb"
+  }
  },
  "s06_storm/flood": {
   "kind": "flood",
@@ -8200,7 +8517,11 @@
     "index": 1,
     "kind": "pocketCheck"
    }
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s06_flood.glb"
+  }
  },
  "s06_storm/toe": {
   "kind": "toe",
@@ -8307,7 +8628,11 @@
      -0.849
     ]
    }
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s06_toe.glb"
+  }
  },
  "s06_storm/pocketCheck": {
   "kind": "pocketCheck",
@@ -8396,7 +8721,11 @@
      -0.74
     ]
    }
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s06_pocketCheck.glb"
+  }
  },
  "s06_storm/lantern": {
   "kind": "lantern",
@@ -8448,7 +8777,11 @@
   "keepPose": true,
   "customSet": true,
   "clearRadius": 1.75,
-  "hideActor": true
+  "hideActor": true,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s06_lantern.glb"
+  }
  },
  "s06_storm/hook": {
   "kind": "hook",
@@ -8505,7 +8838,11 @@
     "index": 1,
     "kind": "binding"
    }
-  ]
+  ],
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s06_hook.glb"
+  }
  },
  "s06_storm/binding": {
   "kind": "binding",
@@ -8556,7 +8893,11 @@
   ],
   "keepPose": true,
   "customSet": true,
-  "clearRadius": 1.75
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s06_binding.glb"
+  }
  },
  "s06_storm/carryLeft": {
   "kind": "carryLeft",
@@ -9017,6 +9358,541 @@
   ],
   "keepPose": true,
   "customSet": true,
+  "clearRadius": 1.75,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s06_takeLoad.glb"
+  }
+ },
+ "s05_warning/napkin": {
+  "kind": "napkin",
+  "scene": "s05_warning",
+  "file": "s05_napkin.glb",
+  "nodes": [
+   "shot"
+  ],
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 6.9,
+  "clip": "hands_warning_napkin",
+  "body": false,
+  "eye": [
+   0.192,
+   1.643,
+   -0.805
+  ],
+  "look": [
+   0.0,
+   1.165,
+   -0.497
+  ],
+  "eyePortrait": [
+   0.305,
+   2.199,
+   -0.798
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Scale",
+   "Lip",
+   "Lip.001",
+   "Parcel",
+   "Cloth",
+   "Fold",
+   "Turn",
+   "Fold.001",
+   "Turn.001"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "guest": true,
+  "partnerTake": "releaseParcel"
+ },
+ "s05_warning/releaseParcel": {
+  "kind": "releaseParcel",
+  "scene": "s05_warning",
+  "file": "s05_releaseParcel.glb",
+  "nodes": [
+   "shot"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 6.9,
+  "clip": "hands_warning_releaseParcel",
+  "body": false,
+  "eye": [
+   0.412,
+   1.456,
+   -0.687
+  ],
+  "look": [
+   0.0,
+   1.225,
+   -0.449
+  ],
+  "eyePortrait": [
+   0.6262,
+   1.7679,
+   -0.7513
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_releaseParcel.glb"
+  }
+ },
+ "s05_warning/escapement": {
+  "kind": "escapement",
+  "scene": "s05_warning",
+  "file": "s05_escapement.glb",
+  "nodes": [
+   "learn_hands"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 7.65,
+  "clip": "hands_warning_escapement",
+  "body": false,
+  "eye": [
+   -0.067,
+   1.471,
+   -0.297
+  ],
+  "look": [
+   0.0,
+   1.115,
+   -0.464
+  ],
+  "eyePortrait": [
+   -0.08,
+   1.943,
+   -0.311
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "unfinished_clock",
+   "disk",
+   "disk.001",
+   "disk.002",
+   "Wheel",
+   "Wheel.001",
+   "disk.003",
+   "disk.004",
+   "Pendulum"
+  ],
+  "keepPose": true,
+  "tableDepth": 1.02,
+  "tableZ": -0.23,
+  "clearRadius": 1.7,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_escapement.glb"
+  }
+ },
+ "s06_storm/slow": {
+  "kind": "slow",
+  "scene": "s06_storm",
+  "file": "s06_slow.glb",
+  "nodes": [
+   "slope"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.63,
+  "clip": "hands_towpath_slow",
+  "body": true,
+  "eye": [
+   -0.641,
+   1.437,
+   -1.475
+  ],
+  "look": [
+   -0.111,
+   1.351,
+   -0.247
+  ],
+  "eyePortrait": [
+   -0.983,
+   1.581,
+   -2.31
+  ],
+  "papers": {
+   "Cell": {
+    "label": "CELL  12",
+    "fg": "#282821",
+    "bg": "#deb879",
+    "font": "bold 112px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Handle",
+   "Shoulder pad",
+   "Sling",
+   "Piping",
+   "Sling.001",
+   "Piping.001",
+   "Sling.002",
+   "Piping.002",
+   "Sling.003",
+   "Piping.003",
+   "Sling.004",
+   "Piping.004",
+   "Sling.005",
+   "Piping.005",
+   "Sling.006",
+   "Piping.006",
+   "Sling.007",
+   "Piping.007"
+  ],
+  "keepPose": true,
+  "customSet": true,
   "clearRadius": 1.75
+ },
+ "s05_warning/carry": {
+  "kind": "carry",
+  "scene": "s05_warning",
+  "file": "s06_slow.glb",
+  "nodes": [
+   "n7"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.63,
+  "clip": "hands_towpath_slow",
+  "body": true,
+  "eye": [
+   -0.641,
+   1.437,
+   -1.475
+  ],
+  "look": [
+   -0.111,
+   1.351,
+   -0.247
+  ],
+  "eyePortrait": [
+   -0.983,
+   1.581,
+   -2.31
+  ],
+  "papers": {
+   "Cell": {
+    "label": "CELL  12",
+    "fg": "#282821",
+    "bg": "#deb879",
+    "font": "bold 112px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Handle",
+   "Shoulder pad",
+   "Sling",
+   "Piping",
+   "Sling.001",
+   "Piping.001",
+   "Sling.002",
+   "Piping.002",
+   "Sling.003",
+   "Piping.003",
+   "Sling.004",
+   "Piping.004",
+   "Sling.005",
+   "Piping.005",
+   "Sling.006",
+   "Piping.006",
+   "Sling.007",
+   "Piping.007"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s09_daybreak/signHall": {
+  "kind": "signHall",
+  "scene": "s09_daybreak",
+  "file": "s09_signHall.glb",
+  "nodes": [
+   "district"
+  ],
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 5.81,
+  "clip": "hands_signHall",
+  "body": false,
+  "eye": [
+   -0.008,
+   1.677,
+   -0.36
+  ],
+  "look": [
+   0.012,
+   1.123,
+   -0.456
+  ],
+  "eyePortrait": [
+   -0.008,
+   2.26,
+   -0.332
+  ],
+  "papers": {
+   "Name": {
+    "label": "HALL  TRANSPORT",
+    "fg": "#ffe3ac",
+    "bg": "#193938",
+    "font": "bold 68px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Oak",
+   "Oak.001",
+   "Oak.002",
+   "Oak.003",
+   "Oak.004",
+   "Oak.005",
+   "Oak.006",
+   "Oak.007",
+   "Oak.008",
+   "Frame",
+   "Sign",
+   "disk.002",
+   "Mallet"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
+ },
+ "s09_daybreak/removeName": {
+  "kind": "removeName",
+  "scene": "s09_daybreak",
+  "file": "s09_removeName.glb",
+  "nodes": [
+   "end_seat"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.93,
+  "clip": "hands_removeName",
+  "body": false,
+  "eye": [
+   -0.015,
+   1.613,
+   -0.282
+  ],
+  "look": [
+   0.013,
+   1.132,
+   -0.391
+  ],
+  "eyePortrait": [
+   -0.007,
+   2.044,
+   -0.276
+  ],
+  "papers": {
+   "Engraving": {
+    "label": "VICTOR",
+    "fg": "#432a13",
+    "bg": "#dfb663",
+    "font": "bold 119px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Foot",
+   "BrassPlate",
+   "disk.001",
+   "disk.003"
+  ],
+  "keepPose": true,
+  "tableDepth": 0.98,
+  "tableZ": -0.22,
+  "clearRadius": 1.75,
+  "nextTake": "receipt",
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s09_removeName.glb"
+  }
+ },
+ "s09_daybreak/tea": {
+  "kind": "tea",
+  "scene": "s09_daybreak",
+  "file": "s09_tea.glb",
+  "nodes": [
+   "sister"
+  ],
+  "actor": "elsie",
+  "rig": "Business_Female_01_rig",
+  "seconds": 2.39,
+  "clip": "hands_tea",
+  "body": false,
+  "eye": [
+   0.147,
+   1.547,
+   -0.179
+  ],
+  "look": [
+   -0.022,
+   1.126,
+   -0.478
+  ],
+  "eyePortrait": [
+   0.055,
+   2.234,
+   -0.296
+  ],
+  "papers": {
+   "Accounts": {
+    "print": "receipt"
+   },
+   "Inside": {
+    "print": "receipt"
+   },
+   "Ledger": {
+    "label": "LEDGER",
+    "fg": "#deb66f",
+    "bg": "#473427",
+    "font": "bold 94px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Desk",
+   "Bottom",
+   "Block",
+   "Accounts",
+   "Lid",
+   "Keys"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75,
+  "prelude": true
+ },
+ "s05_warning/pocketWeight": {
+  "kind": "pocketWeight",
+  "scene": "s05_warning",
+  "file": "s05_pocketWeight.glb",
+  "nodes": [
+   "n1"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 4.46,
+  "clip": "hands_warning_pocketWeight",
+  "body": true,
+  "eye": [
+   0.57,
+   1.169,
+   -0.489
+  ],
+  "look": [
+   0.111,
+   1.012,
+   -0.129
+  ],
+  "eyePortrait": [
+   0.683,
+   1.222,
+   -0.632
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Pocket"
+  ],
+  "keepPose": true,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_pocketWeight.glb"
+  }
+ },
+ "s05_warning/insidePocket": {
+  "kind": "insidePocket",
+  "scene": "s05_warning",
+  "file": "s05_insidePocket.glb",
+  "nodes": [
+   "draw"
+  ],
+  "actor": "player",
+  "rig": "Business_Male_03_rig",
+  "seconds": 2.74,
+  "clip": "hands_warning_insidePocket",
+  "body": true,
+  "eye": [
+   0.538,
+   1.235,
+   -0.444
+  ],
+  "look": [
+   0.127,
+   1.016,
+   -0.131
+  ],
+  "eyePortrait": [
+   0.642,
+   1.286,
+   -0.575
+  ],
+  "papers": {},
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Pocket"
+  ],
+  "keepPose": true,
+  "female": {
+   "rig": "Business_Female_03_rig",
+   "file": "female/s05_insidePocket.glb"
+  }
  }
 }

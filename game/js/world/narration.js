@@ -39,9 +39,9 @@ export function setupNarration(context) {
     handTakes.prepare(world.storyDirector?.scene,cast);
     // The first insert can precede the first frame of the shop.
     if(shopScenes.active&&!shopScenes.stage)shopScenes.frame(0);
-    if(act.do==='tea'&&shopScenes.active){const take=shopScenes.teaAction();if(take)return take;}
+    if(act.do==='tea'&&shopScenes.active){const take=shopScenes.teaAction(seconds);if(take)return take;}
     // 修理间的写字、摊手和递物原由 WorkshopAction 播放。保留它作为缺件、异骨架时的回退。
-    if(!storyBeats[act.do]&&!(act.shot==='hands'&&handTakes.get(act.do,context)))return workshop.start(act,seconds);
+    if(!storyBeats[act.do]&&!handTakes.get(act.do,context))return workshop.start(act,seconds);
     detail=new StoryCloseup(context,act,seconds);
     // 刚进一场时，Blender 做好的那段可能晚几十毫秒才加载完：头半秒里到了就换上（见 frame）
     const box={detail,act,seconds};
@@ -63,6 +63,8 @@ export function setupNarration(context) {
     let action;
     if(world.storyDirector.sequence)action=world.storyDirector.sequence.action(seconds,meta);
     else if(meta.act==='staged')action=stage(meta,seconds,node,scene);
+    else if(world.storyDirector.supplement&&handTakes.get(world.storyDirector.supplement.do,context))
+      action=insert(world.storyDirector.supplement,seconds);
     else if(meta.act)action=insert(meta.act,seconds);
     else if(world.storyDirector.supplement)action=insert(world.storyDirector.supplement,seconds);
     // If a room failed to load, its action-only lines must still be readable.

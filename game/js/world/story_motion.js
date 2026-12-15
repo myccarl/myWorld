@@ -1,9 +1,10 @@
-import {followGrip} from './story_hands.js';
+import {batteryCase,carryCase} from './story_battery.js';
+import {getFlag} from '../state.js';
 import * as T from 'three';
 import {rescueShot} from './story_rescue.js';
 import { MailHandoff } from './mail_staging.js';
 import { sealedEnvelope } from './mail_props.js';
-import { V, box, cyl, group, cord, ease, brass, iron } from './story_objects.js';
+import { V, box, cyl, group, ease, brass, iron } from './story_objects.js';
 
 function telephone(s,ch){
   const receiver=group(s.root);
@@ -45,18 +46,14 @@ function telephone(s,ch){
 }
 
 function loadShot(s,ch){
-  const k=s.kind,load=group(s.root),self=k==='takeLoad';
-  box(load,iron,.28,.198,.176);
-  for(const x of [-.11,.11]){
-    box(load,brass,.021,.205,.183,x,0,0);
-    cyl(load,brass,.02,.031,x,.114,0);
-  }
-  cord(load,0x44332a,.012,[[-.084,.11,0],[-.074,.167,0],[.074,.167,0],[.084,.11,0]]);
+  const k=s.kind,self=k==='takeLoad',ik=self?s.hand:s.pose;
+  const walk=k==='ahead'||k==='slow',left=!self&&(k==='carryLeft'||getFlag('brum_hero_hand')||getFlag('brum_let_drown'));
+  const load=batteryCase(s.world,s.root),frame=group(s.root);
   const wrap=cyl(s.root,0x71624a,.052,.098);
   wrap.visible=k==='carryLeft';
-  const walk=k==='ahead'||k==='slow';
-  s.aim(1.69,.23,1.65,1.6,k==='setDown' ? .95:1.26,self?0:-.89);
-  const ik=self?s.hand:s.pose;
+  if(left&&walk)s.aim(.84,.59,-2.36,1.71,.921,-1.03);
+  else if(k==='setDown')s.aim(2.36,.652,1.572,1.82,.792,-.82);
+  else s.aim(1.54,.49,1.94,1.64,1.027,self?0:-.89);
   return u=>{
     const f=ease(u),z=self?0:walk?-.57-.92*(k==='slow'?1-(1-u)**2:f):-.92;
     const take=walk?'box_walk':'box_hold';
@@ -66,25 +63,32 @@ function loadShot(s,ch){
     }
     if(!self){
       ch.object.position.copy(s.at(0,0,z));
-      ch.heading=s.heading+(walk ? .14:Math.PI-.28);ch.update(0);
+      ch.heading=s.heading+(walk?.14:left?Math.PI-.28:.65);ch.update(0);
     }
-    const lift=k==='setDown'?1-ease(u,0,.81):['takeLoad','liftLoad'].includes(k)?f:1;
-    const side=k==='carryLeft'||k==='switchLoad'&&u>.5?'l':'r';
-    const offset=k==='switchLoad'?1-2*f:side==='l'?-1:1;
-    const sign=walk||self?1:-1;
-    const centre=s.at(sign*.316*offset,.112+1.39*lift-(k==='switchLoad' ? .36*Math.sin(Math.PI*f):0),z-sign*(.4-.26*lift));
+    frame.position.set(0,0,z);frame.rotation.y=ch.heading-s.heading;
+    const down=k==='setDown'?ease(u,0,.81):['takeLoad','liftLoad'].includes(k)?1-f:0;
     ik.bind(ch);
-    if(k==='setDown'||k==='liftLoad'||self)bend(ik,ch,1.01*(1-lift));
-    load.position.copy(s.root.worldToLocal(centre));
-    const q=s.root.quaternion;
-    for(const arm of k==='switchLoad'?[side,side==='l'?'r':'l']:[side]){
-      const d=arm==='r'?1:-1;
-      const weight=k==='switchLoad'?ease(d*offset,-.69,-.21):ease(lift,0,.09);
-      if(!weight)continue;
-      const local=V(d*sign*.036,.167,0);
-      const pad=ik.gripBar(arm,load.localToWorld(local.clone()),V(0,.8,-sign*.6).applyQuaternion(q),
-        V(sign,0,0).applyQuaternion(q),s.at(sign*d*.46,.94,z),V(0,1,0),weight,.013);
-      if(arm===side&&weight===1)followGrip(load,local,pad);
+    // Keep both boots planted while the hips drop. Rotating the pelvis
+    // without solving the legs would send the feet up behind him.
+    const crouch=k==='setDown'&&down>0;
+    const boots=crouch?['l','r'].map(a=>ik.bones['foot_'+a].getWorldQuaternion(new T.Quaternion())):null;
+    if(crouch){
+      ch.object.position.y-=.254*down;
+      ch.object.updateMatrixWorld(true);
+      bend(ik,ch,1.03*down);
+    }else if(down)bend(ik,ch,1.12*down);
+    const side=k==='switchLoad'?1-2*f:left?-1:1;
+    carryCase(ik,frame,load,side,walk?Math.sin(s.elapsed*6.38):0,down);
+    if(crouch)for(const d of [-1,1]){
+      const arm=d>0?'r':'l',ankle=ik.bones['foot_'+arm];
+      const at=(x,y,z)=>frame.localToWorld(V(x,y,z));
+      ik.solve(arm,true,at(.128*d,.09,d*.054),at(.19*d,.43,-.49));
+      ik.orient(ankle,boots[(d+1)/2]);
+      if(d!==side||down>=.91){
+        const hand=ik.bones['hand_'+arm].getWorldPosition(V());
+        const knee=ik.bones['calf_'+arm].getWorldPosition(V()).add(V(0,.137,0));
+        ik.solve(arm,false,hand.lerp(knee,d!==side?down:ease(down,.91,1)),at(.39*d,.74,.12));
+      }
     }
     if(wrap.visible){
       ik.solve('r',false,s.at(-.03,1.21,z+.2),s.at(-.43,.95,z));
@@ -117,6 +121,21 @@ export function bodyShot(s){
   const fixed=['glance','pause','kneel','lean','lookBack','point'].includes(k);
   const feet=fixed?s.root.worldToLocal(ch.object.getWorldPosition(V())):V(0,0,self?0:-1.22);
   const baseHeading=ch.heading-s.heading;
+  if(k==='lean'&&a){
+    // 离开杂货店时街头的演出可能还没刷新人物日程。把人物和电线杆一起摆在对话轴上。
+    const pole=group(s.root,.18,0,-1.69);
+    cyl(pole,0x51341f,.112,3.8,0,1.9,0);
+    for(const y of [.59,1.51,1.83])cyl(pole,iron,.119,.039,0,y,0);
+    box(pole,0xd4bea0,.126,.19,.021,0,1.72,.117);
+    s.aim(.63,.08,1.07,.73,1.407,-1.47,.014);
+    return u=>{
+      ch.object.position.copy(s.at(-.135*ease(u,.13,.92),0,-1.46));
+      ch.heading=s.heading+Math.PI-.17;
+      const shift=ease(u,.15,.87);
+      ch.pose([['idle_breathing',s.elapsed,1-shift*.45],['idle',s.elapsed,shift*.45]]);
+      ch.update(0);
+    };
+  }
   const y=k==='kneel'?1.16:close?k==='lookBack'?1.23:1.49:pocket?1.12:1.07;
   if(k==='rise'){
     // Plant on the aisle side of the stool. Keep this landing on skip and
@@ -124,7 +143,7 @@ export function bodyShot(s){
     s.saved.position.copy(s.at(.31,0,-.48));
     s.aim(.84,.26,2.61,1.93,1.08,-.23,-.19);
   }else if(fixed){
-    const ang=baseHeading+(k==='lookBack'?1.17:.51),d=close ? .91:k==='kneel'?2.04:1.71;
+    const ang=baseHeading+(k==='lookBack'?-.92:.51),d=close ? .97:k==='kneel'?2.04:1.71;
     s.aim(-Math.sin(ang)*d,.13,-Math.cos(ang)*d,close ? .79:1.37,y,feet.z,feet.x);
   }else if(pocket)s.aim(.51,.12,-.66,.72,y,0,.15);
   else if(close)s.aim(.54,.17,.81,.76,y,-1.22);
@@ -156,7 +175,11 @@ export function bodyShot(s){
     const head=pose.bones.head;
     if(head&&['glance','lookBack','catchUp','pause'].includes(k)){
       pose.remember(head);
-      if(k==='lookBack')head.rotation.y+=.92*f;
+      if(k==='lookBack'){
+        // 坐姿骨架的局部 Y 不是竖直轴。围绕世界竖直轴转向起身的玩家。
+        const yaw=new T.Quaternion().setFromAxisAngle(V(0,1,0),-.79*ease(u,.06,.76));
+        pose.orient(head,yaw.multiply(head.getWorldQuaternion(new T.Quaternion())));
+      }
       else head.rotation.x+=(k==='glance' ? .36*f:k==='catchUp'?-.31*ease(u,.68,.96):.025*Math.sin(u*3));
       head.updateWorldMatrix(false,true);
     }

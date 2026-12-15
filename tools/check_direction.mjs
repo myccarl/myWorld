@@ -6,7 +6,7 @@ import {storyBeats,stagedNode} from '../game/js/world/story_beats.js';
 import {actionSeconds} from '../game/js/world/beat_clock.js';
 
 const marks=new Set(('entrance argue boat reach call door point repair release worry pull run nod react away news bag thread '+
-  'wide me close watch seat seated stand desk lamp chair cuffs bell knock shoe animal stroll cap sill ledger').split(' '));
+  'wide me close watch seat seated stand desk lamp chair cuffs bell knock shoe animal stroll oldStreet cap sill ledger').split(' '));
 const hasRig=id=>!!(storyBeats[id]||actionSeconds[id]);
 for(const scene of scenes.slice(1)){
   const script=directions[scene.id.slice(0,3)];

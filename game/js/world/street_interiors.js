@@ -1,6 +1,52 @@
 import {box,group,ring,cyl,cord,brass,cream,wood,iron,label} from './story_objects.js';
+import {joinery} from './street_surfaces.js';
 import {finishProps} from './scene_finishes.js';
 import {focusEyes} from './film.js';
+
+// 反打时镜头朝向敞开的门洞。只在该镜头内搭出门背面、墙裙和挂钩。
+export function reverseWall(world,player,police){
+  const room=group(world.scene);
+  room.position.copy(player.position);room.rotation.y=player.heading;
+  room.translateZ(1.02);
+  if(!police)return workshopWall(world,room);
+  box(room,0x414639,9,4,.09,0,1.79,0);
+  box(room,wood,9,1.18,.07,0,.59,-.068);
+  for(let i=-16;i<=16;i++)box(room,0x412c22,.023,1.14,.022,.286*i,.59,-.108);
+  for(const y of [.12,1.16,2.52])box(room,wood,9,.067,.16,0,y,-.089);
+  for(const x of [-2.4,-1.23,.1,1.5,2.54])box(room,wood,.075,2.9,.082,x,1.48,-.076);
+  const door=group(room,.776,0,-.12);
+  box(door,0x493326,1.03,2.24,.056,0,1.12,0);
+  for(const y of [.62,1.66])box(door,0x5c4232,.81,.82,.055,0,y,-.031);
+  cyl(door,brass,.039,.096,-.389,1.06,-.071).rotation.x=Math.PI/2;
+  label(room,'BIRMINGHAM   •   POLICE',.93,.15,'#2d352e','#ebd9b1',-.56,1.82,-.124).rotation.set(0,Math.PI,0);
+  for(const x of [-1.92,-1.67,-1.42]){
+    cyl(room,brass,.012,.095,x,1.62,-.13).rotation.x=Math.PI/2;
+    cyl(room,brass,.019,.042,x,1.64,-.178);
+  }
+  finishProps(world,room,brass,iron,wood);
+  return room;
+}
+
+function workshopWall(world,room){
+  const {plank,dress}=joinery(world);
+  // Same oak, four-metre UV repeat and scene lighting as the two side walls.
+  plank(room,'oak',null,9,4,.09,0,1.79,0,.005,.25);
+  for(const y of [.12,1.16,2.52])plank(room,'wood',0x604735,9,.067,.16,0,y,-.089);
+  for(const x of [-2.4,-1.23,.1,1.5,2.54])plank(room,'wood',0x543a2c,.075,2.9,.082,x,1.48,-.076);
+  const door=group(room,.776,0,-.12);
+  plank(door,'oak',0x705038,1.03,2.24,.056,0,1.12,0);
+  for(const y of [.62,1.66])plank(door,'oak',0xa48261,.81,.82,.055,0,y,-.031,.016);
+  dress(cyl(door,brass,.039,.096,-.389,1.06,-.071),'bronze',brass).rotation.x=Math.PI/2;
+  label(room,'CLOCK   REPAIRS',.93,.15,'#2d352e','#ebd9b1',-.56,1.82,-.124).rotation.set(0,Math.PI,0);
+  plank(room,'oak',0x8e6950,.93,.133,.056,-1.809,1.62,-.081);
+  for(const x of [-2.11,-1.815,-1.52]){
+    const hook=group(room,x,1.62,-.11);
+    dress(cyl(hook,iron,.043,.013),'iron',0x654737).rotation.x=Math.PI/2;
+    dress(cord(hook,brass,.011,[[0,.013,0],[0,-.048,-.034],[0,-.054,-.10],[0,-.013,-.13]]),'bronze',brass);
+    dress(cyl(hook,brass,.017,.024,0,-.01,-.13),'bronze',brass);
+  }
+  return room;
+}
 
 export function backdrop(d,sign){
   const root=d.stall=group(d.world.scene);
@@ -55,12 +101,15 @@ export function stationProps(d){
   if(!d.prop){
     const root=d.prop=group(d.world.scene);
     if(mark==='watch'){
-      cyl(root,cream,.039,.013);ring(root,brass,.039,.004);
+      cyl(root,brass,.049,.016);cyl(root,cream,.044,.004,0,.009,0);
+      ring(root,brass,.047,.004,0,.011,0);
+      cyl(root,brass,.006,.014,0,0,-.053).rotation.x=Math.PI/2;
+      ring(root,brass,.011,.002,0,0,-.066);
       for(let i=0;i<12;i++){
-        const a=i*Math.PI/6;box(root,iron,.002,.001,.005,.03*Math.sin(a),.007,.03*Math.cos(a)).rotation.y=a;
+        const a=i*Math.PI/6;box(root,iron,.0028,.001,i%3?.006:.01,.036*Math.sin(a),.012,.036*Math.cos(a)).rotation.y=a;
       }
-      box(root,iron,.002,.002,.023,0,.008,-.011);
-      d.needle=group(root,0,.009,0);box(d.needle,0x872013,.002,.001,.029,0,0,-.013);
+      box(root,iron,.004,.002,.024,-.009,.013,-.007).rotation.y=.93;
+      d.needle=group(root,0,.015,0);box(d.needle,0x872013,.002,.001,.029,0,0,-.013);
       cord(root,brass,.0018,[[0,0,.04],[.03,-.065,.047],[.07,-.108,.089],[.128,0,.22]]);
     }else{
       const room=backdrop(d,d.scene.id==='s07_station'?'GATE   /   2':'MARTHA   /   PROVISIONS');
@@ -79,9 +128,9 @@ export function stationProps(d){
   const p=d.prop,h=ch.heading;
   p.rotation.set(0,h,0);
   if(mark==='watch'){
-    d.needle.rotation.y=-d.age*.5;
+    d.needle.rotation.y=-.92-d.age*.105;
     p.position.copy(ch.object.position);p.translateY(1.22);p.translateZ(-.32);
-    p.rotation.x=.95;
+    p.rotateX(-1.06);
   }else{
     focusEyes(ch.object,p.position);p.translateX(-.15);p.translateY(-.063);p.translateZ(-.038);
     p.rotation.x=.56;
@@ -91,6 +140,6 @@ export function stationProps(d){
   if(mark==='call'){
     d.pole.y-=.28;
     ik.solve('l',false,p.localToWorld(d.point.set(-.022,-.042,0)),d.pole);
-  }else ik.gripFixture('l',p,d.point.set(-.032,-.022,0),d.pole);
+  }else ik.gripFixture('l',p,d.point.set(-.043,-.021,0),d.pole);
   return true;
 }

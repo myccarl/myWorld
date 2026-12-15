@@ -237,6 +237,8 @@ def weight_mesh(M):
 
 class Tally(Shot):
     """霍尔家的砝码：右手捏着顶上的钮把砝码放下，左手把背面朝上的铜牌翻过来，拇指抹过「HALL」。"""
+    options = dict(keepPose=True)
+    variants = [dict(node="district",index=0,kind="signHall")]
     seconds = 6.4
     eye, look = L(.03, .36, .21), L(.0, .06, .03)
     side = (L(.70, .05, .15), L(0, .05, .05))
@@ -432,6 +434,8 @@ def pen_mesh(M):
 
 class Receipt(Shot):
     """空白收条：拿起笔，停在「Amount」上没写；放下笔，用两根手指把收条推回去。"""
+    options = dict(keepPose=True)
+    variants = [dict(node="end_seat",index=0,kind="removeName")]
     seconds = 9.6
     papers = {"paper_receipt": {"print": "receipt"}}
     eye, look = L(-.32, -.24, .44), L(.02, .05, 0)

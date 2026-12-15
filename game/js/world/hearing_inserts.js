@@ -49,7 +49,9 @@ export class HearingInserts {
     const fits=t=>t&&(!t.nodes||t.nodes.includes(stage.key))&&stage.people[t.actor]?.ch.object.getObjectByName(t.rig);
     this.parts=[];
     if(!base)return;
-    for(const take of [base,...(base.more||[]).map(get)]){
+    // 镜像收条只重用街头喇叭这一段，后面的翻袋仍属于公开证词。
+    const more=stage.key==='mirror_receipt'?[]:base.more||[];
+    for(const take of [base,...more.map(get)]){
       const peer=take?.peer&&get(take.peer);
       if(take?.span&&fits(take)&&(!take.peer||fits(peer)))this.parts.push({take,peer});
     }

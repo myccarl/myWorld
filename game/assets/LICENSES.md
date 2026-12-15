@@ -435,3 +435,9 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 | 第 7 章 `anim/hands/s07_*.glb` | 听证桌薪袋、自制旧麻布纹理与黑鞋带、蓄电池开关、听筒、笔录、账本、喇叭、钥匙、工牌、印匣及双人交接和签字动作 | `tools/blender/hand_shots/s07.py` 自建道具和手工关键帧，复用已登记的 Microsoft Rocketbox 骨架及待机底姿、项目钢笔、匹克签名笔画与纸面印字 | 自建部分归项目，人物沿用前述许可 |
 | 第 8 章 `anim/hands/s08_*.glb` | 修理间的打字机、钟表、台灯、纸件、纱布、茶具和手部动画 | `tools/blender/hand_shots/s08.py` 自建道具、手工编排动作，沿用上文已登记的 Microsoft Rocketbox 骨架及待机底姿 | 自建部分归项目，人物沿用前述许可 |
 | screwdriver（PierreB3D） | 第 9 章「拧螺丝」里的螺丝刀（1k） | [Poly Haven](https://polyhaven.com/a/screwdriver) | [CC0 1.0](https://polyhaven.com/license) |
+| `anim/hands/female/*.glb` | 第 2–9 章女玩家专用手部动画 | `author_hands.py --female` 在已登记的 Microsoft Rocketbox Business_Female_03 骨架上重新烘焙，沿用各章道具、待机底姿和原有动捕 | 新编排归项目，底模和动捕沿用前述许可 |
+| `anim/tea_female.glb`、`props/tea_s09_female.glb` | 女玩家接杯、饮茶及同步茶具 | `author_tea.py` 沿用本表登记的 Rocketbox、CMU 79_38、茶具和折凳 | 沿用前述许可 |
+| 第 5、6、7、9 章补镜 | 口袋、餐巾、钟表零件、扛箱、钥匙、运输行招牌、铜名牌和账本 | `hand_shots/s05.py`、`s06.py`、`s07.py`、`s09_extras.py` 以自建几何和手工关键帧编排，复用前述 Rocketbox 骨架与项目道具 | 自建部分归项目，人物沿用前述许可 |
+| `props/weigh_casting.glb` | 第 5 章秤房共用的静态戏剧道具 | `tools/blender/weigh_prop.py` 在 Blender 中自建几何、金属和程序木纹，无外部模型或图片 | 自建，归项目 |
+| `anim/hands/s05_pocketWeight.glb`、`s05_insidePocket.glb` 及 `female/` 对应版本 | 男、女外套右袋和手部演出 | `tools/blender/hand_shots/s05.py` 自建袋面、里衬、包边和关键帧，复用前述 Microsoft Rocketbox 骨架及待机底姿 | 自建部分归项目，人物沿用前述许可 |
+| 第 3、5、6 章补景与电池箱 | 修理间反打墙和挂钩、警钟和支架、运河木船、三扇旧街门、蓄电池木箱 | `street_cutaways.js`、`street_interiors.js`、`story_battery.js` 创建几何，`street_surfaces.js` 复用已登记的 Poly Haven 木板、橡木、漆木、锈铁和砖墙扫描（wood_planks_grey、oak_wood_planks、distressed_painted_planks、rusty_metal_03、brick_wall_003） | 几何归项目，贴图 CC0 1.0 |

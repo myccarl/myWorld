@@ -5,6 +5,7 @@ import {MailPerformance} from './mail_performance.js';
 import {counterWireless} from './mail_props.js';
 import {group,box,cyl,ring,label,ease,brass,wood,cream} from './story_objects.js';
 import {ContactPose} from './leisure_pose.js';
+import {handTakes} from './hand_take.js';
 import {TeaTake} from './tea_take.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -89,17 +90,20 @@ export class ShopScenes{
     this.active=true;this.kind=kind;this.id=id;this.stage='';this.frameKey='';this.idx=0;this.who='';
     this.props();
     this.teaT=null;
+    const pending=[];
     if(id==='sister'){
       // 斟茶样片：茶具从这一段开头就摆在折凳上，斟茶那句开始动
-      (this.tea??=new TeaTake(this.world)).load()
+      pending.push((this.tea??=new TeaTake(this.world)).load()
         .then(()=>{if(this.active&&this.id==='sister')this.tea.show(true);})
-        .catch(e=>console.warn('[斟茶] 样片没加载上，退回原来的特写',e));
+        .catch(e=>console.warn('[斟茶] 样片没加载上，退回原来的特写',e)));
     }else this.tea?.show(false);
     const actor=this.cast.actors.get(kind==='workshop'?'hero':'elsie');
-    if(actor?.entry&&actor.modelState!=='ready'&&actor.modelState!=='fallback')return this.cast.loadModel(actor);
+    if(actor?.entry&&actor.modelState!=='ready'&&actor.modelState!=='fallback')pending.push(this.cast.loadModel(actor));
+    if(pending.length)return Promise.all(pending);
   }
   line(line,node){
     if(!this.active)return;
+    this.closeBook?.root.removeFromParent();this.closeBook=null;
     const i=node.say?.indexOf(line);if(i>=0)this.idx=i;this.who=line[0];this.elapsed=0;
     if(this.id==='sister'&&line[2]?.act?.do==='tea'&&this.tea?.root&&this.tea.matches(this.cast.actors.get('elsie')?.ch,this.player.ch))this.teaT=0;
     this.note.visible=this.crate.visible=false;
@@ -113,15 +117,23 @@ export class ShopScenes{
     return ch===this.player.ch||ch===this.cast.actors.get('elsie')?.ch;
   }
   // 斟茶那句：表演按真实时间走，跨到下一句也接着播。跳过这一句就直接到最后一帧。
-  teaAction(){
+  teaAction(seconds){
     if(this.id!=='sister'||!this.tea?.root)return null;
     if(!this.tea.matches(this.cast.actors.get('elsie')?.ch,this.player.ch)){this.tea.show(false);return null;}
-    this.teaT??=0;
-    return {tick:dt=>dt,done:()=>true,finish:()=>{this.teaT=this.tea.length;}};
+    // 同一句内先收钥匙和合账，再切门口的双人镜头。短配音也留够递杯的时间。
+    const book=handTakes.select('tea',this.id,this.idx);
+    if(book&&this.cast.actors.get('elsie').ch.object.getObjectByName(book.rig)){
+      this.closeBook=book;book.dress();this.teaT=-book.length;
+    }else this.teaT=0;
+    this.teaRate=Math.min(1.48,Math.max(1,(this.tea.length-this.teaT)/Math.max(1,seconds)));
+    return {tick:dt=>dt,done:()=>this.teaT>=this.tea.length,finish:()=>{
+      this.teaT=this.tea.length;this.closeBook?.root.removeFromParent();
+    }};
   }
   leave(){
     if(!this.active)return;
     this.restore();this.detailKey=null;this.face.clear();this.root.visible=this.note.visible=this.crate.visible=false;
+    this.closeBook?.root.removeFromParent();this.closeBook=null;
     this.tea?.show(false);this.teaT=null;
     for(const [a,s] of this.saves)if(a.entry===s.entry){
       a.ch.object.position.copy(s.pos);a.ch.heading=s.yaw;a.mode=s.mode;a.target=s.target;a.anchorAnim=s.anim;a.homeHeading=s.homeHeading;
@@ -328,12 +340,31 @@ export class ShopScenes{
     if(this.kind==='shop'&&(this.who==='hero'||this.id==='buy2'&&this.idx===0)&&alf?.entry)other=alf;
     if(this.id==='sister'&&this.idx<2&&elsie?.entry)this.seatSister(elsie);
     if(this.teaT!==null&&elsie?.entry){
-      this.teaT=Math.min(this.tea.length,this.teaT+dt);
+      this.teaT=Math.min(this.tea.length,this.teaT+dt*(this.teaRate||1));
+      const book=this.closeBook;
+      if(book&&this.teaT<0){
+        const ch=elsie.ch,t=book.length+this.teaT;
+        if(!book.root.parent){
+          this.world.scene.add(book.root);
+          book.root.position.copy(ch.object.position);book.root.rotation.y=ch.heading;
+        }
+        book.pose(ch,t);book.seek(t);
+        const f=this.follow,phone=f.camera.aspect<1,key='book/'+phone;
+        if(this.detailKey!==key||this.shot!==f.shot){
+          const eye=book.root.localToWorld(V().fromArray(phone?book.eyePortrait:book.eye));
+          const look=book.root.localToWorld(V().fromArray(book.look));
+          f.setShot(eye,look);this.shot=f.shot;f.camera.position.copy(eye);
+          f.shotLook.copy(look);this.detailKey=key;
+        }
+        return;
+      }
+      if(book){book.root.removeFromParent();this.closeBook=null;}
       this.tea.apply(this.teaT,elsie.ch,p.ch);
       // 镜头：侧面中景，两个人、折凳和茶具都在画里
-      const vertical=this.follow.camera.aspect<1,key='tea/'+vertical;
+      const vertical=this.follow.camera.aspect<1,pour=this.teaT<4.4,key='tea/'+vertical+'/'+pour;
       if(this.detailKey!==key||this.follow.shot!==this.shot){
-        const eye=vertical?V(10.9,1.42,.95):V(10.9,1.27,1.9),look=V(10.92,.84,3.95);
+        const eye=pour?V(11.181,1.136,vertical?2.196:2.761):V(10.9,1.32,vertical?.75:1.946);
+        const look=pour?V(11.202,.687,3.648):V(10.92,.958,3.95);
         this.follow.setShot(eye,look);this.shot=this.follow.shot;
         this.follow.camera.position.copy(eye);this.follow.shotLook.copy(look);
         this.detailKey=key;
@@ -343,7 +374,7 @@ export class ShopScenes{
     if(other?.entry)headPoint(other.ch,this.b);
     else{this.b.copy(this.cast.anchorPos('npc_hero_desk').p);this.b.y+=.94;}
     const key=this.kind+'/'+this.id+'/'+other?.id+'/'+(this.follow.camera.aspect<1?'vertical':'horizontal');
-    if(key!==this.frameKey){this.frameKey=key;this.compose(this.a,this.b);}
+    if(this.teaT==null&&key!==this.frameKey){this.frameKey=key;this.compose(this.a,this.b);}
     const voice=this.audio.voiceHandle?.opening?.()??0;
     if(other?.entry&&this.kind!=='workshop')this.face.apply(other.ch,{role:'player',dt,listener:this.a,warmth:this.id==='sister'?.3:.06,emotion:this.who===other.def.speaker?this.world.film.emotion:null,opening:this.who===other.def.speaker?voice:0});
     this.face.apply(p.ch,{role:'player',dt,listener:this.b,emotion:this.who==='me'?this.world.film.emotion:null,opening:this.who==='me'?voice:0});

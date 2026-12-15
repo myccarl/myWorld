@@ -5,7 +5,7 @@ import * as T from 'three';
 import {hearingProps,hearingRoom} from './story_hearing.js';
 import {getFlag} from '../state.js';
 import {quayProps} from './story_rescue.js';
-import {stationProps} from './street_interiors.js';
+import {stationProps,reverseWall} from './street_interiors.js';
 import {witnessProp} from './story_witness.js';
 import {cinema} from './cinema.js';
 import {directionFor,cueLines} from './street_direction.js';
@@ -95,6 +95,7 @@ export class StreetDirector{
   restore(){this.ik.reset();this.otherHand.reset();}
   finish(){
     this.restore();
+    if(this.reverse){releaseObject(this.reverse);this.reverse=null;}
     if(this.stall){releaseObject(this.stall);this.stall=null;}
     if(this.deskHome){
       this.night.lights.setDeskFill(this.deskHome);this.deskHome=null;
@@ -130,6 +131,10 @@ export class StreetDirector{
     }
     this.currentNode=node;this.index=this.node===node?this.lines.indexOf(line):-1;
     if(this.sequence&&this.index>=0){this.sequence.line(this.key,this.index,line);return;}
+    // 调查点的选择框会先解除镜头。玩家念出选择时恢复反打，
+    // 避免跟随镜头从螺丝特写穿过帽子回到肩后。
+    if(!this.plan&&this.node===node&&node.hub&&line[0]==='me'&&this.scene.id==='s03_workbench')
+      this.plan=directionFor(this.scene,this.key);
     if(!this.plan||this.node!==node)return;
     if(this.scene.id==='s07_station'){
       this.hall??=hearingRoom(this);
@@ -151,6 +156,8 @@ export class StreetDirector{
     if(!partner)return;
     this.mark=mark;this.actor=partner;this.who=line[0];this.age=0;
     this.subject=mark==='me'?this.player:partner;
+    if(mark==='me'&&(this.scene.id==='s03_workbench'||this.key.startsWith('lawson')))
+      this.reverse=reverseWall(this.world,this.player,this.key.startsWith('lawson'));
     this.gesture=gestures[mark]||'idle_breathing';
     this.restart=true;
   }
@@ -175,6 +182,7 @@ export class StreetDirector{
     const t=this.age,gest=this.gesture;
     if(this.mark==='away'){
       ch.heading+=1.65*ease(t,.02,.72);
+      if(this.key==='elsie_seen')ch.heading=this.heading+1.23+.46*ease(t,0,.4);
       const d=Math.min(3,Math.max(0,t-.3))*.94;
       ch.object.position.x-=Math.sin(ch.heading)*d;ch.object.position.z-=Math.cos(ch.heading)*d;
     }
@@ -343,6 +351,16 @@ export class StreetDirector{
     if(this.shopScenes.active&&this.shopScenes.id==='sister'&&this.subject===this.player)return;
     this.age+=dt;
     const a=this.actor,shop=this.shopScenes;
+    if(this.mark==='oldStreet'){
+      const f=this.follow;
+      this.eye.set(11.86+ease(this.age,0,4)*.43,1.52,3.11);
+      this.look.set(18.64,1.43,3.64);
+      if(this.restart){
+        f.setShot(this.eye,this.look);this.shot=f.shot;
+        f.shotLook.copy(this.look);f.camera.position.copy(this.eye);this.restart=false;
+      }
+      this.shot.from.copy(this.eye);this.shot.to.copy(this.eye);return;
+    }
     if(this.mark==='stroll'){
       const p=this.player;
       if(!this.walkHome)this.walkHome={pos:p.position.clone(),heading:p.heading,frozen:p.frozen,anim:p.forcedAnim};
@@ -397,7 +415,22 @@ export class StreetDirector{
       this.chooseView(ch,(insert?.74:lens[this.mark]||1.17)*(cam.aspect<1?1.19:1));
     }
     this.eye.copy(this.look).addScaledVector(this.direction,this.dist*(1-.073*ease(this.age,.1,3.8)));
-    this.eye.y+=this.mark==='watch'?.46:insert?.29:.051;
+    this.eye.y+=insert?.29:.051;
+    if(this.mark==='watch'&&this.prop){
+      this.eye.copy(this.prop.localToWorld(this.point.set(.045,cam.aspect<1?.39:.301,.016)));
+    }
+    if(this.key==='elsie_seen'&&this.mark==='away'){
+      const h=this.heading;
+      this.eye.copy(this.here).add(this.point.set(1.54,1.415,-.82).applyAxisAngle(this.axis.set(0,1,0),h));
+      this.look.y-=.40;
+      if(!this.stall){
+        const bin=this.stall=group(this.world.scene);
+        bin.position.copy(this.eye);bin.rotation.y=h;
+        // 从两根煤栈立柱之间目送她，人物沿街逐渐缩小。
+        for(const z of [-.26,.70])box(bin,0x281e18,.24,2.47,.23,-.52,-.29,z);
+        box(bin,0x241b16,.18,.81,1.24,-.58,-.672,.23);
+      }
+    }
     if(this.restart||this.shot!==f.shot){
       f.setShot(this.eye,this.look);this.shot=f.shot;
       cam.position.copy(this.eye);f.shotLook.copy(this.look);this.restart=false;

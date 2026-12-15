@@ -52,7 +52,7 @@ export function createPrologue(world){
   const pen=new T.Mesh(new T.CylinderGeometry(.005,.007,.16,8),new T.MeshStandardMaterial({color:0x202c44}));
   const ink=new T.Mesh(new T.CylinderGeometry(.026,.039,.079,10),new T.MeshStandardMaterial({color:0x28446e}));
   ink.position.set(-.86,.932,-2.62);root.add(pen,ink);
-  const coinMaterial=new T.MeshStandardMaterial({color:0xb09a69,roughness:.48,metalness:.62});
+  const coinMaterial=new T.MeshStandardMaterial({color:0xffdc83,roughness:.36,metalness:.38,emissive:0xa57937,emissiveIntensity:.47});
   const coin=new T.Mesh(new T.CylinderGeometry(.021,.021,.005,14),coinMaterial);
   const coins=[coin,coin.clone(),coin.clone(),coin.clone()];
   root.add(book,...coins);
@@ -181,8 +181,8 @@ export function createPrologue(world){
       p.ik.bones.hand_l.getWorldPosition(target);target.y+=.029;
       e.ik.brace('r',target,V(-1,0,.05),V(0,1,0),pole.set(-.27,1.12,-2.12),press);
     }
-    return stop?S([-.52,1.67,-1.97],[-.54,1.055,-2.46],.72):
-      shotOf([[0,S([-.48,1.79,-2.41],[-.77,1.05,-2.66],.57),S([-.40,1.91,-2.31],[-.56,1.06,-2.51],.64)]],age);
+    return stop?S([-1.10,1.72,-2.53],[-.54,1.055,-2.49],.80):
+      shotOf([[0,S([-1.17,1.77,-2.48],[-.77,1.05,-2.66],.57),S([-.96,1.86,-2.53],[-.56,1.06,-2.51],.64)]],age);
   }
   const definitions={...parts,player:[player.model.split('/').at(-1).replace('.glb',''),player.height]};
   let clock;
@@ -262,7 +262,7 @@ export function createPrologue(world){
     // 斯拉特面朝墙跪着：拍他的脸要从秤台最里侧往上拍，在秤杆下面
     slaterUp:()=>{const o=orbit('slater','head',0,1,0);return S([1.58,.70,-1.92],o[1],.9);},
     overAlf:()=>{const o=orbit('hero','head',Math.PI,.55,.08,0,.28);return S(o[0],M,2.2);},
-    slaterTalk:()=>{const o=orbit('slater','head',0,1,0,-.03);return S([1.45,.86,-1.93],o[1],.9);},slaterTalkIn:()=>{const o=orbit('slater','head',0,1,0,-.03);return S([1.62,.88,-1.9],o[1],.75);},
+    slaterTalk:()=>{const o=orbit('slater','head',0,1,0,-.03);return S([1.02,.52,-1.74],o[1],.9);},slaterTalkIn:()=>{const o=orbit('slater','head',0,1,0,-.03);return S([1.17,.54,-1.69],o[1],.75);},
     yank:()=>S([.15,1.22,-.78],[1.95,.88,-.9],1.6),
     punch:()=>S([.88,1.42,-1.02],[1.98,1.26,-.86],1.0),
     crash:()=>S([.1,1.72,.05],[2.3,1.0,-1.8],2.8),crashIn:()=>S([.45,1.62,-.3],[2.3,.98,-1.82],2.4),
@@ -271,10 +271,10 @@ export function createPrologue(world){
     stare:()=>{const o=orbit('player','head',Math.PI,.55,.1,0,.42);const s=actors.slater?.ik.bones.head;if(s)s.getWorldPosition(_b);return S(o[0],s?_b.toArray():[2.6,1.5,-1.5],.9);},
     exit:()=>S([-.05,1.6,1.72],[2.43,1.04,-1.99],2.65),
     alfTalk:()=>orbit('hero','head',.55,1.05,-.05,-.04),
-    alfWeights:()=>S([1.18,1.05,-.65],weights[2].position.toArray(),1.14),
+    alfWeights:()=>S([1.06,.53,.04],[.48,.46,-1.50],1.61),
     alfPalm:()=>{
       const aim=weights[2].position.clone().lerp(actors.hero.ik.bones.hand_r.getWorldPosition(V()),.37);
-      return S(aim.clone().add(V(.22,.235,.51)).toArray(),aim.toArray(),.49);
+      return S(aim.clone().add(V(.37,.154,.72)).toArray(),aim.toArray(),.49);
     },
     slap:()=>S([.98,.98,-.42],[1.5,.28,-1.12],1.0),
     count:()=>{
@@ -448,7 +448,7 @@ export function createPrologue(world){
         if(t<slap)cash.copy(contact);
       }
       for(const [i,c] of coins.entries()){
-        c.visible=true;c.position.copy(cash).add(V(.003*i,.006*i-.009,0));
+        c.visible=true;c.position.copy(cash).add(V(.003*i,.006*i-.009,(i-1.5)*.032*ease(t,1.78,2.14)));
       }
       if(t>2.7){
         const grab=ease(t,2.7,3.2),lift=ease(t,3.2,3.7),release=ease(t,4.9,5.5);
@@ -466,9 +466,10 @@ export function createPrologue(world){
           }
         }
       }
+      if(t<1.24)return S([.53,.82,-1.23],[1.5,.57,-.76],1.22);
       if(t<2.5){
         const cash=coins[0].position,focus=cash.clone();
-        return S(focus.clone().add(V(-.518,.312,mix(-.252,.046,ease(t,.83,1.66)))).toArray(),focus.toArray(),.62);
+        return S(focus.clone().add(V(-.30,.209,mix(-.165,-.077,ease(t,.83,1.66)))).toArray(),focus.toArray(),.36);
       }
       return t<5.13?C.count():C.rise();
     }
@@ -487,15 +488,16 @@ export function createPrologue(world){
     actors.slater.ch.lookAt(idx===2?null:actors.player.ch.object.position.clone().setY(1.6));
     if(idx===2){
       // 丹从秤台上爬起来，没敢看你，跑了出去
-      const up=Math.min(1,t/1.5),go=Math.max(0,t-1.55);
+      const up=Math.min(1,t/.86),go=Math.max(0,t-.86);
       const dir=V(.52,0,-.85);
-      if(t<1.55)act('dan',DAN[0],mix(.21,.12,up),DAN[2],mix(Math.PI/2,-.55,ease(t,.9,1.55)),[['pinned_struggle',.55,1-ease(t,0,.35)],['kneel_to_stand',mix(0,2.4,up),ease(t,0,.35)]],dt);
-      else{const p=V(DAN[0],0,DAN[2]).addScaledVector(dir,go*2.6);act('dan',p.x,0,p.z,-.55,[loop('dan','jog',go*1.3)],dt);}
-      if(actors.dan)actors.dan.ch.lookAt(t<1.55?tip.set(2.6,1.2,-2.2):null);
-      if(t<2.28&&focusEyes(actors.dan.ch.object,tip)){
-        return S([.56,1.49,-1.18],[tip.x,tip.y-.11,tip.z],1.46);
-      }
-      return C.run();
+      if(t<.86)act('dan',DAN[0],mix(.21,.12,up),DAN[2],mix(Math.PI/2,-.55,ease(t,.43,.86)),[['pinned_struggle',.55,1-ease(t,0,.35)],['kneel_to_stand',mix(0,2.4,up),ease(t,0,.35)]],dt);
+      else{const p=V(DAN[0],0,DAN[2]).addScaledVector(dir,Math.min(3.47,go*1.94));act('dan',p.x,0,p.z,-.55,[loop('dan','jog',go*1.3)],dt);}
+      actors.dan.ch.lookAt(null);
+      const runner=actors.dan.ch.object.position;
+      const z=Math.max(-3.74,runner.z-.13);
+      if(go>1.92)actors.dan.ch.object.visible=false;
+      // 机位留在秤台和柜台之间，摇向门口，不跟着丹平移到柜台后。
+      return S([.87,1.236,-2.36],[runner.x,1.002,z],2.192);
     }
     if(idx===4)return reverse('player',-.43,1.02);
     if(idx===3||idx===5)return reverse('hero',-.56,idx===3?1.31:.93);
@@ -678,7 +680,7 @@ export function createPrologue(world){
       if(collect&&ratio<1){
         if(cue==='collect'&&idx===0&&age<1.6){aim.x-=.21;from.setLength(2.83);}
         if(cue==='collect'&&idx===1)from.set(-1.39,1.24,2.50);
-        if(cue==='paid'&&idx===2&&age>=2.28)aim.x+=.44;
+        if(cue==='paid'&&idx===2)from.setLength(2.267);
       }else if(from.length()<fit)from.setLength(fit);
       camera.position.copy(from).add(aim);camera.lookAt(aim);camera.updateMatrixWorld();out.copy(aim);
       // A prop insert keeps its own focus even if a voice continues over it.

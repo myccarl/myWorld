@@ -30,7 +30,7 @@ class Hearing extends LockStage{
   line(key,i,line){
     super.line(key,i,line);
     const act=line[2]?.act;
-    this.handKind=act?.shot==='hands'?act.do:null;
+    this.handKind=key==='mirror_receipt'&&i===3?'flip':act?.shot==='hands'?act.do:null;
     this.handInsert=null;
     if(this.handKind)this.inserts??=new HearingInserts(this);
     this.inserts?.plan();
@@ -443,24 +443,23 @@ class Hearing extends LockStage{
   }
   stairs(key,i,t,u){
     const signing=key==='v_sign',police=key==='v_police',last=key==='v_kill',quiet=last&&i>=2;
-    const descent=police&&i===3?ease(u,.83,5.73):last&&i===4?ease(u,0,3.64):0;
-    const leave=last&&!i?ease(u,.013,3.66):0;
+    const descent=police&&i===3?ease(u,.83,5.73):last&&i===4?ease(u,0,1.94):0;
     const z=1.347+4.76*descent,y=-2.5*descent;
     const cuffing=police&&i===1;
     const vp=cuffing?floor(7.37,.234):floor(7.49,.158),pp=floor(6.465,.948);
 
-    const clothes=ease(u,3.863,5.714);
+    const clothes=ease(u,2.19,3.94),arrived=last&&i===4&&u>1.91;
     const player=this.pose('player',descent?floor(6.497,z,y):pp,descent?PI:yaw(pp,vp),
-      descent?'stair_climb':'idle_breathing',t,.72,-.028);
+      descent&&!arrived?'stair_climb':'idle_breathing',t,.72,-.028);
     const v=this.pose('victor',vp,cuffing?PI:yaw(vp,pp),'idle_breathing',t,.238,-.021);
-    const lp=descent?floor(7.14,z-.052,y):leave?floor(7.08,1.36+4.9*leave,-2.5*leave):floor(7.59,1.099);
-    const law=this.pose('lawson',lp,descent||leave?PI:yaw(lp,vp),
-      descent||leave?'stair_climb':'idle_breathing',t,.625,-.081);
-    law.root.visible=!signing&&(!last||i===0);
+    const lp=descent?floor(7.14,z-.052,y):floor(7.59,1.099);
+    const law=this.pose('lawson',lp,descent?PI:yaw(lp,vp),
+      descent?'stair_climb':'idle_breathing',t,.625,-.081);
+    law.root.visible=!signing&&!last;
     v.root.visible=!quiet&&!(police&&i===3);
     if(!descent)this.rest(player,'pockets');
     this.rest(v,'pockets');
-    if(!descent&&!leave)this.rest(law,'pockets');
+    if(!descent)this.rest(law,'pockets');
     this.face(v,head(player));this.face(player,head(v));this.face(law,head(player));
     const attr=this.water.geometry.attributes.position;
     for(let k=0;k<attr.count;k++)attr.setZ(k,.085*Math.cos(t*3+attr.getX(k)*2.7)+.05*Math.sin(attr.getY(k)*4.1-t*2.2));
@@ -477,13 +476,13 @@ class Hearing extends LockStage{
       if(!i){
         const p=this.papers[6];
         p.visible=true;p.position.set(7.095,1.192,.558);p.rotation.y=-.61;
-        const f=ease(u,2.152,4.184);
+        const f=ease(u,.49,3.43);
         this.signature.visible=f>0;
         this.signature.geometry.setDrawRange(0,6*Math.floor(this.signature.geometry.index.count*f/6));
         this.pen.visible=true;this.pen.position.copy(at(p,-.084+.17*f,.102,.02+.047*Math.sin(PI*2*f)));
         this.write(v);
         this.reach(player,'r',at(p,-.11,-.048,.11));
-        if(u<(this.inserts?.span('vale')?.[0]??1.09))this.frame(v,.336,.64);
+        if(u<(this.inserts?.span('vale')?.[0]??0))this.frame(v,.336,.64);
         else this.shot(p.position,V(.669,1.102,.456),this.phone?1.163:.686,.047);
       }else if(i<3)this.frame(i===1?v:player,i===1?.383:-.581,.307);
       else{
@@ -519,14 +518,16 @@ class Hearing extends LockStage{
       this.shot(V(9.21,-1.682,4.357),V(1.239,1.21,-3.45),this.phone?6.056:4.163,-.032);
     }else{
       const hero=this.pose('hero',floor(7.174,6.285,-2.51),1.5,'give',t,.758,-.092);
-      this.face(hero,head(player));
-      if(u>3.41){
+      this.face(hero,u<2.77?hand(player,'l'):head(player));
+      if(arrived){this.face(player,head(hero));this.rest(player,'pockets');}
+      if(u>1.82){
         this.cover.visible=true;this.cover.quaternion.copy(player.root.quaternion);
         this.cover.position.copy(mix(at(hero.root,0,1.14,-.284),head(player).add(V(0,-.259,0)),clothes));
         this.reach(hero,'r',this.cover.position.clone().add(V(.182,.069,-.086)));
         this.reach(hero,'l',this.cover.position.clone().add(V(.149,.052,.111)));
       }
-      if(u<3.27)this.shot(head(player).add(V(0,-.68,0)),V(2.81,1.12,2.13),this.phone?4.146:3.262,.039);
+      // 沿楼梯中线下移，不能从对岸穿进河堤的砖墙。
+      if(u<1.78)this.shot(head(player).add(V(0,-.638,0)),V(.336,.662,2.26),this.phone?3.046:2.344,.039);
       else this.shot(mix(head(player),head(hero)).add(V(0,-.224,0)),V(.38,.135,1.815),this.phone?2.973:1.819,.034);
     }
   }

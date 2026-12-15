@@ -129,24 +129,29 @@ export const handTakes={
   // 场景一开始就把这一场用得到的镜头都加载上（第一句特写之前就要好）
   // 清单的键是「场/动作」：同名的动作在别的章是另一回事，不能借用
   prepare(scene,cast){
-    if(!scene||this.scene===scene.id)return;
+    if(!scene)return;
+    const female=getConfig()?.player==='f';
+    if(this.scene===scene.id&&this.female===female)return;
+    this.female=female;
     this.scene=scene.id;
     this.manifest().then(m=>{
-      if(this.scene!==scene.id)return;
+      if(this.scene!==scene.id||this.female!==female)return;
       for(const [key,info] of Object.entries(m))if(info.scene===scene.id){
         // 插镜里的来客不一定有漫游站位，预先取到骨架，切镜后仍按原日程隐藏。
         const guest=info.guest&&cast?.actors.get(info.actor);
         if(guest?.modelState==='waiting')cast.loadModel(guest);
-        this.load(key,info);
+        this.load(key,female&&info.female?{...info,...info.female}:info);
       }
     });
   },
   load(key,info){
-    if(this.loading.has(key))return this.loading.get(key);
+    const cached=this.loading.get(key);
+    if(cached?.file===info.file)return cached.promise;
+    this.takes.delete(key);
     const p=new Promise((ok,no)=>loader.load(BASE+info.file,ok,undefined,no))
-      .then(g=>{const t=new Take(key,info,g);this.takes.set(key,t);return t;})
+      .then(g=>{const t=new Take(key,info,g);if(this.loading.get(key)?.promise===p)this.takes.set(key,t);return t;})
       .catch(e=>{console.warn('hand take',key,e);});
-    this.loading.set(key,p);return p;
+    this.loading.set(key,{file:info.file,promise:p});return p;
   },
   // 舞台与日常场景共用分支选择。index 是过滤条件台词前的原始序号。
   select(kind,node,index){
@@ -168,7 +173,8 @@ export const handTakes={
       const a=cast.actors.get(t.actor),ch=t.actor==='player'?player.ch:(a?.entry||(a?.def.defer||t.guest)&&a?.modelState==='ready')&&a.ch;
       return !!ch?.addClip&&!!ch.object.getObjectByName(t.rig);
     };
-    if(!fits(take))return null;
+    // 门口斟茶的合账本只是一段前奏。缺少搭档时要回退到完整的旧斟茶动作。
+    if(!fits(take)||take.prelude)return null;
     // 一句内切换出手人，或两人同框。开拍前确认两套骨架都能接上。
     const next=take.nextTake&&find(take.nextTake);
     if(take.nextTake&&(!fits(next)||next.actor!=='player'))return null;

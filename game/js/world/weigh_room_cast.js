@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {getConfig} from '../config.js';
 import {playerVariants} from '../../story/cast.js';
 import {Humanoid,loadGltfCharacter} from './character.js';
@@ -61,22 +63,46 @@ function paperEdge(page){
   };
 }
 
-// Short, solid stage silhouettes. Both are passive hand props.
-function stageProp(){
-  const obj=new T.Group();
-  // A single solid theatrical silhouette, brushed on its exposed edges.
-  const outline=new T.Shape();
-  outline.moveTo(-.049,.025);outline.lineTo(-.034,.042);outline.lineTo(.014,.042);
-  outline.lineTo(.023,.033);outline.lineTo(.119,.033);outline.lineTo(.119,.007);
-  outline.lineTo(.038,.007);outline.quadraticCurveTo(.024,-.026,-.004,-.018);
-  outline.lineTo(-.023,-.086);outline.quadraticCurveTo(-.045,-.094,-.061,-.078);
-  outline.lineTo(-.039,-.008);outline.closePath();
-  const geometry=new T.ExtrudeGeometry(outline,{depth:.028,bevelEnabled:true,
-    bevelThickness:.003,bevelSize:.003,bevelSegments:1,curveSegments:4});
-  geometry.rotateY(-Math.PI/2);geometry.translate(.014,0,0);
-  const body=new T.Mesh(geometry,new T.MeshStandardMaterial({color:0x888680,roughness:.42,metalness:.22}));
-  const grip=new T.Mesh(new T.BoxGeometry(.039,.073,.037),new T.MeshStandardMaterial({color:0x735840,roughness:.76}));
-  grip.rotation.x=-.28;grip.position.set(0,-.043,-.035);obj.add(body,grip);return obj;
+// 远景、近景与餐巾插镜共享同一份静态网格和材质。各场景只拥有自己的实例。
+export async function roomCasting(){
+  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    .loadAsync('assets/props/weigh_casting.glb');
+  gltf.scene.traverse(o=>{
+    if(!o.isMesh)return;
+    o.castShadow=true;o.receiveShadow=true;
+    const m=o.material;
+    m.emissive.copy(m.color).multiplyScalar(m.map?.028:.15);
+    if(m.map)m.emissiveMap=m.map;
+  });
+  return gltf.scene;
+}
+
+// 右手动画用局部空间接触点。每根手指只转动原骨骼，不平移关节。
+const propFingers={
+  index:[[-.018,-.012,.013],[.003,-.012,.017],[.017,-.011,.007]],
+  middle:[[-.017,-.033,-.009],[.003,-.034,-.009],[.018,-.033,-.024]],
+  ring:[[-.017,-.052,-.015],[.003,-.052,-.017],[.018,-.051,-.032]],
+  pinky:[[-.016,-.069,-.024],[.002,-.07,-.025],[.015,-.07,-.041]],
+  thumb:[[.016,.002,-.054],[.023,.001,-.034],[.018,.001,-.012]]
+};
+const palm=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(V(0,0,1),V(1,0,0),V(0,1,0)));
+function fitHand(ik,prop,point,pole){
+  const bone=ik.bones.index_01_r,frame=ik.handFrames?.r;
+  if(!bone||!frame)return;
+  const q=prop.getWorldQuaternion(new T.Quaternion()).multiply(palm).multiply(frame);
+  const local=V(-.024,-.009,-.024);
+  ik.placePalm('r',bone,prop.localToWorld(point.copy(local)),q,pole,1);
+  followGrip(prop,local,bone.getWorldPosition(point));
+  for(const [name,targets] of Object.entries(propFingers)){
+    const joints=ik.digits.r[name];
+    for(let i=0;i<3;i++){
+      const b=joints[i];if(!b)continue;
+      const start=b.getWorldPosition(V()),world=b.getWorldQuaternion(new T.Quaternion());
+      const axis=i===2?ik.tipAxes[b.name].clone().applyQuaternion(world):joints[i+1].getWorldPosition(V()).sub(start);
+      const ray=prop.localToWorld(V().fromArray(targets[i])).sub(start);
+      ik.orient(b,world.premultiply(new T.Quaternion().setFromUnitVectors(axis.normalize(),ray.normalize())));
+    }
+  }
 }
 
 export function releaseObject(obj){
@@ -189,13 +215,17 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
   const point=V(),pole=V(),local=V(),hand=V(),contact=V();
   const floor={probe(x,z){return {y:x>.91&&x<2.19&&z> -1.94&&z< -.95?.12:0};}};
   const wrists={gloves:[new T.Object3D(),new T.Object3D()]};
-  const blue=paperCopy(),sidearm=stageProp(),playerProp=stageProp();
+  const blue=paperCopy(),sidearm=new T.Group(),playerProp=new T.Group();
   const flexPage=paperEdge(blue),dropNormal=V(),dropRight=V(),releaseRotation=new T.Quaternion(),releasing=[],releaseHands=[];
   const receivedLocal=new T.Matrix4(),receivedWorld=new T.Matrix4(),receivedParent=new T.Matrix4(),unit=V();
   let receivedAt=-1;
   const dropFrom=V(),dropTo=V(),dropQ=new T.Quaternion(),floorQ=new T.Quaternion().setFromEuler(new T.Euler(-Math.PI*.5,0,.34));
   blue.name='Weigh room blue counterfoil';sidearm.name='Slater stage prop';playerProp.name='Player stage prop';
   group.add(blue,sidearm,playerProp);
+  pending.set('casting',roomCasting().then(model=>{
+    if(disposed){releaseObject(model);return;}
+    sidearm.add(model);playerProp.add(model.clone());
+  }));
   for(const [id,spec] of Object.entries(cast)){
     const stage=new T.Group();stage.name='weigh_actor_'+id;group.add(stage);
     const ch=new Humanoid({height:spec.height,colors:spec,castShadow:shadows});stage.add(ch.object);
@@ -272,7 +302,8 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     const a=actors[id],bone=a.bones['middle_01_'+side]??a.bones['hand_'+side];
     if(bone){bone.getWorldPosition(hand);prop.position.copy(group.worldToLocal(hand));}
     else prop.position.set(...fallback);
-    prop.rotation.set(...angle);prop.visible=true;
+    prop.rotation.set(...angle,'YXZ');prop.visible=true;
+    prop.userData.performer=id;
   }
   function pose(cue,t,playerVariant,speaker,speechTiming){
     if(disposed)return;
@@ -338,6 +369,18 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     place('player',seated?'sit':cue==='shot'?'reach':rush&&t<.27?'walk':'idle',
       rush?-.18+.33*fall:seated?-2.10:forward?-.98:-1.99,rush?.90-.15*fall:seated?1.30:forward?.62:.78,
       cue==='shot'?-.95:-.58,dt);
+    if(cue==='entry'){
+      const a=actors.player,b=a.bones.upperarm_r;
+      if(b){
+        b.getWorldPosition(point);
+        const hip=a.stage.position;
+        const press=ease(t,.06,.65);
+        point.lerp(local.set(hip.x-.058,hip.y+1.037,hip.z-.211),press);
+        point.y-=(1-press)*.421;
+        pole.copy(point).add(local.set(-.42,.215,.34));
+        a.ik.solve('r',false,point,pole);
+      }
+    }
     if(rush&&t>=.27)land('player',Math.min(.83,(t-.27)*1.24));
     const collect=cue==='shot'?ease(t,.75,2.15):0,help=cue==='froze'?ease(t,1.1,2.4):0;
     place('elsie',rush||help===1?'crouch':collect>0&&collect<1||help>0?'walk':collect===1?'reach':'idle',
@@ -363,12 +406,12 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     if(cue==='threat'){
       reach('slater','r',1.17,1.39,-1.09);
       atHand(sidearm,'slater','r',[1.17,1.39,-1.09],[.04,-.81,0]);
-      sidearm.translateZ(.064);
+
     }
     if(cue==='shot'){
       reach('hero','r',-.38,1.03,.40);
-      reach('player','r',-1.62,1.23,.54);
-      if(collect<1)atHand(playerProp,'player','r',[-1.62,1.23,.54],[.13,2.24,0]);
+      reach('player','r',-.51,1.135,.418);
+      if(collect<1)atHand(playerProp,'player','r',[-.51,1.135,.418],[.35,2.24,0]);
       else{
         reach('elsie','r',-1.98,1.0,.98);
         atHand(playerProp,'elsie','r',[-1.98,1.0,.98],[.98,.0,.15]);
@@ -476,7 +519,7 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     if(cue==='shot'){
       reach('player','r',-.51,1.18,.39);
       atHand(playerProp,'player','r',[-.51,1.18,.39],[.05,2.21,0]);
-      playerProp.translateZ(.064);
+
     }else if(cue==='gunshot'){
       const body=actors.player.stage,k=ease(t,0,.45);
       body.position.x=T.MathUtils.lerp(-.98,.52,k);
@@ -493,7 +536,16 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     const pad=index.getWorldPosition(V()).lerp(thumb.getWorldPosition(V()),.5);
     followGrip(blue,V(-.1135,show?-.019:-.053,0),pad);
   }
-  return {actors,seatPaper,invalidate(){lastSerial=-1;},get ready(){return Promise.all([...pending.values()]);},pose,impact,dispose(){
+  function poseProps(){
+    for(const obj of [sidearm,playerProp])if(obj.visible&&obj.userData.performer){
+      const a=actors[obj.userData.performer];
+      const contact=a.propIK??=new ContactPose();
+      if(contact.ch!==a.ch)contact.bind(a.ch);
+      const s=a.stage.position;
+      fitHand(contact,obj,point,pole.set(s.x-.11,s.y+.86,s.z+.39));
+    }
+  }
+  return {actors,seatPaper,poseProps,invalidate(){lastSerial=-1;},get ready(){return Promise.all([...pending.values()]);},pose,impact,dispose(){
     if(disposed)return;disposed=true;for(const a of Object.values(actors))a.ch.appearance?.dispose();releaseObject(group);
   }};
 }

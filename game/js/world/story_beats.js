@@ -1,6 +1,8 @@
 // Named beats share rigs, but have independent timing. This file is also
 // imported by the offline story checker, so it has no renderer dependencies.
 const groups = [
+  ['cutaway',3.3,'inquest hearingNotice alarmBell ripples bow'],
+  ['cutaway',4.35,'shutters'],
   ['recovery', 2.7, 'removePage shiftCup envelope shut rail'],
   ['paper', 2.45, 'notice absence carbon compare estimates hours tide diagram evidence approved statement signature blue vale stopPen resumePen receipt letter map confession errors repair correction post'],
   ['paper', 3.2, 'keepsake signed'],

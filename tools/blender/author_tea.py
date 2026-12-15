@@ -63,7 +63,8 @@ def slerpq(q, k):
 # 第 9 章门口（shop_scenes.arrange 的 doorstep）：两人对坐。数值从游戏里读出来。
 CAST = {
     "elsie": dict(glb=ELSIE_GLB, pos=g2b(11.39, .0706, 4.16), h=1.12, scale=.94808, off=.00047),
-    "player": dict(glb=PLAYER_GLB, pos=g2b(10.31, .0671, 4.04), h=-1.17, scale=.99497, off=.00092),
+    "player": dict(glb=PLAYER_GLB, pos=g2b(10.31, .0671, 4.04), h=-1.17, scale=.975298262 if "rb_suit_female" in PLAYER_GLB else .99497,
+                   off=.000488418 if "rb_suit_female" in PLAYER_GLB else .00092),
 }
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

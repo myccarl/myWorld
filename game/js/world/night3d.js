@@ -11,10 +11,10 @@ export class Night3D {
     this.ownsShot=null;
   }
 
-  geometry(){
+  geometry(anchor){
     const hero=this.cast.actors.get('hero');
-    if(!hero?.ch.object.visible)return null;
-    const p=hero.ch.object.position,h=hero.homeHeading??hero.ch.heading;
+    if(!anchor&&!hero?.ch.object.visible)return null;
+    const p=anchor?.p??hero.ch.object.position,h=anchor?.heading??hero?.homeHeading??hero?.ch.heading??0;
     const front=v(-Math.sin(h),0,-Math.cos(h)),right=v(Math.cos(h),0,-Math.sin(h));
     const point=(side,forward,height)=>p.clone().addScaledVector(right,side).addScaledVector(front,forward).add(v(0,height,0));
     return {point,h};
@@ -43,12 +43,12 @@ export class Night3D {
     this.frame(true,i<0?'listener':this.score[i]);
   }
 
-  frame(close,angle){
+  frame(close,angle,anchor){
     this.angle=angle;
-    const plan=this.geometry();if(!plan)return;
+    const plan=this.geometry(anchor);if(!plan)return;
     const {point}=plan;
     const look=close?point(.02,.02,1.28):point(.48,-.27,1.25);
-    const farewell=this.farewell;
+    const farewell=!anchor&&this.farewell;
     const lenses={
       listener:[1.2,.72,1.29],profile:farewell?[.76,.50,1.30]:[1.02,.37,1.29],wide:[1.48,1.13,1.39],
       eyes:[.42,.84,1.27],reverse:[-1.11,.88,1.36],lamp:[farewell?-1.65:1.65,.53,1.49]

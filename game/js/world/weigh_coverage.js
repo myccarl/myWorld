@@ -33,10 +33,10 @@ export function payDayCoverage(scene,actors){
   return function compose(cue,index,speaker,t,age,ratio,eye,aim,focus,ledgerShot){
     const portrait=ratio<1,d=portrait?1.28:1,push=.086*smooth(t,.1,3.8);
     if(cue==='entry'){
-      if(age<1.6){
+      if(index===0&&age<1.6){
         v.set(portrait?-.56:.12,1.88,portrait?3.43:3.98);
         a.set(-.94,.97,-.63);
-      }else joint('player','hand_r',.07,.62,.19,-.52);
+      }else joint('player','hand_r',-.049,-.675*d,.099,.063*d);
     }else if(cue==='greet'){
       if(index===2&&t>.68)joint('victor','hand_r',.06,.53,.26,.81);
       else if(index===4&&t>1.3)face('player',1.14*d,.06);
@@ -61,7 +61,16 @@ export function payDayCoverage(scene,actors){
       if(index===6&&t>.48&&page.visible)detail(-.56,ratio);
       else face('hero',(index===6?1.68:index===5?1.04:1.23)*d-push,.06);
     }else if(cue==='threat'){
-      v.set(portrait?-1.42:3.51,1.72,portrait?2.16:2.52);a.set(.73,1.39,-.63);
+      scene.getObjectByName('Slater stage prop').getWorldPosition(p);
+      p.z+=.027;p.x-=.031;
+      frame(p,.002,-.493*d,.121*d,-.388*d);
+    }else if(cue==='shot'&&index===1&&age<.67){
+      scene.getObjectByName('Player stage prop').getWorldPosition(p);
+      frame(p,.014,.405*d,.116*d,.538*d);
+    }else if(cue==='gunshot'&&index===0){
+      joint('player','spine_03',.04,1.14*d,.133,.48*d);
+    }else if(cue==='gunshot'&&index===1){
+      joint('player','head',-.034,.626*d,.287,.62*d);
     }else if(cue==='froze'&&index<2)face('hero',1.08*d);
     else if(cue==='gunshot'&&index===3)joint('elsie','hand_r',0,-.44,.38,.48);
     else if(cue==='froze'&&index===3&&page.visible)detail(.62,ratio);

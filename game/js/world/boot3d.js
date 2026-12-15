@@ -482,7 +482,8 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
       roomOnCamera ||= inRoof&&under(cam);
     }
     follow.indoor = inside;
-    lights.fromInside = inside; // 在屋里时，小屋那扇窗不发光（从里往外看是夜色）
+    // 夜谈入场时人物位置尚在交接，先关掉窗外朝镜头的光晕。
+    lights.fromInside = inside||sw.scene?.id==='s08_night';
     follow.streetRide=leisure?.active && leisure.ride==='bike' ? lighting.streetAir : 0;
     follow.update(dt);
     if(world.presented)instanceView.update(world.camera);
@@ -656,6 +657,9 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     lighting.fogScale = 1;
     sw.enterScene(scene, opts);
     lights.applyScene(scene, opts.mood);
+    // 回沙发的跟随机位会穿过后墙。天亮时即使修铃人已经离开，灯仍在桌上。
+    if(scene.id==='s09_daybreak'&&(!opts.nodeId||opts.nodeId===scene.start))
+      night.frame(true,'lamp',cast.anchorPos('npc_hero_desk'));
     if(scene.id==='s08_night'){
       const key=opts.nodeId||scene.start;
       night.enterNode(scene.nodes[key],scene);
@@ -680,7 +684,14 @@ export async function boot3d({ ui, engine, mapName, onProgress }) {
     }
     const kind=director.production(scene,opts.nodeId||scene.start);
     if(!kind)director.closeSet();
-    else director.loadSet(kind).catch(()=>{});
+    else director.loadSet(kind).then(stage=>{
+      // 片头黑幕淡出前先摆好听证室。正常第一句仍从头开始，读档不预演别的节点。
+      if(stage&&kind==='hearing'&&scene.id==='s07_station'&&(!opts.nodeId||opts.nodeId===scene.start)&&
+         director.set?.stage===stage&&!director.sequence&&!director.currentNode){
+        stage.line(scene.start,1,scene.nodes[scene.start].say[1]);
+        director.sequence=stage;
+      }
+    }).catch(()=>{});
     const opening=scene.nodes[opts.nodeId||scene.start]?.fx3d?.weigh;
     if(opening)showWeighRoom(opening);
     // The opening repair has no text. Let the title cover the first real

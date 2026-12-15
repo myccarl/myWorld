@@ -802,9 +802,9 @@ def hoop(r,w,m,n=18):
 class Keys(Hearing):
     actor="postman"
     seconds=2.12
-    options=cut(.7,2.82,more=["cash"])
-    eye,look=L(-.217,-.359,.452),L(.032,-.054,.129)
-    eye_portrait=L(-.252,-.343,.892)
+    options=cut(.18,3.027,more=["cash"])
+    eye,look=L(-.134,-.166,.429),L(.03,-.036,.058)
+    eye_portrait=L(-.222,-.248,.848)
     side=L(-.347,.021,.162),look
 
     def ring(self,t):
@@ -815,18 +815,18 @@ class Keys(Hearing):
     def key(self,t,i):
         k=ease(t,.56,1.34+.076*i)
         return self.ring(t)@anchor(V(.018*i,.03,.004*i),
-                                   rot(UP,(25*i-5)*k+6*i)@rot(RIGHT,-6*(1-k)))
+                                   rot(UP,(-49*i-18)*k-6*i)@rot(RIGHT,-6*(1-k)))
 
     def build(self):
         m=self.M
         self.add(hoop(.036,.004,m["brass"],28),self.ring)
         for i in (-1,0,1):
-            metal=m["iron"] if i else m["brass"]
+            metal=m["brass"] if i else m["silver"]
             h=.119-.015*i
-            parts=[hoop(.014,.0038,metal,12),stick(V(0,.013),V(0,h),.005,metal,10),
+            parts=[hoop(.018,.0043,metal,20),stick(V(0,.016),V(0,h),.005,metal,10),
                    put(disk(.008,.009,metal),V(0,.041),rot(RIGHT,-90))]
             for j in range(3):
-                parts.append(put(box("Bit",.014+.005*((i+j)%3),.007,.008,metal),V(.009,h-.009*j,-.004)))
+                parts.append(put(box("Bit",.019+.009*((i+j)%3),.007,.009,metal),V(.012,h-.011*j,-.004)))
             self.add(combine(parts,"Key"),lambda t,i=i:self.key(t,i))
 
     def hand(self,s,t):
@@ -1000,7 +1000,7 @@ class Vale(Script):
     actor="victor"
     body=True
     seconds=3.82
-    options=cut(2.08,5.9,peer="holdSlip")
+    options=cut(.06,5.9,peer="holdSlip")
     eye,look=L(-.1,-.18,.602),L(.008,.015,.141)
     eye_portrait=L(-.097,-.162,1.153)
     side=L(-.464,-.116,.328),look

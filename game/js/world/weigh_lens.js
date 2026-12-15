@@ -21,14 +21,14 @@ export function makeWeighLens(world,scene,camera){
       ...world.film.uniforms,
       frame:{value:target.texture},depth:{value:target.depthTexture},size:{value:size},
       nearFar:{value:new T.Vector2(camera.near,camera.far)},
-      focus:{value:3},
+      lostSide:{value:0},focus:{value:3},
       invProj:{value:camera.projectionMatrixInverse},cameraWorld:{value:camera.matrixWorld}
     },
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`varying vec2 vUv;
       ${filmShader}
       uniform sampler2D frame,depth;
-      uniform vec2 size,nearFar; uniform float focus; uniform mat4 invProj,cameraWorld;
+      uniform vec2 size,nearFar; uniform float focus,lostSide; uniform mat4 invProj,cameraWorld;
       float zAt(vec2 uv){float d=texture2D(depth,uv).r;return nearFar.x*nearFar.y/(nearFar.y-d*(nearFar.y-nearFar.x));}
       vec3 viewPoint(vec2 uv,float z){
         vec4 p=invProj*vec4(uv*2.-1.,1.,1.);return p.xyz*(z/-p.z);
@@ -76,11 +76,13 @@ export function makeWeighLens(world,scene,camera){
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         gl_FragColor.rgb=printColour(gl_FragColor.rgb,vUv);
+        gl_FragColor.rgb*=mix(1.,smoothstep(.07,.58,vUv.x+.04*vUv.y),lostSide);
       }`
   });
   const quad=new FullScreenQuad(mat),subject=new T.Vector3();
   return {
-    render(point,dt,cut){
+    render(point,dt,cut,lostSide=0){
+      mat.uniforms.lostSide.value=lostSide;
       renderer.getDrawingBufferSize(size);
       if(target.width!==size.x||target.height!==size.y)target.setSize(size.x,size.y);
       world.film.begin(camera,dt);

@@ -353,47 +353,63 @@ def stamp_mesh(M):
 
 
 class Stamp(Shot):
-    """把印放在大家看得见的地方，左手拇指擦掉桌沿上那个小勾。"""
-    seconds = 2.45
-    eye, look = L(-.04, .30, .20), L(-.03, -.04, .03)
+    """把印放在大家看得见的地方，左手拇指来回几下擦掉桌沿上那个小勾。
+    从人这一侧正上方往下看：印章、小勾和拇指都在画里。勾从拇指这头一截一截擦短，拇指跟着往右推。"""
+    seconds = 3.0
+    eye, look = L(-.05, -.44, .40), L(-.02, -.03, 0)
+    eye_portrait = L(-.05, -.22, .68)  # 竖屏：更高、更陡，不往后拉到头后面
     side = (L(.70, -.05, .15), L(0, -.05, .05))
+    TICK = L(-.03, -.12, .0006)  # 勾的右端（擦到最后剩这一点）
+    LEN = .060                    # 长笔画的长度，往左伸
+    RUB = (1.15, 2.45)            # 拇指来回擦的起止
+    YAW = 8
 
     def build(self):
         M = self.M
         self.add(stamp_mesh(M), self.stamp_m)
-        tick = prim("plane", "pencil_tick", M["pencil"], size=1)
-        tick.data.transform(Matrix.Diagonal((.016, .0016, 1, 1)))
-        tick2 = prim("plane", "pencil_tick2", M["pencil"], size=1)
-        tick2.data.transform(Matrix.Translation((.006, .009, 0)) @ Matrix.Rotation(math.radians(62), 4, "Z") @ Matrix.Diagonal((.024, .0016, 1, 1)))
+        lead = M["dark"]
+        # 原点在右端：长笔画往左伸，短笔画在左端往下折，缩放 x 就是从左边擦短
+        tick = prim("plane", "pencil_tick", lead, size=1)
+        tick.data.transform(Matrix.Translation((-self.LEN / 2, 0, 0)) @ Matrix.Diagonal((self.LEN, .0034, 1, 1)))
+        tick2 = prim("plane", "pencil_tick2", lead, size=1)
+        tick2.data.transform(Matrix.Translation((-self.LEN - .006, .009, 0)) @ Matrix.Rotation(math.radians(-55), 4, "Z")
+                             @ Matrix.Diagonal((.024, .0034, 1, 1)))
         from hands_lib import join
-        t = join([tick, tick2], "pencil_tick")
-        self.TICK = L(-.08, -.15, .0006)
-        self.add(t, self.tick_m)
+        self.add(join([tick, tick2], "pencil_tick"), self.tick_m)
 
-    S = Keys((0., L(.18, -.10, .11)), (.85, L(.0, .10, 0)))
+    S = Keys((0., L(.18, -.10, .11)), (.85, L(.06, .10, 0)))
 
     def stamp_m(self, t):
         u = ease(t, 0, .85)
         return pose_m(self.S(t), rot(UP, 15 * (1 - u)) @ rot(FWD, -10 * (1 - u)))
 
+    def left(self, t):
+        a, b = self.RUB
+        return max(1 - ease(t, a + .15, b), 1e-3)
+
     def tick_m(self, t):
-        k = 1 - ease(t, 1.0, 2.3)
-        return pose_m(self.TICK, rot(UP, -14), (max(k, 1e-3), max(k, 1e-3), 1))
+        k = self.left(t)
+        return pose_m(self.TICK, rot(UP, self.YAW), (k, 1 if k > .02 else k, 1))
 
     def hand(self, s, t):
         if s == "r":
             top = self.stamp_m(t) @ Vector((0, 0, .095))
             p = top + UP * .02
             if t > .95:
-                p = arc(p, L(.30, -.26, .05), ease(t, .95, 1.6), .02)
+                p = arc(p, L(.36, -.02, .16), ease(t, .95, 1.6), .03)
             return self.at("r", p, V(-.3, 1), -UP), 1 - ease(t, 1.2, 1.8)
-        rub = math.sin((t - 1.0) * 2 * math.pi / .5) * .011 * ease(t, .95, 1.15)
-        target = self.TICK + RIGHT * rub
-        p = Keys((0., L(-.32, -.30, .08)), (.95, target + UP * .016))(t) if t < .95 else target + UP * .010
+        a, b = self.RUB
+        edge = self.TICK + rot(UP, self.YAW) @ V(-self.LEN * self.left(t) - .004, 0)
+        rub = math.sin((t - a) * 2 * math.pi / .42) * .010 * ease(t, a - .05, a + .15) * (1 - ease(t, b - .1, b))
+        press = ease(t, a - .2, a) * (1 - ease(t, b, b + .35))
+        if t < a - .15:
+            p = Keys((0., L(-.34, -.32, .09)), (a - .15, edge + UP * .03))(t)
+        else:
+            p = edge + RIGHT * rub + UP * (.03 - .02 * press)
         return self.at("l", p + V(-.030, -.055, .02), V(.8, .5, -.3), V(.15, .1, -1)), ease(t, .1, .6)
 
     def grips(self, t):
-        return [("r", "cup", 1 - ease(t, .9, 1.2)), ("r", "relax", ease(t, .9, 1.2)), ("l", "thumbrub", ease(t, .5, .95))]
+        return [("r", "cup", 1 - ease(t, .9, 1.2)), ("r", "relax", ease(t, .9, 1.2)), ("l", "thumbrub", ease(t, .5, 1.0))]
 
     def lean(self, t):
         return self.look_down(6, 14)

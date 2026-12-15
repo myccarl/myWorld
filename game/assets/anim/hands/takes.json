@@ -273,22 +273,29 @@
   "file": "s09_screw.glb"
  },
  "s09_daybreak/stamp": {
+  "kind": "stamp",
+  "scene": "s09_daybreak",
+  "file": "s09_stamp.glb",
   "actor": "player",
   "rig": "Business_Male_03_rig",
-  "seconds": 2.45,
+  "seconds": 3.0,
   "clip": "hands_stamp",
   "body": false,
   "eye": [
-   -0.04,
-   1.286,
-   -0.81
+   -0.05,
+   1.486,
+   -0.07
   ],
   "look": [
-   -0.03,
-   1.116,
-   -0.47
+   -0.02,
+   1.086,
+   -0.48
   ],
-  "eyePortrait": null,
+  "eyePortrait": [
+   -0.05,
+   1.766,
+   -0.29
+  ],
   "papers": {},
   "table": [
    0.0,
@@ -298,10 +305,7 @@
   "props": [
    "stamp",
    "pencil_tick"
-  ],
-  "kind": "stamp",
-  "scene": "s09_daybreak",
-  "file": "s09_stamp.glb"
+  ]
  },
  "s09_daybreak/tally": {
   "actor": "player",

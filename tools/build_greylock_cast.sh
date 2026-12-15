@@ -39,6 +39,9 @@ for chapter in 1 2 3 4 5 6 7 8 9; do
   dir="$PWD/tools/blender/mixamo_source/ch$chapter"
   if [ -d "$dir" ]; then EXTRA="${EXTRA:+$EXTRA:}$dir"; fi
 done
+EXTRA="$EXTRA:$PWD/tools/blender/mixamo_source/yard"
+# Keep the story dodge / get_up and the yard takes separate on the same actor.
+YARD=yard_box_idle,yard_box_step,yard_box_step_back,yard_box_step_left,yard_box_step_right,yard_jab,yard_cross,yard_hook,yard_block,yard_dodge,yard_hit_head,yard_hit_body,yard_knockdown,yard_get_up,yard_taunt
 COMMON=idle_breathing,talk_calm
 LISTEN=$COMMON,idle_weight_shift,nod_yes,shake_no
 clips_for() {
@@ -69,6 +72,9 @@ while read -r out base src up sh stoop; do
   [ -z "$out" ] && continue
   if [ -n "$want" ]; then case " $want " in *" $out "*) ;; *) continue;; esac; fi
   clips=$(clips_for "$out")
+  case $out in
+    rb_suit_player|rb_suit_female|rb_work_dan) clips="$clips,$YARD" ;;
+  esac
   if [ "${RB_PLAN_ONLY:-0}" = 1 ]; then
     printf '%s %s\n' "$out" "$clips"
     continue
@@ -77,7 +83,10 @@ while read -r out base src up sh stoop; do
   # Never move an old game asset on a failed Blender run.
   # Bail out before exporting an actor if its motion sources are absent.
   for take in $(printf '%s' "$clips" | tr ',' ' '); do
-    set -- tools/blender/mixamo_source/ch[1-9]/"$take".fbx
+    case $take in
+      yard_*) set -- "tools/blender/mixamo_source/yard/${take#yard_}.fbx" ;;
+      *) set -- tools/blender/mixamo_source/ch[1-9]/"$take".fbx ;;
+    esac
     if [ "$#" != 1 ] || [ ! -s "$1" ]; then
       echo "$out 需要唯一的 $take.fbx，请核对本地 Mixamo 动作目录" >&2
       exit 1

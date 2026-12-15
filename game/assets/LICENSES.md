@@ -441,3 +441,19 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 | `props/weigh_casting.glb` | 第 5 章秤房共用的静态戏剧道具 | `tools/blender/weigh_prop.py` 在 Blender 中自建几何、金属和程序木纹，无外部模型或图片 | 自建，归项目 |
 | `anim/hands/s05_pocketWeight.glb`、`s05_insidePocket.glb` 及 `female/` 对应版本 | 男、女外套右袋和手部演出 | `tools/blender/hand_shots/s05.py` 自建袋面、里衬、包边和关键帧，复用前述 Microsoft Rocketbox 骨架及待机底姿 | 自建部分归项目，人物沿用前述许可 |
 | 第 3、5、6 章补景与电池箱 | 修理间反打墙和挂钩、警钟和支架、运河木船、三扇旧街门、蓄电池木箱 | `street_cutaways.js`、`street_interiors.js`、`story_battery.js` 创建几何，`street_surfaces.js` 复用已登记的 Poly Haven 木板、橡木、漆木、锈铁和砖墙扫描（wood_planks_grey、oak_wood_planks、distressed_painted_planks、rusty_metal_03、brick_wall_003） | 几何归项目，贴图 CC0 1.0 |
+| `props/yard_glove.glb` | 货场拳击手套，拳面、拇指、腕带、鞋带式系绳和缝线 | `tools/blender/yard_glove.py` 自建几何与磨损，皮革颜色、法线和粗糙度来自 [Poly Haven · Brown Leather](https://polyhaven.com/a/brown_leather)，游戏内缩为 512 像素 | 几何归项目，贴图 [CC0 1.0](https://polyhaven.com/license) |
+
+### 货场切磋动作
+
+以下 15 段取自 [Adobe Mixamo](https://www.mixamo.com/)，沿用本文件前述 Mixamo 使用说明。源文件为 X Bot 骨架、FBX Binary、Without Skin、30 FPS、无减帧，保存在本机忽略目录 `tools/blender/mixamo_source/yard/`。游戏只分发重定向并嵌入 Microsoft Rocketbox 人物 `rb_suit_player.glb`、`rb_suit_female.glb`、`rb_work_dan.glb` 的动画。移动和闪步在烘焙时去除净位移，游戏控制行进距离。
+
+| 人物内片段 | Mixamo 原名及同名条目的说明 |
+|---|---|
+| `yard_box_idle` | Boxing (Boxing Idle) |
+| `yard_box_step`、`yard_box_step_back` | Short Step Forward、Step Backward (Short Boxing Step Backward) |
+| `yard_box_step_left`、`yard_box_step_right` | Short Left Side Step、Short Right Side Step |
+| `yard_jab`、`yard_cross`、`yard_hook` | Boxing (Boxing Leading Hand Jab、Back Hand Cross、Boxing Lead Hand Hook) |
+| `yard_block`、`yard_dodge` | Center Block (High Center Block)、Dodging (Boxing Dodge Retreat) |
+| `yard_hit_head`、`yard_hit_body` | Head Hit (Receiving A Medium Hit To The Head From A Straight Punch)、Stomach Hit |
+| `yard_knockdown`、`yard_get_up` | Stunned (Male Knocked Down From A Punch)、Getting Up (Getting Up From Back) |
+| `yard_taunt` | Taunt (Boxing Taunt) |

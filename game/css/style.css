@@ -1253,6 +1253,21 @@ body:has(#menu:not([hidden])) #leisure { visibility:hidden; }
 #leisureOptions button + button { margin-left:4px; }
 @media (pointer:coarse) { #leisure button { min-height:44px; } }
 
+/* Match the phone HUD during sparring. A second row of meters would
+   overlap the player's face on a short landscape viewport. */
+@media (pointer:fine) {
+  body:has(#fightControls:not([hidden]) [data-fight="block"]:not([hidden])) #leisure.yard-hud {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:start;
+    gap:6px;
+    max-width:min(495px,calc(100vw - 90px));
+  }
+  #leisure.yard-hud .leisure-actions { grid-area:1/2; margin-top:0; }
+  body:has(#fightControls:not([hidden]) [data-fight="block"]:not([hidden])) #leisure.yard-hud .roam-vitals label,
+  body:has(#fightControls:not([hidden]) [data-fight="block"]:not([hidden])) #leisure.yard-hud .roam-vitals:has(#roamNeedsHint[hidden]) { display:none; }
+}
+
 /* On a phone the shoreline needs the upper half of the view. Healthy meters
    live in the bag; a low-water or other needs warning stays on screen. */
 @media (pointer:coarse) {

@@ -256,6 +256,10 @@ export class Grass {
       q.copy(t.tilt).multiply(qy);
       const s = 0.7 + rnd() * 0.7;
       sc.set(s*(1.08+.22*patch), s*(.43+.68*shelter+.36*patch+.26*rnd()), s);
+      // The packed earth extends through the foreground of the yard camera.
+      // Keep the scatter sequence and all distant verges unchanged.
+      const yard=(p.x+13)**2+(p.z-16)**2;
+      if(yard<49)sc.multiplyScalar(.055+.945*THREE.MathUtils.smoothstep(yard,21,49));
       m4.compose(p,q,sc).toArray(cell.matrices,cell.size*16);
       const tint = .78 + .25*patch + rnd()*.16;
       const k=cell.size*3;

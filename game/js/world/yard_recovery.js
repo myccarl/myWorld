@@ -34,14 +34,12 @@ export class YardRecovery {
     this.joints=Array.from({length:6},()=>new T.Vector3());
     this.target=new T.Vector3();this.pole=new T.Vector3();this.start=new T.Vector3();
     this.from=Array.from({length:4},()=>new T.Vector3());
-    this.handRotation=[new T.Quaternion(),new T.Quaternion()];
     this.floorSamples=Array.from({length:6},()=>({x:Infinity,z:0,base:0,y:0}));
   }
   capture(ch,pos,boxer){
     this.pose.bind(ch);
     const b=this.pose.bones,limbs=[b.foot_l,b.foot_r,b.hand_l,b.hand_r];
     for(let i=0;i<4;i++)if(limbs[i])limbs[i].getWorldPosition(this.from[i]).sub(pos);
-    for(let i=0;i<2;i++)this.handRotation[i].copy(boxer.gloves[i].quaternion);
     for(const sample of this.floorSamples)sample.x=Infinity;
   }
   groundY(index,pt,base,ground){
@@ -94,13 +92,9 @@ export class YardRecovery {
       this.pole.copy(hip);this.pole.x+=sign*.56*cs+.16*sn;this.pole.z+=-sign*.56*sn+.16*cs;
       this.pole.y+=.26;
       this.pose.solve(side,false,this.joints[4+k],this.pole);
-      const glove=boxer.gloves[k],hand=this.pose.bones['hand_'+side];
-      hand.getWorldPosition(glove.position);glove.position.y-=.012;
-      if(glove.position.y<pos.y+.18){
-        glove.position.y=Math.max(glove.position.y,this.groundY(4+k,glove.position,pos.y,ground)+.108);
-      }
-      glove.rotation.set(-.9,yaw,sign*.18,'YXZ');glove.visible=true;
-      if(blend<1)glove.quaternion.slerp(this.handRotation[k],1-blend);
+      boxer.mitts.bind(ch);
+      const floor=this.joints[4+k].y<pos.y+.24?this.groundY(4+k,this.joints[4+k],pos.y,ground):pos.y;
+      boxer.mitts.fit(k,side,boxer.forward,boxer.right,0,floor);
     }
   }
 }

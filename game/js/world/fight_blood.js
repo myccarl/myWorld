@@ -66,82 +66,46 @@ export function fightStains(model){
   return levels.value;
 }
 
-// Reuse a single batch for airborne drops, even when punches overlap.
+// A single instanced pass for a light spray of sweat. The rounded end
+// leads the arc and the narrow tail follows the velocity.
 export class FightSpray {
-  constructor(root,ground){
-    this.ground=ground;
-    const count=40;
-    this.mesh=new T.InstancedMesh(new T.SphereGeometry(1,5,3),
-      new T.MeshStandardMaterial({color:0xb52821,roughness:.36}),count);
+  constructor(root){
+    const curve=[[.001,-1.62],[.41,-.86],[.79,-.26],[1,.29],[.76,.81],[.001,1.1]];
+    const geo=new T.LatheGeometry(curve.map(([x,y])=>new T.Vector2(x,y)),8);
+    const mat=new T.MeshBasicMaterial({color:0xc9d8db,transparent:true,opacity:.61,depthWrite:false});
+    this.mesh=new T.InstancedMesh(geo,mat,12);
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    this.mesh.frustumCulled=false;this.mesh.visible=false;root.add(this.mesh);
-    this.drops=Array.from({length:count},()=>({p:new T.Vector3(),v:new T.Vector3(),age:1,life:0,size:0}));
+    this.mesh.frustumCulled=false;root.add(this.mesh);
+    this.drops=Array.from({length:12},()=>({p:new T.Vector3(),v:new T.Vector3(),age:0,life:0,size:0}));
     this.cursor=0;this.dummy=new T.Object3D();this.axis=new T.Vector3();this.up=new T.Vector3(0,1,0);
-    const stamp=new T.CircleGeometry(1,9);stamp.rotateX(-Math.PI/2);
-    const material=new T.MeshStandardMaterial({color:0x82241e,roughness:.46,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-    this.spots=new T.InstancedMesh(stamp,material,24);this.spots.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    this.spots.frustumCulled=false;this.spots.visible=false;root.add(this.spots);
-    this.marks=Array.from({length:24},()=>({p:new T.Vector3(),age:12,r:0,angle:0}));
-    this.nextMark=0;this.spotsDirty=false;
+    this.clear();
   }
-  emit(point,yaw,heavy){
-    const f=heavy?1.45:1,dx=-Math.sin(yaw),dz=-Math.cos(yaw);
-    for(let i=0;i<(heavy?18:8);i++){
-      const d=this.drops[this.cursor++%this.drops.length],ahead=(.30+Math.random()*1.42)*f;
-      const side=(Math.random()-.5)*2.35*f;
-      d.land=i%3===0;
-      d.age=0;d.life=d.land?.88:.22+Math.random()*.22;d.size=(.010+Math.random()*.017)*f;
-      d.floor=point.y-1.35;
-      d.p.copy(point);d.v.set(dx*ahead+dz*side,.30+Math.random()*1.42,dz*ahead-dx*side);
+  emit(point,yaw){
+    const dx=-Math.sin(yaw),dz=-Math.cos(yaw);
+    for(let i=0;i<7;i++){
+      const d=this.drops[this.cursor++%this.drops.length],ahead=.47+Math.random()*.91;
+      const side=(Math.random()-.5)*1.76;
+      d.age=0;d.life=.13+Math.random()*.17;d.size=.0036+Math.random()*.0049;
+      d.p.copy(point);d.v.set(dx*ahead+dz*side,.22+Math.random()*1.23,dz*ahead-dx*side);
     }
     this.mesh.visible=true;
   }
   clear(){
     for(const d of this.drops)d.age=d.life;
-    for(const m of this.marks)m.age=12;
-    this.mesh.count=this.spots.count=0;
-    this.spotsDirty=false;
-    this.mesh.visible=this.spots.visible=false;
+    this.mesh.count=0;this.mesh.visible=false;
   }
   update(dt){
-    if(!this.mesh.visible&&!this.spots.visible)return;
+    if(!this.mesh.visible)return;
     let n=0;
     for(const d of this.drops){
       d.age+=dt;if(d.age>=d.life)continue;
-      d.v.y-=9.1*dt;d.p.addScaledVector(d.v,dt);
-      if(d.land && d.p.y<=d.floor+.26){
-        const floor=this.ground.probe(d.p.x,d.p.z,d.p.y+.28,.8);
-        if(floor && d.p.y<=floor.y+.016){
-          const mark=this.marks[this.nextMark++%this.marks.length];
-          mark.p.copy(d.p);mark.p.y=floor.y+.009;mark.age=0;
-          mark.r=1.9*d.size;mark.angle=Math.atan2(d.v.x,d.v.z);
-          this.spotsDirty=true;
-          d.age=d.life;continue;
-        }
-      }
-      const s=d.size*(1-(d.age/d.life)**3);
-      this.dummy.position.copy(d.p);this.dummy.scale.set(s,s*(1.4+.32*d.v.length()),s);
+      d.v.y-=9.81*dt;d.p.addScaledVector(d.v,dt);
+      const s=d.size*(1-(d.age/d.life)**2);
+      this.dummy.position.copy(d.p);this.dummy.scale.set(s,s*(1+.28*d.v.length()),s);
       this.dummy.quaternion.setFromUnitVectors(this.up,this.axis.copy(d.v).normalize());
       this.dummy.updateMatrix();this.mesh.setMatrixAt(n++,this.dummy.matrix);
     }
     this.mesh.count=n;this.mesh.visible=n>0;
-    uploadPrefix(this.mesh.instanceMatrix,n*16);
-    for(const m of this.marks){
-      if(m.age>=12)continue;
-      m.age+=dt;
-      if(m.age>9.5)this.spotsDirty=true;
-    }
-    if(!this.spotsDirty)return;
-    this.spotsDirty=false;
-    n=0;
-    for(const m of this.marks){
-      if(m.age>=12)continue;
-      const r=m.r*Math.min(1,(12-m.age)/2.5);
-      if(r<=0)continue;
-      this.dummy.position.copy(m.p);this.dummy.rotation.set(0,m.angle,0);
-      this.dummy.scale.set(r*.68,1,r*1.17);this.dummy.updateMatrix();
-      this.spots.setMatrixAt(n++,this.dummy.matrix);
-    }
-    this.spots.count=n;this.spots.visible=n>0;uploadPrefix(this.spots.instanceMatrix,n*16);
+    if(n)uploadPrefix(this.mesh.instanceMatrix,n*16);
   }
 }

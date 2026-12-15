@@ -68,7 +68,58 @@ export class FollowCamera {
     this.yawTarget = Math.atan2(-dx, -dz);
   }
 
+  beginBout(other){
+    this.bout={pitch:this.pitch,yaw:this.yaw,dist:this.dist,reaction:-1,first:true,orbit:0};
+    this.frameOpponent=other;
+    this.yawTarget=null;this.blendBack=0;
+    this.yaw=this.boutAngle();
+  }
+
+  endBout(){
+    if(!this.bout)return;
+    const {pitch,yaw,dist}=this.bout;
+    this.bout=null;this.frameOpponent=null;this.yardClose=false;
+    this.shotLook=this.focus.clone();
+    this.pitch=pitch;this.dist=dist;this.yawTarget=yaw;this.blendBack=.95;
+  }
+
+  boutAngle(){
+    const a=this.target.position,b=this.frameOpponent;
+    return Math.atan2(a.x-b.x,a.z-b.z)+Math.PI/2;
+  }
+
+  impact(){
+    if(this.bout)this.bout.reaction=this.t;
+  }
+
+  // Keep the player on the same side of the screen through a full orbit,
+  // even when atan2 crosses the -pi / pi boundary.
+  frameBout(dt){
+    const b=this.bout,phone=this.camera.aspect<1;
+    b.orbit*=Math.exp(-dt*2);
+    const delta=this.boutAngle()+b.orbit-this.yaw;
+    this.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*14));
+    const age=this.t-b.reaction;
+    const k=THREE.MathUtils.smootherstep(age,0,.086)*(1-THREE.MathUtils.smootherstep(age,.36,.61));
+    b.zoom=k;this.yardClose=k>.5;
+    this.pitch=(phone?.255:.141)-.093*k;
+    // The fallen actor's head is beyond the feet anchor. Bias the centre
+    // towards it and widen that end only, without abandoning the upright actor.
+    const fall=b.fall;
+    b.sprawl=fall?THREE.MathUtils.smoothstep(fall.t,.11,.52)*(1-THREE.MathUtils.smoothstep(fall.t,1.08,1.76)):0;
+    const goal=this.tmp.lerpVectors(this.target.position,this.frameOpponent,.5);
+    goal.addScaledVector(this.sideStep.copy(this.frameOpponent).sub(this.target.position).setY(0).normalize(),
+      (fall?.player?-1:1)*.261*b.sprawl);
+    goal.y+=.916+.406*k-Math.min(this.fightFocusDrop,.24)*.51;
+    if(b.first)this.focus.copy(goal);
+    else this.focus.lerp(goal,1-Math.exp(-dt*26));
+  }
+
   addLook(dx, dy) {
+    if(this.bout){
+      this.bout.orbit=THREE.MathUtils.clamp(this.bout.orbit-dx*.004,-.29,.29);
+      return;
+    }
     this.yawTarget = null; // 玩家自己转镜头时，取消自动转向
     this.yaw -= dx * 0.006;
     this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch + dy * 0.004));
@@ -126,7 +177,8 @@ export class FollowCamera {
       this.camera.lookAt(this.shotLook);
       return;
     }
-    if (this.yawTarget != null) {
+    if(this.bout)this.frameBout(dt);
+    if (!this.bout && this.yawTarget != null) {
       let d = this.yawTarget - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.yaw += d * (1 - Math.exp(-dt * 4));
@@ -136,20 +188,26 @@ export class FollowCamera {
     const goal = this.tmp.copy(this.target.position);
     if(this.frameOpponent)goal.lerp(this.frameOpponent,.46);
     goal.y += this.lookH();
-    this.focus.lerp(goal, 1 - Math.exp(-dt * 12));
+    if(!this.bout)this.focus.lerp(goal, 1 - Math.exp(-dt * 12));
 
     // 遮挡检测：从焦点射向理想镜头位置
     let want0 = this.baseDist || (this.real ? (this.indoor ? REAL.indoor : REAL.dist) : (this.indoor ? 3.4 : DIST)); // 室内拉近
     want0+=.50*this.streetFrame;
     if(this.frameOpponent){
-      // Fit both silhouettes after knockback, at the player's chosen orbit.
-      const tanV=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*.92;
+      // Measure the required distance in the current camera axes. The close
+      // insert deliberately crops below the waist for a fraction of a second.
+      const zoom=this.bout?.zoom||0,landing=this.bout?.sprawl||0;
+      if(this.bout)want0=1.44;
+      // On landscape, reserve the lower strip for the control buttons.
+      const fit=this.bout&&this.camera.aspect>=1?.772+.12*zoom:.92;
+      const tanV=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*fit;
       const tanH=tanV*this.camera.aspect;
       const sy=Math.sin(this.yaw),cy=Math.cos(this.yaw),cp=Math.cos(this.pitch),sp=Math.sin(this.pitch);
       for(const pos of [this.target.position,this.frameOpponent]){
         const x=pos.x-this.focus.x,z=pos.z-this.focus.z,along=x*sy+z*cy;
-        const width=(Math.abs(x*cy-z*sy)+.40)/tanH;
-        for(const height of [.04,1.80]){
+        const down=landing&&this.bout.fall.player===(pos===this.target.position);
+        const width=(Math.abs(x*cy-z*sy)+.40+(down?.68*landing:0)-.23*zoom)/tanH;
+        for(const height of [this.bout?-.07+.92*zoom:.04,this.bout?1.86:1.80]){
           const y=pos.y+height-this.focus.y;
           const vertical=(Math.abs(y*cp-along*sp)+.08)/tanV;
           want0=Math.max(want0,along*cp+y*sp+Math.max(width,vertical));
@@ -179,7 +237,11 @@ export class FollowCamera {
     }
     // 拉近要快（不能穿墙），退回要慢
     const rate = allowed < this.dist ? 20 : this.frameOpponent ? 8 : this.baseDist ? 0.6 : 3;
-    this.dist += (allowed - this.dist) * (1 - Math.exp(-dt * rate));
+    if(this.bout){
+      if(this.bout.first||allowed>=this.dist)this.dist=allowed;
+      else this.dist=THREE.MathUtils.damp(this.dist,allowed,32,dt);
+      this.bout.first=false;
+    }else this.dist += (allowed - this.dist) * (1 - Math.exp(-dt * rate));
 
     const followPos = this.desired(this.dist, this.tmp);
     if (this.blendBack > 0) {

@@ -4,6 +4,8 @@ import { ContactPose } from './leisure_pose.js';
 import { getSetting } from '../state.js';
 import { FightSpray } from './fight_blood.js';
 import { YardRecovery, recoveryTime } from './yard_recovery.js';
+import {YardGloves,loadGloves} from './yard_gloves.js';
+import {YardMotion} from './yard_motion.js';
 import {prepareMobileView} from './prepare_view.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -12,6 +14,9 @@ const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const face=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const HEAVY_HOLD_MS=270;
+// Reserve room for two simultaneous weight shifts. A punch moves the hips
+// and leading boot, never the navigation root, so a combo cannot ratchet in.
+const MIN_RANGE=.975, RANGE=.997;
 const reach=u=>u<.25 ? -.13*Math.sin(u/.25*Math.PI)
   : u<.50 ? T.MathUtils.smootherstep(u,.25,.50) : 1-T.MathUtils.smootherstep(u,.54,1);
 const punchLength=[.40,.45,.58];
@@ -19,27 +24,41 @@ const punchLength=[.40,.45,.58];
 // Glove positions come from the articulated hands, so mitts and contact
 // feedback use the same pose on either player model.
 class Boxer {
-  constructor(parent,colour,ground){
+  constructor(parent,player,ground){
     this.ground=ground;
     this.pose=new ContactPose({chainOnly:true});
-    const leather=new T.MeshStandardMaterial({color:colour,roughness:.72});
-    const glove=new T.SphereGeometry(1,12,8);
-    this.gloves=['l','r'].map(()=>{
-      const mesh=new T.Mesh(glove,leather);mesh.scale.set(.092,.088,.12);
-      parent.add(mesh);mesh.visible=false;return mesh;
-    });
+    this.mitts=new YardGloves(parent,player);
+    this.motion=new YardMotion(this);
+    this.gloves=this.mitts.meshes;
     this.target=V();this.pole=V();this.forward=V();this.right=V();this.hand=V();
     this.hipsRest=V();this.hip=null;this.feet=[V(),V()];
-    this.goals=[V(),V()];this.stepStart=V();this.stepEnd=V();this.stepping=-1;this.feetReady=false;this.raiseTime=0;
+    this.goals=[V(),V()];this.stepStart=V();this.stepEnd=V();this.stepping=-1;this.feetReady=false;this.raiseTime=0;this.advance=0;
   }
   reset(){
     if(this.hip){this.hip.position.copy(this.hipsRest);this.hip=null;}
-    this.pose.reset();
+    this.mitts.hands.reset();this.pose.reset();
   }
   clear(){
     this.reset();
+    this.motion.clear();
     this.feetReady=false;this.stepping=-1;this.raiseTime=0;
     for(const glove of this.gloves)glove.visible=false;
+  }
+  cover(pos,incoming,weight){
+    // Follow the height of the incoming mitt. Use the already solved cuff
+    // offset, keeping the defence on the near side of the impact plane.
+    const hand=this.pose.bones.hand_l;
+    if(!hand||weight<=0)return;
+    const glove=this.gloves[0],along=this.target.copy(incoming).sub(pos).dot(this.forward);
+    const across=clamp(this.target.dot(this.right),-.21,-.076);
+    this.target.copy(pos).addScaledVector(this.forward,clamp(along-.129,.155,.342))
+      .addScaledVector(this.right,across);
+    this.target.y=incoming.y+.015;
+    hand.getWorldPosition(this.hand);
+    this.target.sub(glove.position).multiplyScalar(weight).add(this.hand);
+    this.pole.copy(pos).addScaledVector(this.right,-.40);this.pole.y+=.88;
+    this.pose.solve('l',false,this.target,this.pole);
+    this.mitts.fit(0,'l',this.forward,this.right,0);
   }
   shuffle(dt,pos){
     for(let i=0;i<2;i++){
@@ -65,7 +84,8 @@ class Boxer {
     if(u===1)this.stepping=-1;
   }
   frame(dt,ch,pos,yaw,activeSide,extension,lean,heavy=false,planted=true,guard=0){
-    this.pose.bind(ch);
+    this.pose.bind(ch);this.mitts.bind(ch);
+    this.advance=planted?Math.max(0,extension)*(heavy?.088:.068):0;
     const raise=T.MathUtils.smoothstep(this.raiseTime=Math.min(.14,this.raiseTime+dt),0,.14);
     this.forward.set(-Math.sin(yaw),0,-Math.cos(yaw));
     this.right.set(Math.cos(yaw),0,-Math.sin(yaw));
@@ -74,14 +94,19 @@ class Boxer {
     if(planted && pelvis && foot_l && foot_r){
       this.shuffle(dt,pos);
       this.hip=pelvis;this.hipsRest.copy(pelvis.position);
-      pelvis.getWorldPosition(this.target);this.target.y-=(.075+.035*Math.max(0,lean))*raise;
+      pelvis.getWorldPosition(this.target).addScaledVector(this.forward,this.advance);this.target.y-=(.075+.035*Math.max(0,lean))*raise;
       pelvis.parent.worldToLocal(this.target);pelvis.position.copy(this.target);
       pelvis.updateWorldMatrix(false,false);
       for(const [i,side] of ['l','r'].entries()){
         const sign=i?1:-1,foot=this.feet[i];
         this.pole.copy(foot).addScaledVector(this.forward,.45);this.pole.y+=.48;
         if(raise<1)(i?foot_r:foot_l).getWorldPosition(this.target).lerp(foot,raise);
-        this.pose.solve(side,true,raise<1?this.target:foot,this.pole);
+        if(raise===1)this.target.copy(foot);
+        if(!i&&this.advance){
+          this.target.addScaledVector(this.forward,this.advance*1.35);
+          this.target.y+=.022*Math.sin(this.advance*Math.PI/.089);
+        }
+        this.pose.solve(side,true,this.target,this.pole);
       }
     }
     const spine=this.pose.bones.spine_02;
@@ -99,12 +124,7 @@ class Boxer {
       if(joint&&raise<1)this.target.lerp(joint.getWorldPosition(this.hand),1-raise);
       this.pose.solve(side,false,this.target,this.pole);
       if(joint){
-        joint.getWorldPosition(this.hand);
-        const knuckle=this.pose.bones['middle_01_'+side];
-        if(knuckle)knuckle.getWorldPosition(this.target);
-        else this.target.copy(this.hand).addScaledVector(this.forward,.075);
-        glove.position.copy(this.target);glove.quaternion.setFromUnitVectors(Z_AXIS,
-          this.target.sub(this.hand).normalize());
+        this.mitts.fit(i,side,this.forward,this.right,Math.max(0,ext));
       }else{
         const arm=i?ch.armR:ch.armL;
         if(arm)arm.rotation.x=1.0+.60*ext;
@@ -114,7 +134,7 @@ class Boxer {
     }
   }
 }
-const Z_AXIS=V(0,0,1);
+
 
 function trainingBag(root,base){
   const timber=new T.MeshStandardMaterial({color:0x544638,roughness:.88});
@@ -147,20 +167,20 @@ export class YardSparring {
     this.swing=new T.Vector2();this.swingSpeed=new T.Vector2();this.bagCentre=V();
     this.rear=new T.Box3().setFromCenterAndSize(this.bagBase.clone().add(V(-.76,1.2,0)),V(.16,2.4,.18));
     this.bagBounds=new T.Box3();
-    this.playerBoxer=new Boxer(this.root,0x62382c,l.player.ground);
-    this.opponentBoxer=new Boxer(this.root,0x493b30,l.player.ground);
+    this.playerBoxer=new Boxer(this.root,true,l.player.ground);
+    this.opponentBoxer=new Boxer(this.root,false,l.player.ground);
     this.partner=new Humanoid({height:1.76,colors:{top:0x5b5248,bottom:0x302f2c}});
     this.root.add(this.partner.object);this.partner.object.position.copy(this.home);
     this.partner.object.visible=false;
     this.body=new T.Box3();this.bodySize=V(.37,1.62,.37);
     this.target=V();this.direction=V();this.dodgeVector=V();this.push=V();
-    this.playerPush=V();
+    this.playerPush=V();this.lastPlayerPos=V();
     this.chalkOrigin=V();this.chalkLife=0;
     const specks=new Float32Array([-.05,.01,.01,.03,.05,-.03,.04,-.01,.04,-.02,.08,-.02,.01,.025,.055,-.055,.041,-.043]);
     const cloud=new T.BufferGeometry();cloud.setAttribute('position',new T.BufferAttribute(specks,3));
     this.chalk=new T.Points(cloud,new T.PointsMaterial({color:0xd8c8a5,size:.023,transparent:true,depthWrite:false}));
     this.chalk.visible=false;this.root.add(this.chalk);
-    this.spray=new FightSpray(this.root,l.player.ground);
+    this.spray=new FightSpray(this.root);
     this.recovery=new YardRecovery();this.fall=null;
     this.controls=document.querySelector('#fightControls');
     this.blockButton=this.controls.querySelector('[data-fight=block]');
@@ -215,17 +235,24 @@ export class YardSparring {
     for(const b of this.controls.querySelectorAll('[data-fight]:not([data-fight="leave"])'))b.disabled=down;
   }
   clearFall(){
+    if(!this.duel&&this.fall?.attack)this.opponentBoxer.clear();
     this.recovery.reset();this.fall=null;this.push.set(0,0,0);this.playerPush.set(0,0,0);
     this.l.follow.fightFocusDrop=0;
+    if(this.l.follow.bout)this.l.follow.bout.fall=null;
     this.recoveryControls(false);
+  }
+  glovesReady(){
+    return this.gloveRequest??=loadGloves(this.playerBoxer,this.opponentBoxer).catch(e=>{
+      this.gloveRequest=null;console.warn('[货场]',e);
+    });
   }
   load(){
     if(this.request)return this.request;
-    return this.request=loadGltfCharacter('assets/characters/rb_work_dan.glb',{height:1.76,castShadow:this.l.world.castsShadow('player'),fightWear:true,world:this.l.world}).then(ch=>{
+    return this.request=Promise.all([this.glovesReady(),loadGltfCharacter('assets/characters/rb_work_dan.glb',{height:1.76,castShadow:this.l.world.castsShadow('player'),fightWear:true,world:this.l.world})]).then(([,ch])=>{
       ch.object.position.copy(this.partner.object.position);ch.heading=this.partner.heading;
       ch.object.visible=this.partner.object.visible;
       this.opponentBoxer.clear();this.root.remove(this.partner.object);this.partner=ch;this.root.add(ch.object);
-    }).catch(()=>{this.request=null;this.retryAt=this.l.time+30;});
+    }).catch(e=>{console.warn('[货场]',e);this.request=null;this.retryAt=this.l.time+30;});
   }
   warmView(roots=[],textures=[],ambientEffects=[]){
     if(this.warming)return this.warming;
@@ -237,7 +264,7 @@ export class YardSparring {
   async prepareBout(roots,textures,ambientEffects){
     const {world,player,cast}=this.l;
     const camera=world.camera.clone(),p=player.position;
-    const yaw=face(p,this.partner.object.position)+.92;
+    const yaw=face(p,this.partner.object.position)+Math.PI/2;
     const aim=p.clone().add(V(0,1.4,0));
     camera.position.copy(aim).add(V(Math.sin(yaw)*3.35,.6,Math.cos(yaw)*3.35));
     camera.fov+=16;camera.updateProjectionMatrix();camera.lookAt(aim);camera.updateMatrixWorld();
@@ -245,7 +272,8 @@ export class YardSparring {
     const [,residents]=await Promise.all([this.load(),cast.prepareResidents(p,[frustum])]);
     this.playerBoxer.pose.bind(player.ch);
     this.opponentBoxer.pose.bind(this.partner);
-    const effects=[...ambientEffects,...this.playerBoxer.gloves,...this.opponentBoxer.gloves,this.chalk,this.spray.mesh,this.spray.spots];
+    this.playerBoxer.mitts.bind(player.ch);this.opponentBoxer.mitts.bind(this.partner);
+    const effects=[...ambientEffects,...this.playerBoxer.gloves,...this.opponentBoxer.gloves,this.chalk,this.spray.mesh];
     const alternate=await this.partner.appearance?.entryMeshes(camera.position.distanceTo(this.partner.object.position));
     await prepareMobileView(world,[...roots,...residents,this.partner.object,alternate],textures,{cameras:[camera],effects});
   }
@@ -282,23 +310,31 @@ export class YardSparring {
     this.clearMarks();this.controls.hidden=false;this.blockButton.hidden=false;
     this.load();this.say(this.l.touchControls.matches?'按住格挡，来拳碰上时挡住可反击':'H 格挡 · J 连拳 · L 重拳 · K 闪步',2);
     this.l.player.heading=face(this.l.player.position,this.partner.object.position);
-    this.previousDist=this.l.follow.baseDist;this.l.follow.baseDist=3.35;
-    this.l.follow.frameOpponent=this.partner.object.position;
-    this.l.follow.yawTarget=this.l.player.heading+.92;
+    // The parked basket is only five metres west of the sparring ground.
+    // Keep its flight anchor and landing state intact while out of shot.
+    const balloon=this.l.rides.balloon.root;
+    this.showBalloon=balloon.visible;balloon.visible=false;
+    this.l.follow.beginBout(this.partner.object.position);
     this.l.draw();
   }
   leave(){
     this.queuedBout=null;
-    this.l.follow.frameOpponent=null;
+    if(this.duel){
+      this.l.follow.endBout();
+      this.l.rides.balloon.root.visible=this.showBalloon;
+      this.spray.clear();
+    }
     if(this.fall?.player)this.clearFall();
     this.releaseBlock();this.parryReadyAt=0;this.guardWeight=0;this.enemyTurns=0;this.counterKind='';
     this.blockButton.hidden=true;
     this.cancelPress();this.cleanHits=0;this.lastClean=-Infinity;this.stepClock=0;this.retreatUntil=0;this.circleSign=1;this.winDelay=0;
-    if(this.duel && this.l.follow.baseDist===3.35)this.l.follow.baseDist=this.previousDist;
     this.notice='';this.until=0;
     this.stance=false;this.duel=false;this.strike=null;this.enemy=null;this.queued=false;
     this.chain=0;this.comboUntil=-1;this.counterUntil=-1;this.dodge=0;this.cooldown=0;this.freeze=0;this.recoil=0;this.stagger=0;
-    this.playerBoxer.clear();this.opponentBoxer.clear();this.controls.hidden=true;
+    this.playerBoxer.clear();
+    // On a voluntary exit let a fallen partner finish the same recovery.
+    if(!this.fall?.attack)this.opponentBoxer.clear();
+    this.controls.hidden=true;
     this.push.set(0,0,0);
     this.playerPush.set(0,0,0);
   }
@@ -324,6 +360,7 @@ export class YardSparring {
       if(this.strike.t>this.strike.duration*.39)this.queued=k;
       return;
     }
+    if(!this.stance&&this.l.world)this.glovesReady();
     this.stance=true;this.controls.hidden=false;
     const index=this.l.time<this.comboUntil?(this.chain+1)%3:0;
     this.chain=index;this.strike={t:0,duration:k==='heavy'?.59:punchLength[index],heavy:k==='heavy'||index===2||this.l.time<this.counterUntil,hit:false,side:k==='heavy'||index===1?'r':'l'};
@@ -333,6 +370,9 @@ export class YardSparring {
     this.l.player.ch.fightMarks?.set(0,0,0,0);
     this.partner.fightMarks?.set(0,0,0,0);
   }
+  captured(){
+    return this.duel&&this.playerBoxer.motion.ready(this.l.player.ch)&&this.opponentBoxer.motion.ready(this.partner);
+  }
   blockImpact(e,point){
     const l=this.l,a=l.audio,perfect=l.time-this.blockAt<=.21;
     this.blockAt=-Infinity;e.hit=true;this.cleanHits=0;
@@ -341,7 +381,6 @@ export class YardSparring {
       a.burst(t,{type:'lowpass',freq:perfect?1780:610,len:.065,vel:.31});
       a.voice(a.sfx,t,perfect?181:113,{vel:.18,attack:.003,decay:.085});
     }
-    this.chalkOrigin.copy(point);this.chalk.position.copy(point);this.chalkLife=.16;this.chalk.visible=true;
     this.freeze=perfect?.036:.018;
     if(perfect){
       this.counterUntil=l.time+1.08;this.counterKind='格挡反击';this.recoil=.46;
@@ -366,8 +405,8 @@ export class YardSparring {
         marks.setComponent(index+2,Math.min(1,marks.getComponent(index+2)+(heavy?.80:.46)));
         if(heavy)marks.setComponent(index,Math.min(1,marks.getComponent(index)+.87));
       }
-      this.spray.emit(point,received?this.partner.heading:l.player.heading,heavy);
-    }else{
+      if(heavy)this.spray.emit(point,received?this.partner.heading:l.player.heading);
+    }else if(!this.duel){
       this.chalkOrigin.copy(point);this.chalkLife=.18;this.chalk.visible=true;
       this.chalk.position.copy(point);this.chalk.scale.setScalar(.40);
       this.chalk.material.opacity=.55;
@@ -378,10 +417,13 @@ export class YardSparring {
       if(l.touchControls.matches)navigator.vibrate?.(heavy?32:16);
     }
     this.freeze=heavy&&wound?.048:heavy?.035:.022;
-    if(heavy)this.onHeavyImpact?.();
+    if(heavy){
+      if(this.duel)l.follow.impact();
+      this.onHeavyImpact?.();
+    }
   }
   stepCollision(boxes){
-    if(this.nearBag())boxes.push(this.rear,this.bagBounds.setFromCenterAndSize(this.bagBase.clone().add(V(0,1.25,0)),V(.32,.92,.32)));
+    if(!this.duel&&this.nearBag())boxes.push(this.rear,this.bagBounds.setFromCenterAndSize(this.bagBase.clone().add(V(0,1.25,0)),V(.32,.92,.32)));
     if(!this.partner.object.visible)return;
     const p=this.partner.object.position;
     const low=this.fall&&!this.fall.player&&this.fall.t>.35&&this.fall.t<2.22;
@@ -398,10 +440,24 @@ export class YardSparring {
     this.say(won?'赢下这回合。搭档点点头，下回再来。':'回合结束。搭档退开，等你再来。',3);
     this.l.ui.toast(won?'五分 · 切磋获胜':'五分 · 搭档获胜');this.l.draw();
   }
+  // Project only the incoming component onto the tangent. Test again after
+  // wall sliding, since the town collision solver can also displace a foot.
+  stepPlayer(dx,dz,dt,boxes){
+    const p=this.l.player,pos=p.position,b=this.partner.object.position;
+    if(!this.duel)return p.tryMove(dx,dz,dt,boxes);
+    const x=pos.x-b.x,z=pos.z-b.z,r=Math.hypot(x,z);
+    const nx=r?x/r:0,nz=r?z/r:1;
+    const correction=Math.max(0,MIN_RANGE-r-dx*nx-dz*nz);
+    this.lastPlayerPos.copy(pos);
+    if(!p.tryMove(dx+nx*correction,dz+nz*correction,dt,boxes))return false;
+    if(flat(pos,b)>=MIN_RANGE-1e-5)return true;
+    pos.copy(this.lastPlayerPos);return false;
+  }
   movePlayer(dt,boxes,look){
     const {player:p,input,follow,vitals}=this.l,move=input.move;
     if(this.fall?.player){
-      p.speed=0;p.ch.heading=this.fall.yaw;p.ch.play('idle');p.ch.update(dt);
+      p.speed=0;p.ch.heading=this.fall.yaw;
+      if(!this.captured()){p.ch.play('idle');p.ch.update(dt);}
       if(this.fall.t<.53 && this.freeze<=0)this.shovePlayer(dt,boxes);
       return;
     }
@@ -411,29 +467,35 @@ export class YardSparring {
     const yaw=follow.yaw,dx=(move.x*Math.cos(yaw)-move.y*Math.sin(yaw))*speed*dt;
     const dz=(-move.x*Math.sin(yaw)-move.y*Math.cos(yaw))*speed*dt;
     const x=p.position.x,z=p.position.z;
-    if(!p.tryMove(dx,dz,dt,boxes)&&dx&&dz){
-      if(!p.tryMove(dx,0,dt,boxes))p.tryMove(0,dz,dt,boxes);
+    if(!this.stepPlayer(dx,dz,dt,boxes)&&dx&&dz){
+      if(!this.stepPlayer(dx,0,dt,boxes))this.stepPlayer(0,dz,dt,boxes);
+    }
+    const b=this.partner.object.position,gap=flat(p.position,b);
+    if(gap<MIN_RANGE-1e-5){
+      // A bout may start with the player already up against a wall.
+      const k=(MIN_RANGE-gap)/(gap||1);
+      if(!this.movePartner((b.x-p.position.x)*k,gap?(b.z-p.position.z)*k:-MIN_RANGE,boxes)){
+        this.leave();return;
+      }
     }
     p.speed=Math.hypot(p.position.x-x,p.position.z-z)/Math.max(dt,.001);
     p.heading+=wrap(face(p.position,this.partner.object.position)-p.heading)*(1-Math.exp(-16*dt));
-    if(look.dx||look.dy)this.manualViewUntil=this.l.time+1.6;
-    if(mag>.12 && this.l.time>(this.manualViewUntil||0)){
-      const offset=wrap(p.heading+.92-follow.yaw);
-      if(Math.abs(offset)>.30)follow.yawTarget=follow.yaw+clamp(offset,-.45,.45);
-    }
-    p.ch.heading=p.heading;p.ch.play('idle');p.ch.update(dt);
+    p.ch.heading=p.heading;
+    if(!this.captured()){p.ch.play('idle');p.ch.update(dt);}
     if(this.freeze<=0)this.shovePlayer(dt,boxes);
   }
   shovePlayer(dt,boxes){
     if(this.playerPush.lengthSq()>.0004){
       const decay=Math.exp(-5.2*dt),step=(1-decay)/5.2;
-      this.l.player.tryMove(this.playerPush.x*step,this.playerPush.z*step,dt,boxes);
+      this.stepPlayer(this.playerPush.x*step,this.playerPush.z*step,dt,boxes);
       this.playerPush.multiplyScalar(decay);
     }
   }
   movePartner(dx,dz,boxes){
     const p=this.partner.object.position,g=this.l.player.ground;
     const x=p.x+dx,z=p.z+dz;
+    const pos=this.l.player.position;
+    if(this.duel&&Math.hypot(x-pos.x,z-pos.z)<MIN_RANGE-1e-5)return false;
     if(Math.hypot(x-this.home.x,z-this.home.z)>2.65)return false;
     for(const b of boxes){
       if(b===this.body||b.max.y<p.y+.25||b.min.y>p.y+1.5)continue;
@@ -449,7 +511,7 @@ export class YardSparring {
     this.stepClock+=dt;
     // Alternate circling with a short retreat after a reply, then close again.
     this.direction.copy(pos).sub(other).setY(0).normalize();
-    const breathingRoom=this.l.time<this.retreatUntil?1.34:.92;
+    const breathingRoom=this.l.time<this.retreatUntil?1.10:RANGE;
     const radial=clamp((distance-breathingRoom)*3,-.68,1.25);
     const side=this.circleSign*(.37+.20*Math.cos(this.stepClock*2.2));
     const {x,z}=this.direction;
@@ -464,11 +526,14 @@ export class YardSparring {
   }
   beginFall(player=false){
     const ch=player?this.l.player.ch:this.partner;
-    this.recovery.capture(ch,player?this.l.player.position:ch.object.position,
+    this.l.follow.impact();
+    if(!this.captured())this.recovery.capture(ch,player?this.l.player.position:ch.object.position,
       player?this.playerBoxer:this.opponentBoxer);
     this.fall={t:0,player,yaw:player?this.l.player.heading:this.partner.heading,
+      attack:(player?this.opponentBoxer:this.playerBoxer).motion.attack,
       side:player?'r':this.strike.side,heavy:player||this.strike.heavy};
     this.releaseBlock();this.cancelPress();this.counterUntil=-1;this.dodge=0;
+    this.l.follow.bout.fall=this.fall;
     if(player)this.recoveryControls(true);
     this.strike=null;this.enemy=null;this.replyIn=1.5;this.queued=false;this.cleanHits=0;this.comboUntil=-1;
     this.say(player?'你被重拳击倒了':'连击倒地',.9);
@@ -486,7 +551,7 @@ export class YardSparring {
     this.opponentBoxer.reset();
     const distance=flat(pos,other);
     if(this.queuedBout&&(!this.near()||l.ride||l.action))this.queuedBout=null;
-    this.bag.stand.visible=flat(pos,this.bagBase)<23;
+    this.bag.stand.visible=!this.duel&&flat(pos,this.bagBase)<23;
     if(this.bag.stand.visible){
       this.swingSpeed.addScaledVector(this.swing,-13*dt).multiplyScalar(Math.exp(-2.05*dt));
       this.swing.addScaledVector(this.swingSpeed,dt);
@@ -505,7 +570,7 @@ export class YardSparring {
       if(moving)this.footwork(dt,pos,distance,boxes);
       if(!this.duel && !this.fall && distance>2.4)other.lerp(this.home,1-Math.exp(-3*dt));
       this.partner.heading=this.fall&&!this.fall.player?this.fall.yaw:(this.duel||distance<3?face(other,pos):Math.PI);
-      if(distance<10||this.fall){
+      if((distance<10||this.fall)&&!this.captured()&&!this.fall?.attack){
         this.partner.play('idle');this.partner.update(dt);
       }
     }
@@ -513,7 +578,7 @@ export class YardSparring {
       this.cooldown=Math.max(0,this.cooldown-dt);
       if(this.dodge>0){
         const step=Math.min(dt,this.dodge);
-        p.tryMove(this.dodgeVector.x*2.5*step,this.dodgeVector.z*2.5*step,step,boxes);
+        this.stepPlayer(this.dodgeVector.x*2.5*step,this.dodgeVector.z*2.5*step,step,boxes);
         this.dodge-=step;
       }
     }
@@ -524,19 +589,32 @@ export class YardSparring {
       if(!f.player&&f.t<.53)this.shove(advance,boxes);else this.push.set(0,0,0);
       const dip=T.MathUtils.smoothstep(f.t,0,.55)*(1-T.MathUtils.smoothstep(f.t,1.65,recoveryTime));
       if(this.duel)l.follow.fightFocusDrop=(f.player?.59:.28)*dip;
-      this.recovery.frame(f.player?p.ch:this.partner,p.ground,f.yaw,f.t,
-        f.player?this.playerBoxer:this.opponentBoxer,f.player?pos:other);
-      if(this.duel){
+      if(f.attack){
+        const down=f.player?this.playerBoxer:this.opponentBoxer;
+        const up=f.player?this.opponentBoxer:this.playerBoxer;
+        const attack=f.attack&&f.t<.27?{...f.attack,u:T.MathUtils.lerp(f.attack.u,1,f.t/.27)}:null;
+        down.motion.play(advance,f.player?p.ch:this.partner,f.player?pos:other,f.yaw,{down:f.t});
+        if(this.duel){
+          up.motion.play(advance,f.player?this.partner:p.ch,f.player?other:pos,f.player?this.partner.heading:p.heading,{attack});
+          up.motion.contact(f.player?other:pos,down,false);
+        }
+      }else{
+        this.recovery.frame(f.player?p.ch:this.partner,p.ground,f.yaw,f.t,
+          f.player?this.playerBoxer:this.opponentBoxer,f.player?pos:other);
+      }
+      if(this.duel&&!this.captured()){
         const upright=f.player?this.opponentBoxer:this.playerBoxer;
         upright.frame(dt,f.player?this.partner:p.ch,f.player?other:pos,f.player?this.partner.heading:p.heading,
           f.side,1-T.MathUtils.smootherstep(f.t,0,.24),0,f.heavy);
       }
       if(f.t>=recoveryTime){
-        this.clearFall();(f.player?this.playerBoxer:this.opponentBoxer).clear();
+        const captured=this.captured();
+        this.clearFall();
+        if(!captured)(f.player?this.playerBoxer:this.opponentBoxer).clear();
         if(this.duel&&(this.score>=5||this.against>=5))this.finish(this.score>=5);
         else if(this.duel){
           const boxer=f.player?this.playerBoxer:this.opponentBoxer;
-          boxer.raiseTime=.14;boxer.frame(0,f.player?p.ch:this.partner,f.player?pos:other,f.yaw,null,0,0);
+          if(!captured){boxer.raiseTime=.14;boxer.frame(0,f.player?p.ch:this.partner,f.player?pos:other,f.yaw,null,0,0);}
           this.strike=null;this.stagger=0;this.replyIn=1.4;this.say(f.player?'站稳了，可以还手':'搭档站稳了',.8);
         }
       }
@@ -555,29 +633,36 @@ export class YardSparring {
       this.replyIn-=animDt;
       if(!this.enemy && this.replyIn<=0 && this.recoil<=0 && distance<1.85){
         const heavy=++this.enemyTurns%2===0;
-        this.enemy={t:0,hit:false,heavy};
+        const name=['hook','jab','cross','cross'][this.enemyTurns%4];
+        this.enemy={t:0,hit:false,heavy,name};
         this.say(heavy?'搭档沉肩蓄重拳':'搭档正要出拳',heavy?.75:.56);
       }
-      if(this.enemy){
-        const t=this.enemy.t;this.enemy.t+=animDt;
-        const delay=this.enemy.heavy?.18:0;
-        const step=(this.enemy.heavy?.22:.14)*(T.MathUtils.smootherstep(this.enemy.t-delay,.47,.60)-T.MathUtils.smootherstep(t-delay,.47,.60));
-        if(step>0 && distance>.75){
-          this.direction.copy(pos).sub(other).setY(0).normalize();
-          this.movePartner(this.direction.x*step,this.direction.z*step,boxes);
-        }
-      }
+      if(this.enemy)this.enemy.t+=animDt;
     }
     const s=this.strike;
     if(s){
       const u=s.t/s.duration;
       s.t+=animDt;
-      const step=(s.heavy?.24:.18)*(T.MathUtils.smootherstep(s.t/s.duration,.18,.48)-T.MathUtils.smootherstep(u,.18,.48));
-      if(step>0)p.tryMove(-Math.sin(p.heading)*step,-Math.cos(p.heading)*step,animDt,boxes);
+      // Preserve the original bag approach outside sparring.
+      if(!this.duel){
+        const step=(s.heavy?.24:.18)*(T.MathUtils.smootherstep(s.t/s.duration,.18,.48)-T.MathUtils.smootherstep(u,.18,.48));
+        if(step>0)p.tryMove(-Math.sin(p.heading)*step,-Math.cos(p.heading)*step,animDt,boxes);
+      }
     }
-    const ext=s?reach(clamp(s.t/s.duration,0,1)):0;
+    const captured=this.captured();
+    // Keep an intercepted punch on the guard through hit stop and release.
+    // Recoil starts on the scoring frame and would otherwise drop the guard.
+    const retreat=captured&&!this.enemy&&this.recoil<=0&&l.time<this.retreatUntil;
+    if(s&&retreat&&!s.hit)s.covered=true;
+    const cover=retreat||!!s?.covered;
     this.guardWeight=T.MathUtils.damp(this.guardWeight,this.blockInput!=null?1:0,24,dt);
-    this.playerBoxer.frame(dt,p.ch,pos,p.heading,s?.side,ext,this.dodge>0?.23:-this.stagger*.54,!!s?.heavy,this.duel||p.speed<.35,this.guardWeight);
+    if(captured){
+      const attack=s?{name:s.side==='r'?'cross':this.chain===2?'hook':'jab',u:s.t/s.duration,heavy:s.heavy,covered:cover}:null;
+      this.playerBoxer.motion.play(animDt,p.ch,pos,p.heading,{attack,block:this.guardWeight,dodge:this.dodge});
+    }else{
+      const ext=s?reach(clamp(s.t/s.duration,0,1)):0;
+      this.playerBoxer.frame(dt,p.ch,pos,p.heading,s?.side,ext,this.dodge>0?.23:-this.stagger*.54,!!s?.heavy,this.duel||p.speed<.35,this.guardWeight);
+    }
     const glove=s?this.playerBoxer.gloves[s.side==='r'?1:0]:null;
     const contact=s&&!s.hit && s.t>=s.duration*.34 && s.t<=s.duration*.69;
     if(!this.duel && contact && this.nearBag() && glove.position.distanceTo(this.bagCentre)<.34){
@@ -588,10 +673,24 @@ export class YardSparring {
     }
     if(this.duel){
       const e=this.enemy,highReply=!!e?.heavy,attackTime=e?e.t-(highReply?.18:0):0;
-      const drawBack=highReply?.24*T.MathUtils.smoothstep(e.t,0,.30)*(1-T.MathUtils.smoothstep(e.t,.42,.65)):0;
-      const otherExt=e?reach(clamp((attackTime-.39)/.43,0,1))-drawBack:0;
-      const windup=e&&attackTime<.39?(highReply?.25:.14):0;
-      this.opponentBoxer.frame(dt,this.partner,other,this.partner.heading,'r',otherExt,-this.recoil*.83-windup,highReply);
+      const incomingIndex=captured&&e&&e.name!=='cross'?0:1;
+      if(captured){
+        const attack=e?{name:e.name,u:Math.min((attackTime-.39)/.43,1),heavy:highReply}:null;
+        this.opponentBoxer.motion.play(animDt,this.partner,other,this.partner.heading,
+          {attack,block:cover?1:0,signal:!s&&this.score===0});
+        this.playerBoxer.motion.contact(pos,this.opponentBoxer,cover);
+        this.opponentBoxer.motion.contact(other,this.playerBoxer,this.guardWeight>.5);
+        if(cover&&s)this.opponentBoxer.cover(other,glove.position,this.playerBoxer.motion.aim);
+      }else{
+        const drawBack=highReply?.24*T.MathUtils.smoothstep(e.t,0,.30)*(1-T.MathUtils.smoothstep(e.t,.42,.65)):0;
+        const otherExt=e?reach(clamp((attackTime-.39)/.43,0,1))-drawBack:0;
+        const windup=e&&attackTime<.39?(highReply?.25:.14):0;
+        this.opponentBoxer.frame(dt,this.partner,other,this.partner.heading,'r',otherExt,-this.recoil*.83-windup,highReply);
+      }
+      if(e&&this.guardWeight>0){
+        const level=T.MathUtils.smoothstep(attackTime,.34,.55)*(1-T.MathUtils.smoothstep(attackTime,.65,.83));
+        this.playerBoxer.cover(pos,this.opponentBoxer.gloves[incomingIndex].position,level*this.guardWeight);
+      }
       if(contact){
         const highStrike=s.heavy;
         this.target.copy(other);this.target.y+=highStrike?1.56:1.35;
@@ -600,10 +699,11 @@ export class YardSparring {
         const bodyContact=glove.position.distanceTo(this.target)<.29;
         if((bodyContact||meetsGloves&&s.t>=s.duration*.55) && Math.abs(wrap(face(pos,other)-p.heading))<.95){
           s.hit=true;
+          if(captured&&bodyContact)this.opponentBoxer.motion.react(highStrike);
           const counter=l.time<this.counterUntil,heavy=s.heavy;
           this.counterUntil=-1;this.feedback(heavy,false,glove.position,bodyContact,s.side);this.recoil=heavy?.43:.23;
           this.direction.copy(other).sub(pos).setY(0).normalize();
-          this.push.copy(this.direction).multiplyScalar(heavy&&bodyContact?5.25:.52);
+          this.push.copy(this.direction).multiplyScalar(heavy&&bodyContact?1.4:.14);
           this.cleanHits=bodyContact?(l.time-this.lastClean<1.1?this.cleanHits+1:1):0;
           if(bodyContact)this.lastClean=l.time;
           this.score++;this.say(counter?this.counterKind:heavy&&bodyContact?'重拳击退':'命中',.65);
@@ -616,7 +716,7 @@ export class YardSparring {
         }
       }
       if(this.enemy===e&&e&&!e.hit && attackTime>=.56){
-        const incoming=this.opponentBoxer.gloves[1].position;
+        const incoming=this.opponentBoxer.gloves[incomingIndex].position;
         this.target.copy(pos).addScaledVector(this.playerBoxer.forward,.12);this.target.y+=highReply?1.56:1.34;
         const bodyContact=incoming.distanceTo(this.target)<.34;
         const touched=bodyContact || attackTime>.62 && this.playerBoxer.gloves.some(g=>g.position.distanceToSquared(incoming)<.24**2);
@@ -627,10 +727,11 @@ export class YardSparring {
         }else if(touched && this.blockInput!=null && Math.abs(wrap(face(pos,other)-p.heading))<1.05){
           this.blockImpact(e,incoming);
         }else if(touched){
-          e.hit=true;this.feedback(highReply,true,incoming,bodyContact,'r');this.stagger=.28;this.strike=null;this.queued=false;
+          if(captured)this.playerBoxer.motion.react(highReply);
+          e.hit=true;this.feedback(highReply,true,incoming,bodyContact,incomingIndex?'r':'l');this.stagger=.28;this.strike=null;this.queued=false;
           this.against++;this.cleanHits=0;this.say('搭档得分',.75);
           if(highReply&&bodyContact){
-            this.playerPush.copy(pos).sub(other).setY(0).normalize().multiplyScalar(4.1);
+            this.playerPush.copy(pos).sub(other).setY(0).normalize().multiplyScalar(1.48);
             this.beginFall(true);return;
           }
           if(this.against>=5){this.finish(false);return;}

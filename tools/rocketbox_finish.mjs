@@ -11,6 +11,25 @@ const { textureCompress } = require('@gltf-transform/functions');
 const sharp = require('sharp');
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read(process.argv[2]);
+// Blender emits two bind-pose keys even for bones that never move.
+// Drop only channels identical to the node transform in EVERY animation.
+const clips = doc.getRoot().listAnimations();
+if (clips.some(a => a.getName().startsWith('yard_'))) {
+  const animated = new Set();
+  const key = c => c.getTargetNode().getName() + '/' + c.getTargetPath();
+  for (const clip of clips) for (const c of clip.listChannels()) {
+    if (animated.has(key(c))) continue;
+    const node = c.getTargetNode();
+    const base = {translation:node.getTranslation(), rotation:node.getRotation(), scale:node.getScale()}[c.getTargetPath()];
+    const values = c.getSampler().getOutput().getArray();
+    if (!base || values.some((v,i) => Math.abs(v-base[i%base.length]) > 1e-6)) animated.add(key(c));
+  }
+  for (const clip of clips) {
+    for (const c of clip.listChannels()) if (!animated.has(key(c))) c.dispose();
+    const used = new Set(clip.listChannels().map(c => c.getSampler()));
+    for (const sampler of clip.listSamplers()) if (!used.has(sampler)) sampler.dispose();
+  }
+}
 for (const m of doc.getRoot().listMaterials()) {
   if (/opacity/i.test(m.getName())) { m.setAlphaMode('MASK').setAlphaCutoff(0.5).setDoubleSided(true); }
   else m.setAlphaMode('OPAQUE');

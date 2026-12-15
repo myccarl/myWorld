@@ -120,7 +120,7 @@ for S, s in (("Left", "l"), ("Right", "r")):
             MIXAMO[f"{S}Hand{mf}{j}"] = f"{f}_0{j}_{s}"
 
 
-def load_mixamo(path, rig):
+def load_mixamo(path, rig, name):
     """一个 Mixamo FBX（无蒙皮）→ 骨骼改成游戏名、面朝人物方向、动作放进以文件名命名的 NLA 轨道。"""
     scene = bpy.context.scene
     before = set(scene.objects)
@@ -139,8 +139,8 @@ def load_mixamo(path, rig):
     start, end = (int(round(v)) for v in act.frame_range)
     src.animation_data.action = None
     tr = src.animation_data.nla_tracks.new()
-    tr.name = path.stem
-    strip = tr.strips.new(path.stem, start, act)
+    tr.name = name
+    strip = tr.strips.new(name, start, act)
     # 太长的（争辩 20 秒）只留前 10 秒：游戏里循环播，够用，文件小一半
     if end - start > 300:
         end = start + 300
@@ -307,6 +307,7 @@ def retarget(rig, src, fit=None, sparse_fingers=False):
             sp.matrix_basis = Matrix.Identity(4)
         strip = src_track.strips[0]
         start, end = int(round(strip.frame_start)), int(round(strip.frame_end))
+        yard = clip.startswith("yard_")
         act = bpy.data.actions.new("RB_" + clip)
         rig.animation_data.action = act
         frames, pel, lows_s, lows_t = [], [], [], []
@@ -327,9 +328,9 @@ def retarget(rig, src, fit=None, sparse_fingers=False):
                             delta = cur.rotation_difference(want.normalized()) @ delta
                     if STOOP and pb.name in STOOP_SHARE:
                         delta = Quaternion(stoop_axis, STOOP * STOOP_SHARE[pb.name]) @ delta
-                    if UPRIGHT and pb.name in UPRIGHT_SHARE:
+                    if not yard and UPRIGHT and pb.name in UPRIGHT_SHARE:
                         delta = Quaternion(stoop_axis, UPRIGHT * UPRIGHT_SHARE[pb.name]) @ delta
-                    if pb.name in shoulder_turn:
+                    if not yard and pb.name in shoulder_turn:
                         delta = shoulder_turn[pb.name] @ delta
                     r = rest_t[pb.name]
                     pb.rotation_quaternion = r.inverted() @ parent.inverted() @ delta @ r
@@ -353,6 +354,13 @@ def retarget(rig, src, fit=None, sparse_fingers=False):
                 rig.pose.bones[n].keyframe_insert("rotation_quaternion", frame=f, group=n)
         # 对地面：这段动作里脚的最低点，和来源（按腿长缩放）一致
         fix = 0.0 if fit else k * min(lows_s) - min(lows_t)
+        # Navigation already supplies the travel of each step. Preserve the
+        # weight shifts and bounce, remove just the net displacement.
+        if clip.startswith("yard_box_step") or clip == "yard_dodge":
+            travel = pel[-1] - pel[0]
+            travel.z = 0
+            for i, off in enumerate(pel):
+                off -= travel * (i / (len(pel) - 1))
         for f, off in zip(frames, pel):
             rig.pose.bones["pelvis"].location = rest_t["pelvis"].inverted() @ (off + Vector((0, 0, fix)))
             rig.pose.bones["pelvis"].keyframe_insert("location", frame=f, group="pelvis")
@@ -388,9 +396,10 @@ def main():
     for folder in filter(None, os.environ.get("RB_EXTRA", "").split(":")):
         keep = set(filter(None, os.environ.get("RB_CLIPS", "").split(",")))
         for fbx in sorted(Path(folder).glob("*.fbx")):
-            if keep and fbx.stem not in keep:
+            name = ("yard_" if fbx.parent.name == "yard" else "") + fbx.stem
+            if keep and name not in keep:
                 continue
-            extra, objs = load_mixamo(fbx, rig)
+            extra, objs = load_mixamo(fbx, rig, name)
             retarget(rig, extra, sparse_fingers=True)
             for o in objs:
                 bpy.data.objects.remove(o, do_unlink=True)

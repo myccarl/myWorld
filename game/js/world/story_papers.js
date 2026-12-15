@@ -7,7 +7,7 @@ const entries={
   hearingCount:['VOTE    /    27','GREY LOCK','Scrutineer','__________________'],
   hearingBond:['PARTNERSHIP','Share in pledge','Repayment','__________________'],
   notice:['GREY LOCK  •  NOTICE','WAGES ON DEPOSIT','Will you keep the interest too?'],
-  absence:['ATTENDANCE','DAN WARD','SATURDAY   /   LATE SHIFT','ABSENT'],
+  absence:['ATTENDANCE','DAN WARD','SATURDAY  /  LATE SHIFT','ABSENT'],
   workers:['BASKETS    I    II    III    IV','01 02 03 04 05 06 07 08 09','10 11 12 13 14 15 16 17 18','19 20 21 22 23 24 25'],
   deduction:['WAGE SLIP    /    REVERSE','SATURDAY     •     1 MARCH','LATE SHIFT     D. WARD','CLOCK NUMBERS'],
   cargoTag:['GREY LOCK     /     WHARF','','oe Ward','I     II     III     IV'],
@@ -57,6 +57,8 @@ function print(c,kind,progress,name){
     c.fillStyle=kind==='approved'||kind==='absence'&&i===3?'#8a3026':'#283a41';
     c.font=kind==='vale'&&i===4?'italic bold 96px Georgia':kind==='signature'||kind==='notice'&&i===2?'italic 36px Georgia':'bold 29px monospace';
     if(kind==='cargoTag'&&i===2)c.font='italic bold 40px Georgia';
+    // 缺勤条第二行要留在左手按着的纸边以内，宽度和特写里手指划过的那一段对齐
+    if(kind==='absence'&&i===2)c.font='bold 24px monospace';
     c.fillText(rows[i],256,y,444);c.restore();
   }
   c.strokeStyle='#98372e';c.lineWidth=5;

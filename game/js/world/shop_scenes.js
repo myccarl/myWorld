@@ -347,10 +347,11 @@ export class ShopScenes{
     const voice=this.audio.voiceHandle?.opening?.()??0;
     if(other?.entry&&this.kind!=='workshop')this.face.apply(other.ch,{role:'player',dt,listener:this.a,warmth:this.id==='sister'?.3:.06,emotion:this.who===other.def.speaker?this.world.film.emotion:null,opening:this.who===other.def.speaker?voice:0});
     this.face.apply(p.ch,{role:'player',dt,listener:this.b,emotion:this.who==='me'?this.world.film.emotion:null,opening:this.who==='me'?voice:0});
-    if(this.id==='sister'&&this.idx<2){
+    // 入座和你道歉那句用这个侧面中景：椅子和两个人都在画里，不会看成你站在街上
+    if(this.id==='sister'&&this.teaT===null&&(this.idx<2||this.who==='me')){
       const look=this.target.set(10.82,1.14,4.1);
       const eye=this.extra.set(10.81,1.28,this.follow.camera.aspect<1?.47:1.75);
-      if(this.detailKey!=='sister'){
+      if(this.detailKey!=='sister'||this.follow.shot!==this.shot){
         this.follow.setShot(eye,look);this.shot=this.follow.shot;this.detailKey='sister';
         this.follow.camera.position.copy(eye);this.follow.shotLook.copy(look);
       }

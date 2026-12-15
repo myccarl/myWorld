@@ -143,7 +143,8 @@ export class StreetDirector{
     if(mark.startsWith('@')){
       const action=mark.slice(1);
       const who=action==='rescue'?this.plan.partner:['palm','help','give'].includes(action)?'hero':'player';
-      this.supplement={who,do:action,cover:action==='give'};
+      // 摊手用 Blender 里做好的那段（缠纱布的右手），没加载上时 narration 仍退回旧的修理间动作
+      this.supplement={who,do:action,cover:action==='give',...(action==='palm'?{shot:'hands'}:{})};
       return;
     }
     const partner=this.cast.actors.get(mark)||this.cast.actors.get(this.plan.partner);
@@ -338,6 +339,8 @@ export class StreetDirector{
     if(!this.mark)return;
     // 斟茶样片在播：人和镜头都归它，说话的近景、手势这一句先不接手
     if(this.shopScenes.teaT!=null)return;
+    // 门口坐着道歉那句：镜头归 ShopScenes 的侧面中景，不切你一个人的近景
+    if(this.shopScenes.active&&this.shopScenes.id==='sister'&&this.subject===this.player)return;
     this.age+=dt;
     const a=this.actor,shop=this.shopScenes;
     if(this.mark==='stroll'){

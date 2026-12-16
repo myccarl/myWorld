@@ -13,7 +13,7 @@ import { lookName, realismOn, stylizedOn, SkyEnvironment } from './realism.js';
 export const QUALITY = {
   // post：后期处理（泛光 + 色调映射 + 暗角）。full = 全分辨率泛光，half = 半分辨率泛光，none = 只做色调映射
   high:   { label: '高', pixelRatio: 2,   shadows: 'all',    shadowMap: 2048, far: 200, antialias: true,  post: 'full' },
-  medium: { label: '中', pixelRatio: 1.25, shadows: 'player', shadowMap: 1024, far: 140, antialias: true,  post: 'half' },
+  medium: { label: '中', pixelRatio: 2,    shadows: 'player', shadowMap: 1024, far: 140, antialias: true,  post: 'half' },
   low:    { label: '低', pixelRatio: 1,   shadows: 'none',   shadowMap: 0,    far: 90,  antialias: false, post: 'none' }
 };
 
@@ -28,7 +28,9 @@ export function detectQuality() {
   const memory = navigator.deviceMemory || 4;
   const cores = navigator.hardwareConcurrency || 4;
   if (!touch) return 'high';
-  if (memory <= 3 || cores <= 4) return 'low';
+  // iOS Safari 不报内存、核数常报 4，不能据此判成"低"（会关掉整套写实画面）。
+  // 只有明确报告的小内存或双核以下才用低档；其余手机用中档，卡顿时由动态分辨率往下调。
+  if ((navigator.deviceMemory && memory <= 2) || cores <= 2) return 'low';
   return 'medium';
 }
 

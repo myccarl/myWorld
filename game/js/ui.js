@@ -378,13 +378,23 @@ function armed(button, label, confirmLabel, action) {
   };
 }
 
+// 画质：存在 fengting:quality（world.js 读取）。不存 = 按设备自动选。
+// 切换后在关闭菜单时重新载入页面，新画质才生效（进度按场景节点保存，回到标题点「继续」即可）。
+const QUALITY_KEY='fengting:quality';
+const QUALITY_ORDER=['', 'high', 'medium', 'low'];
+const QUALITY_LABELS={'':'自动', high:'高', medium:'中', low:'低'};
+const readQuality=()=>{try{return localStorage.getItem(QUALITY_KEY)||'';}catch{return '';}};
+let bootQuality=null; // 在 buildMenu 时读取：main.js 先处理网址里的 ?quality=
+
 function buildMenu() {
+  bootQuality=readQuality();
   const speed = $('#menuSpeed');
   const narration = $('#menuNarration');
   const assist = $('#menuAssist');
   const mode = $('#menuMode');
   const shake = $('#menuShake');
   const sound = $('#menuSound');
+  const quality = $('#menuQuality');
   for (const slider of document.querySelectorAll('#menuMix [data-volume]')) {
     const bus=slider.dataset.volume, output=slider.nextElementSibling;
     slider.value=state.channelVolume(bus);
@@ -407,6 +417,9 @@ function buildMenu() {
     shake.textContent = `镜头晃动：${state.getSetting('shake') === false ? '关' : '开'}`;
     shake.hidden = state.getSetting('mode') !== '3d';
     sound.textContent = `声音：${state.getSetting('sound') === false ? '关' : '开'}`;
+    const q=readQuality();
+    quality.textContent = `画质：${QUALITY_LABELS[q]??'自动'}`+(q!==bootQuality?'（关闭菜单后重新载入）':'');
+    quality.hidden = state.getSetting('mode') !== '3d';
   };
   refreshMenu=refresh;
   sound.onclick = (e) => {
@@ -414,6 +427,12 @@ function buildMenu() {
     const on = state.getSetting('sound') === false;
     state.setSetting('sound', on);
     callbacks.onSound && callbacks.onSound(on);
+    refresh();
+  };
+  quality.onclick = (e) => {
+    e.stopPropagation();
+    const next=QUALITY_ORDER[(QUALITY_ORDER.indexOf(readQuality())+1)%QUALITY_ORDER.length];
+    try{ next ? localStorage.setItem(QUALITY_KEY,next) : localStorage.removeItem(QUALITY_KEY); }catch{ /* 忽略 */ }
     refresh();
   };
   shake.onclick = (e) => {
@@ -470,6 +489,7 @@ export function openMenu() {
 export function closeMenu() {
   if($('#menu').hidden)return;
   $('#menu').hidden=true;syncLinePause();callbacks.onMenu?.(false);
+  if(bootQuality!==null&&readQuality()!==bootQuality)location.reload();
 }
 
 // ---------- 标题画面 ----------

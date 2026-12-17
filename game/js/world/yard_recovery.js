@@ -92,6 +92,8 @@ export class YardRecovery {
       this.pole.copy(hip);this.pole.x+=sign*.56*cs+.16*sn;this.pole.z+=-sign*.56*sn+.16*cs;
       this.pole.y+=.26;
       this.pose.solve(side,false,this.joints[4+k],this.pole);
+      // 第 5 章秤房倒地也用这套恢复动作，但那里没有拳套。
+      if(!boxer.mitts)continue;
       boxer.mitts.bind(ch);
       const floor=this.joints[4+k].y<pos.y+.24?this.groundY(4+k,this.joints[4+k],pos.y,ground):pos.y;
       boxer.mitts.fit(k,side,boxer.forward,boxer.right,0,floor);

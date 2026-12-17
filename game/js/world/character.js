@@ -20,6 +20,7 @@ import {dressCast} from './character_materials.js';
 import {characterAppearance,characterDetailId} from './character_detail.js';
 import {applyCharacterBounce} from './character_bounce.js';
 import { lookName, stylizedOn } from './realism.js';
+const STALE = 1e9; // 动画累加区的“已作废”标记，见 update 里的说明
 import { stylizeCharacter } from './stylize.js';
 
 const FADE = 0.3;
@@ -596,8 +597,10 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
       // three 只在动画算出的值和上一帧不同时才写骨头。姿势停住（同一段同一时刻）时它不写，
       // 之后叠加的转头、IK、平滑就会在上一帧结果上一帧帧累积，头和上身越拧越歪。
       // 把上一帧的累加区作废，逼它每帧把动画值写回去。
+      // 用一个不可能出现的有限值，不用 NaN：这一帧没有动作给权重的骨头，three 会按 x*0+原值 混回静止姿势，
+      // NaN*0 仍是 NaN，头骨等会整根变成 NaN（人物没头、镜头构图算不出来变黑屏）。
       const prevAccu = mixer._accuIndex;
-      for (const b of mixer._bindings) { const s = b.valueSize, o = s * (1 + prevAccu); b.buffer.fill(NaN, o, o + s); }
+      for (const b of mixer._bindings) { const s = b.valueSize, o = s * (1 + prevAccu); b.buffer.fill(STALE, o, o + s); }
       mixer.update(dt);
       this.appearance?.update();
       object.rotation.y = this.heading;

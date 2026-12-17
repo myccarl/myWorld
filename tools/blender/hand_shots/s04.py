@@ -336,8 +336,8 @@ class Dip(Script):
     options=GUEST
     seconds=5.13
     step=.046
-    eye,look=L(-.021,-.177,.644),L(-.014,-.024,.049)
-    eye_portrait=L(-.02,-.092,1.492)
+    eye,look=L(.301,.421,.509),L(-.014,-.032,.073)
+    eye_portrait=L(.509,.935,.957)
     side=L(-.56,-.02,.216),look
     start=L(.234,-.113,.113)
     end=L(.237,-.119,.061)
@@ -426,8 +426,8 @@ class Blue(Quay):
     step=0
     variants=[dict(node="out",kind="matchInk")]
     nodes=["fix4","out"]
-    eye,look=L(-.031,.361,.268),L(-.017,-.179,.197)
-    eye_portrait=L(-.012,.728,.321)
+    eye,look=L(-.066,.304,.265),L(-.017,-.179,.197)
+    eye_portrait=L(-.026,.592,.339)
     side=L(-.437,.121,.386),look
 
     def lean(self,t):
@@ -441,7 +441,19 @@ class Blue(Quay):
                       rot(RIGHT,-90-8*turn)@rot(UP,180))
 
     def build(self):
-        carbon(self,self.group("Counterfoil",self.slip))
+        self.stock=self.group("Counterfoil",None)
+        carbon(self,self.stock)
+
+    def bind_props(self):
+        # Constrain the worn corner to the actual finger pads after IK,
+        # including the first few frames when the elbow is at its limit.
+        def pinned(f,t):
+            m=self.slip(t)
+            row=self.a.evaluate(f,["index_03_r","thumb_03_r"])
+            p=row["index_03_r"].translation.lerp(row["thumb_03_r"].translation,.5)
+            m.translation+=p-m@V(-.088,.041,0)
+            return m
+        yield self.stock,[pinned(f,t) for f,t in self.stage.times()]
 
     def hand(self,s,t):
         if s=="r":

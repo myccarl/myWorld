@@ -45,15 +45,26 @@ export class Night3D {
 
   frame(close,angle,anchor){
     this.angle=angle;
+    if(angle==='lamp'||angle==='deskLight'){
+      // Existing hut fixtures are in town coordinates. Cut across the room
+      // rather than dollying through the visitor and the cabinet.
+      const sofa=angle==='lamp',portrait=this.follow.camera.aspect<1;
+      const eye=sofa?v(portrait?43.62:42.46,1.44,28.27):v(45.29,1.492,31.27);
+      const look=sofa?v(40.61,.632,29.52):v(46.183,1.389,32.666);
+      this.follow.setShot(eye,look);
+      this.follow.camera.position.copy(eye);this.follow.shotLook.copy(look);
+      this.ownsShot=this.follow.shot;
+      this.lights.setDeskFill(sofa?v(41.8,1.72,29.16):v(46.12,1.53,32.51));
+      return;
+    }
     const plan=this.geometry(anchor);if(!plan)return;
     const {point}=plan;
     const look=close?point(.02,.02,1.28):point(.48,-.27,1.25);
     const farewell=!anchor&&this.farewell;
     const lenses={
       listener:[1.2,.72,1.29],profile:farewell?[.76,.50,1.30]:[1.02,.37,1.29],wide:[1.48,1.13,1.39],
-      eyes:[.42,.84,1.27],reverse:[-1.11,.88,1.36],lamp:[farewell?-1.65:1.65,.53,1.49]
+      eyes:[.42,.84,1.27],reverse:[-1.11,.88,1.36]
     };
-    if(angle==='lamp')look.copy(point(.28,.29,1.17));
     let best,score=-Infinity;
     // The table and the drawers can occlude an otherwise plausible shoulder
     // angle. Test the face sightline before placing the camera, including on resume.

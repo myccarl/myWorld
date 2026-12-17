@@ -67,6 +67,21 @@ export function payDayCoverage(scene,actors){
     }else if(cue==='shot'&&index===1&&age<.67){
       scene.getObjectByName('Player stage prop').getWorldPosition(p);
       frame(p,.014,.405*d,.116*d,.538*d);
+    }else if(cue==='shot'&&index===1){
+      if(t<1.32){
+        actors.slater.bones.pelvis.getWorldPosition(a);
+        a.y=.90;v.copy(a).add(p.set(-1.11,.402,portrait?3.032:2.331));
+      }else{
+        a.set(2.46,1.464,-1.94);v.set(2.377,1.493,portrait?.575:-.71);
+      }
+    }else if(cue==='shot'&&(index===3||index===4)){
+      const gun=scene.getObjectByName('Player stage prop');
+      gun.getWorldPosition(p);
+      actors.hero.bones.hand_r.getWorldPosition(a);a.lerp(p,.5);
+      if(index===3){
+        a.y+=.205;
+        a.set(-.474,1.266,.38);v.copy(a).add(p.set(-.159,.163,portrait?-2.91:-1.84));
+      }else v.copy(a).add(p.set(.24,.45,portrait?-1.41:-.775));
     }else if(cue==='gunshot'&&index===0){
       joint('player','spine_03',.04,1.14*d,.133,.48*d);
     }else if(cue==='gunshot'&&index===1){
@@ -75,7 +90,6 @@ export function payDayCoverage(scene,actors){
     else if(cue==='gunshot'&&index===3)joint('elsie','hand_r',0,-.44,.38,.48);
     else if(cue==='froze'&&index===3&&page.visible)detail(.62,ratio);
     else if(cue==='froze'&&index===4)joint('hero','head',-.04,1.13,.31,-.34);
-    else if(cue==='shot'&&index===4)joint('hero','hand_r',.04,-.48,.21,.76);
     else if(cue==='gunshot'&&index===2)joint('elsie','head',-.08,-.95,.23,-.38);
     else return false;
     focus.copy(a);eye.copy(v);aim.copy(a);

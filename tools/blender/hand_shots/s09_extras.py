@@ -10,8 +10,8 @@ class Hall(Town):
     nodes=["district"]
     seconds=5.81
     step=.084
-    eye,look=L(-.008,-.15,.591),L(.012,-.054,.037)
-    eye_portrait=L(-.008,-.178,1.174)
+    eye,look=L(.117,-.101,.638),L(.012,-.018,.037)
+    eye_portrait=L(.08,-.059,1.348)
     options=BARE
 
     def sign(self,t):

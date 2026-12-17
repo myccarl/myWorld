@@ -663,25 +663,26 @@
   "kind": "pocket",
   "scene": "s08_night",
   "file": "s08_pocket.glb",
+  "nodes": null,
   "actor": "player",
   "rig": "Business_Male_03_rig",
   "seconds": 2.4,
   "clip": "hands_pocket",
   "body": true,
   "eye": [
-   0.4318,
-   1.1566,
-   -0.5289
+   0.57,
+   1.169,
+   -0.489
   ],
   "look": [
-   0.1168,
-   1.0236,
-   -0.1339
+   0.111,
+   1.012,
+   -0.129
   ],
   "eyePortrait": [
-   0.6368,
-   1.2086,
-   -0.7539
+   0.683,
+   1.222,
+   -0.632
   ],
   "papers": {},
   "table": [
@@ -689,8 +690,11 @@
    1.086,
    -0.51
   ],
-  "props": [],
+  "props": [
+   "Pocket"
+  ],
   "keepPose": true,
+  "coatLoad": "empty",
   "deskFill": [
    0.69,
    1.58,
@@ -2101,6 +2105,7 @@
   "kind": "notice",
   "scene": "s02_town",
   "file": "s02_notice.glb",
+  "nodes": null,
   "actor": "player",
   "rig": "Business_Male_03_rig",
   "seconds": 4.23,
@@ -2117,9 +2122,9 @@
    -0.513
   ],
   "eyePortrait": [
-   -0.0927,
-   1.9063,
-   -0.2196
+   -0.026,
+   2.059,
+   -0.347
   ],
   "papers": {
    "paper": {
@@ -3239,6 +3244,7 @@
   "kind": "net",
   "scene": "s02_town",
   "file": "s02_net.glb",
+  "nodes": null,
   "actor": "fisherman",
   "rig": "Male_Adult_03_rig",
   "seconds": 2.4,
@@ -3255,8 +3261,8 @@
    -0.489
   ],
   "eyePortrait": [
-   0.176,
-   2.225,
+   0.087,
+   1.988,
    -0.239
   ],
   "papers": {},
@@ -3268,6 +3274,7 @@
   "props": [
    "coal_net",
    "seat",
+   "Cork float",
    "line"
   ],
   "keepPose": true,
@@ -4819,6 +4826,7 @@
   "kind": "packets",
   "scene": "s07_station",
   "file": "s07_packets.glb",
+  "nodes": null,
   "actor": "elsie",
   "rig": "Business_Female_01_rig",
   "seconds": 2.46,
@@ -4826,20 +4834,24 @@
   "body": false,
   "eye": [
    -0.046,
-   1.557,
-   -1.048
+   1.487,
+   -0.882
   ],
   "look": [
    -0.006,
-   1.163,
+   1.155,
    -0.431
   ],
   "eyePortrait": [
    -0.04,
-   1.803,
-   -1.686
+   1.656,
+   -1.159
   ],
-  "papers": {},
+  "papers": {
+   "Stamp": {
+    "wages": 27
+   }
+  },
   "table": [
    0.0,
    1.086,
@@ -4847,7 +4859,7 @@
   ],
   "props": [
    "Pay packets",
-   "Packet",
+   "Wages",
    "Battery foot",
    "Iron strap",
    "Iron strap.001"
@@ -5659,6 +5671,7 @@
   "kind": "receipt",
   "scene": "s07_station",
   "file": "s07_receipt.glb",
+  "nodes": null,
   "actor": "player",
   "rig": "Business_Male_03_rig",
   "seconds": 2.59,
@@ -5814,6 +5827,7 @@
   "kind": "turnBags",
   "scene": "s07_station",
   "file": "s07_turnBags.glb",
+  "nodes": null,
   "actor": "elsie",
   "rig": "Business_Female_01_rig",
   "seconds": 4.2,
@@ -6692,25 +6706,26 @@
   "kind": "meterDip",
   "scene": "s04_fix",
   "file": "s04_meterDip.glb",
+  "nodes": null,
   "actor": "peake",
   "rig": "Male_Adult_07_rig",
   "seconds": 5.13,
   "clip": "hands_quay_meterDip",
   "body": false,
   "eye": [
-   -0.021,
-   1.73,
-   -0.333
+   0.301,
+   1.595,
+   -0.931
   ],
   "look": [
    -0.014,
-   1.135,
-   -0.486
+   1.159,
+   -0.478
   ],
   "eyePortrait": [
-   -0.02,
-   2.578,
-   -0.418
+   0.509,
+   2.043,
+   -1.445
   ],
   "papers": {
    "Gauge": {
@@ -6777,25 +6792,26 @@
   "kind": "steady",
   "scene": "s04_fix",
   "file": "s04_steady.glb",
+  "nodes": null,
   "actor": "peake",
   "rig": "Male_Adult_07_rig",
   "seconds": 5.56,
   "clip": "hands_quay_steady",
   "body": false,
   "eye": [
-   -0.021,
-   1.73,
-   -0.333
+   0.301,
+   1.595,
+   -0.931
   ],
   "look": [
    -0.014,
-   1.135,
-   -0.486
+   1.159,
+   -0.478
   ],
   "eyePortrait": [
-   -0.02,
-   2.578,
-   -0.418
+   0.509,
+   2.043,
+   -1.445
   ],
   "papers": {
    "Gauge": {
@@ -6938,9 +6954,9 @@
   "clip": "hands_quay_blue",
   "body": true,
   "eye": [
-   -0.031,
-   1.354,
-   -0.871
+   -0.066,
+   1.351,
+   -0.814
   ],
   "look": [
    -0.017,
@@ -6948,9 +6964,9 @@
    -0.331
   ],
   "eyePortrait": [
-   -0.012,
-   1.407,
-   -1.238
+   -0.026,
+   1.425,
+   -1.102
   ],
   "papers": {
    "BlueCopy": {
@@ -8947,23 +8963,6 @@
    "disk.004",
    "disk.005",
    "Handle",
-   "Shoulder pad",
-   "Sling",
-   "Piping",
-   "Sling.001",
-   "Piping.001",
-   "Sling.002",
-   "Piping.002",
-   "Sling.003",
-   "Piping.003",
-   "Sling.004",
-   "Piping.004",
-   "Sling.005",
-   "Piping.005",
-   "Sling.006",
-   "Piping.006",
-   "Sling.007",
-   "Piping.007",
    "dressing"
   ],
   "keepPose": true,
@@ -9055,24 +9054,7 @@
    -0.51
   ],
   "props": [
-   "Handle",
-   "Shoulder pad",
-   "Sling",
-   "Piping",
-   "Sling.001",
-   "Piping.001",
-   "Sling.002",
-   "Piping.002",
-   "Sling.003",
-   "Piping.003",
-   "Sling.004",
-   "Piping.004",
-   "Sling.005",
-   "Piping.005",
-   "Sling.006",
-   "Piping.006",
-   "Sling.007",
-   "Piping.007"
+   "Handle"
   ],
   "keepPose": true,
   "customSet": true,
@@ -9132,23 +9114,6 @@
   ],
   "props": [
    "Handle",
-   "Shoulder pad",
-   "Sling",
-   "Piping",
-   "Sling.001",
-   "Piping.001",
-   "Sling.002",
-   "Piping.002",
-   "Sling.003",
-   "Piping.003",
-   "Sling.004",
-   "Piping.004",
-   "Sling.005",
-   "Piping.005",
-   "Sling.006",
-   "Piping.006",
-   "Sling.007",
-   "Piping.007",
    "dressing"
   ],
   "keepPose": true,
@@ -9174,14 +9139,14 @@
   "clip": "hands_towpath_liftLoad",
   "body": true,
   "eye": [
-   0.739,
-   1.419,
-   -1.43
+   0.991,
+   1.571,
+   -1.93
   ],
   "look": [
    0.143,
-   1.165,
-   -0.228
+   1.34,
+   -0.164
   ],
   "eyePortrait": [
    0.922,
@@ -9202,24 +9167,7 @@
    -0.51
   ],
   "props": [
-   "Handle",
-   "Shoulder pad",
-   "Sling",
-   "Piping",
-   "Sling.001",
-   "Piping.001",
-   "Sling.002",
-   "Piping.002",
-   "Sling.003",
-   "Piping.003",
-   "Sling.004",
-   "Piping.004",
-   "Sling.005",
-   "Piping.005",
-   "Sling.006",
-   "Piping.006",
-   "Sling.007",
-   "Piping.007"
+   "Handle"
   ],
   "keepPose": true,
   "customSet": true,
@@ -9244,14 +9192,14 @@
   "clip": "hands_towpath_liftWrapped",
   "body": true,
   "eye": [
-   -0.737,
-   1.474,
-   -1.464
+   -0.976,
+   1.578,
+   -1.957
   ],
   "look": [
    -0.092,
-   1.147,
-   -0.218
+   1.321,
+   -0.185
   ],
   "eyePortrait": [
    -0.925,
@@ -9273,23 +9221,6 @@
   ],
   "props": [
    "Handle",
-   "Shoulder pad",
-   "Sling",
-   "Piping",
-   "Sling.001",
-   "Piping.001",
-   "Sling.002",
-   "Piping.002",
-   "Sling.003",
-   "Piping.003",
-   "Sling.004",
-   "Piping.004",
-   "Sling.005",
-   "Piping.005",
-   "Sling.006",
-   "Piping.006",
-   "Sling.007",
-   "Piping.007",
    "dressing"
   ],
   "keepPose": true,
@@ -9309,14 +9240,14 @@
   "clip": "hands_towpath_takeLoad",
   "body": true,
   "eye": [
-   -0.529,
-   1.443,
-   -1.416
+   -0.836,
+   1.512,
+   -1.972
   ],
   "look": [
    0.112,
-   1.206,
-   -0.223
+   1.327,
+   -0.143
   ],
   "eyePortrait": [
    -0.887,
@@ -9337,24 +9268,7 @@
    -0.51
   ],
   "props": [
-   "Handle",
-   "Shoulder pad",
-   "Sling",
-   "Piping",
-   "Sling.001",
-   "Piping.001",
-   "Sling.002",
-   "Piping.002",
-   "Sling.003",
-   "Piping.003",
-   "Sling.004",
-   "Piping.004",
-   "Sling.005",
-   "Piping.005",
-   "Sling.006",
-   "Piping.006",
-   "Sling.007",
-   "Piping.007"
+   "Handle"
   ],
   "keepPose": true,
   "customSet": true,
@@ -9522,14 +9436,14 @@
   "clip": "hands_towpath_slow",
   "body": true,
   "eye": [
-   -0.641,
-   1.437,
+   -0.941,
+   1.537,
    -1.475
   ],
   "look": [
    -0.111,
-   1.351,
-   -0.247
+   1.461,
+   -0.121
   ],
   "eyePortrait": [
    -0.983,
@@ -9550,24 +9464,7 @@
    -0.51
   ],
   "props": [
-   "Handle",
-   "Shoulder pad",
-   "Sling",
-   "Piping",
-   "Sling.001",
-   "Piping.001",
-   "Sling.002",
-   "Piping.002",
-   "Sling.003",
-   "Piping.003",
-   "Sling.004",
-   "Piping.004",
-   "Sling.005",
-   "Piping.005",
-   "Sling.006",
-   "Piping.006",
-   "Sling.007",
-   "Piping.007"
+   "Handle"
   ],
   "keepPose": true,
   "customSet": true,
@@ -9576,29 +9473,29 @@
  "s05_warning/carry": {
   "kind": "carry",
   "scene": "s05_warning",
-  "file": "s06_slow.glb",
+  "file": "s06_shoulder.glb",
   "nodes": [
    "n7"
   ],
   "actor": "hero",
   "rig": "Business_Male_01_rig",
   "seconds": 3.63,
-  "clip": "hands_towpath_slow",
+  "clip": "hands_towpath_shoulder",
   "body": true,
   "eye": [
-   -0.641,
-   1.437,
-   -1.475
+   -1.07,
+   1.714,
+   -1.173
   ],
   "look": [
-   -0.111,
-   1.351,
-   -0.247
+   -0.132,
+   1.471,
+   -0.073
   ],
   "eyePortrait": [
-   -0.983,
-   1.581,
-   -2.31
+   -1.672,
+   1.773,
+   -1.764
   ],
   "papers": {
    "Cell": {
@@ -9614,24 +9511,7 @@
    -0.51
   ],
   "props": [
-   "Handle",
-   "Shoulder pad",
-   "Sling",
-   "Piping",
-   "Sling.001",
-   "Piping.001",
-   "Sling.002",
-   "Piping.002",
-   "Sling.003",
-   "Piping.003",
-   "Sling.004",
-   "Piping.004",
-   "Sling.005",
-   "Piping.005",
-   "Sling.006",
-   "Piping.006",
-   "Sling.007",
-   "Piping.007"
+   "Handle"
   ],
   "keepPose": true,
   "customSet": true,
@@ -9650,19 +9530,19 @@
   "clip": "hands_signHall",
   "body": false,
   "eye": [
-   -0.008,
-   1.677,
-   -0.36
+   0.117,
+   1.724,
+   -0.409
   ],
   "look": [
    0.012,
    1.123,
-   -0.456
+   -0.492
   ],
   "eyePortrait": [
-   -0.008,
-   2.26,
-   -0.332
+   0.08,
+   2.434,
+   -0.451
   ],
   "papers": {
    "Name": {
@@ -9848,6 +9728,7 @@
    "Pocket"
   ],
   "keepPose": true,
+  "coatLoad": "weight",
   "female": {
    "rig": "Business_Female_03_rig",
    "file": "female/s05_pocketWeight.glb"
@@ -9890,9 +9771,57 @@
    "Pocket"
   ],
   "keepPose": true,
+  "coatLoad": "inside",
   "female": {
    "rig": "Business_Female_03_rig",
    "file": "female/s05_insidePocket.glb"
   }
+ },
+ "s06_storm/ahead": {
+  "kind": "ahead",
+  "scene": "s06_storm",
+  "file": "s06_slow.glb",
+  "nodes": [
+   "follow"
+  ],
+  "actor": "hero",
+  "rig": "Business_Male_01_rig",
+  "seconds": 3.63,
+  "clip": "hands_towpath_slow",
+  "body": true,
+  "eye": [
+   -0.941,
+   1.537,
+   -1.475
+  ],
+  "look": [
+   -0.111,
+   1.461,
+   -0.121
+  ],
+  "eyePortrait": [
+   -0.983,
+   1.581,
+   -2.31
+  ],
+  "papers": {
+   "Cell": {
+    "label": "CELL  12",
+    "fg": "#282821",
+    "bg": "#deb879",
+    "font": "bold 112px Georgia"
+   }
+  },
+  "table": [
+   0.0,
+   1.086,
+   -0.51
+  ],
+  "props": [
+   "Handle"
+  ],
+  "keepPose": true,
+  "customSet": true,
+  "clearRadius": 1.75
  }
 }

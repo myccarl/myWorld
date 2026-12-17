@@ -23,6 +23,64 @@ import { lookName, stylizedOn } from './realism.js';
 const STALE = 1e9; // 动画累加区的“已作废”标记，见 update 里的说明
 import { stylizeCharacter } from './stylize.js';
 
+// 衣柜脚本做的面部敷料：眼罩 17 点、两条系带 18 点，后面 7×9 的脸颊片从鼻梁中线一直包到下巴，
+// 远看像口罩。剧情只伤了左眼和左嘴角，这里把脸颊片收成嘴角外侧一小块，深度沿原片插值，仍贴着脸。
+const fittedDressings = new WeakSet();
+function fitCheekDressing(geo) {
+  const p = geo.attributes.position;
+  // actor_source 给每个角色实例新建几何体，但顶点数组是同一份；按数组记，只改一次。
+  if (!p || p.count !== 98) return;
+  if (fittedDressings.has(p.array)) { geo.computeBoundingBox(); geo.computeBoundingSphere(); return; }
+  fittedDressings.add(p.array);
+  const R = 7, C = 9, base = 35;
+  const old = [];
+  for (let r = 0; r < R; r++) {
+    const row = [];
+    for (let c = 0; c < C; c++) { const i = base + r * C + c; row.push([p.getX(i), p.getY(i), p.getZ(i)]); }
+    old.push(row);
+  }
+  const depthInRow = (row, x) => {
+    if (x <= row[0][0]) return row[0][2];
+    for (let c = 1; c < C; c++) if (x <= row[c][0]) {
+      const t = (x - row[c - 1][0]) / (row[c][0] - row[c - 1][0]);
+      return row[c - 1][2] + t * (row[c][2] - row[c - 1][2]);
+    }
+    return row[C - 1][2];
+  };
+  const depth = (x, y) => {
+    for (let r = 1; r < R; r++) {
+      const y0 = old[r - 1][0][1], y1 = old[r][0][1];
+      if (y <= y0 && y >= y1) {
+        const t = (y0 - y) / (y0 - y1);
+        return depthInRow(old[r - 1], x) * (1 - t) + depthInRow(old[r], x) * t;
+      }
+    }
+    return depthInRow(old[y > old[0][0][1] ? 0 : R - 1], x);
+  };
+  // 新片相对左嘴角：内缘贴着嘴角外侧，外缘到颧骨前，上沿在眼罩下方，下沿略低于嘴角。
+  // 男主角绑定姿势里原片高 0.088 米、左嘴角在首行下 0.071 米；女主角按原片高度等比缩放。
+  const span = old[0][0][1] - old[R - 1][0][1], s = span / .088;
+  const mouthY = old[0][0][1] - .071 * s;
+  const top = mouthY + .042 * s, bottom = mouthY - .009 * s;
+  for (let r = 0; r < R; r++) {
+    const v = r / (R - 1), y = top + (bottom - top) * v;
+    const inner = (.029 + .006 * (1 - v)) * s, outer = (.061 - .004 * v) * s;
+    for (let c = 0; c < C; c++) {
+      const u = c / (C - 1), x = inner + (outer - inner) * u;
+      p.setXYZ(base + r * C + c, x, y, depth(x, y) + (.0008 + .0012 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v)) * s);
+    }
+  }
+  p.needsUpdate = true;
+  const uv = geo.attributes.uv;
+  if (uv) for (let i = base; i < p.count; i++) {
+    const z = p.getZ(i);
+    uv.setXY(i, (p.getX(i) + z * .53) * 8, (p.getY(i) + z * .72) * 8);
+  }
+  if (uv) uv.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+}
+
 const FADE = 0.3;
 
 // ---------- 占位人形 ----------
@@ -331,7 +389,30 @@ export async function loadGltfCharacter(url, { height = 1.7, faceFix = Math.PI, 
     if(!mesh.isMesh || !mesh.material?.name.startsWith('Grey Lock '))return;
     mesh.userData.tailoring=true;
     if(mesh.material.name==='Grey Lock headwear')headwear=mesh;
-    if(mesh.material.name==='Grey Lock left eye dressing'){eyeDressing=mesh;mesh.visible=false;}
+    if(mesh.material.name==='Grey Lock left eye dressing'){
+      eyeDressing=mesh;mesh.visible=false;
+      fitCheekDressing(mesh.geometry);
+      // Keep the fitted cheek tabs and two ties skinned to the head.
+      // The weave is opaque, including the edges against the eye socket.
+      const fabric=document.createElement('canvas');fabric.width=fabric.height=128;
+      const ctx=fabric.getContext('2d');
+      ctx.fillStyle='#fffae5';ctx.fillRect(0,0,128,128);
+      for(let i=0;i<128;i+=4){
+        ctx.fillStyle='#7864431e';ctx.fillRect(0,i,128,1);ctx.fillRect(i,0,1,128);
+        ctx.fillStyle='#fffffff0';ctx.fillRect(0,i+1,128,1);
+      }
+      for(let i=0;i<128;i+=32){
+        ctx.fillStyle='#8c755330';ctx.fillRect(0,i,128,2);
+        ctx.fillStyle='#fffffff2';ctx.fillRect(0,i+2,128,2);
+      }
+      const map=new THREE.CanvasTexture(fabric);map.colorSpace=THREE.SRGBColorSpace;
+      map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=4;
+      const mat=mesh.material;
+      mat.map=mat.bumpMap=map;mat.bumpScale=.00067;
+      mat.vertexColors=false;mat.color.setHex(0xf4e8d1);mat.emissive.setHex(0x302a1f);
+      mat.metalness=0;mat.roughness=1;mat.transparent=false;mat.opacity=1;
+      mat.depthWrite=true;mat.needsUpdate=true;
+    }
   });
   // A few original coiffures rise through the sewn crown while walking.
   // Clip just the concealed scalp in bind space. Removing the hat for bed or

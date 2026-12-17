@@ -74,3 +74,25 @@ export function carryCase(ik,root,cell,side,step,lower=0){
     if(d===lead&&weight===1)followGrip(cell,local,pad);
   }
 }
+
+// In between the authored lifts the shoulder, not the free wrist, carries
+// the case. Place the oak base on the scapula and brace the near end.
+// On the summit the front edge drops forward, then the weight leaves the arm.
+export function shoulderCase(ik,root,cell,side,lower=0){
+  const arm=side<0?'l':'r',bones=ik.bones;
+  const joint=n=>bones[n+'_'+arm].getWorldPosition(V());
+  const q=root.getWorldQuaternion(new T.Quaternion());
+  const front=V(0,0,-1).applyQuaternion(q),out=V(side,0,0).applyQuaternion(q);
+  const p=joint('upperarm').lerp(joint('clavicle'),.31);
+  p.addScaledVector(out,.096).addScaledVector(front,.054);p.y+=.184;
+  const foot=root.localToWorld(V(.314*side,.125,-.493));
+  p.lerp(foot,lower).addScaledVector(front,.225*Math.sin(lower*Math.PI));
+  cell.visible=true;
+  cell.position.copy(cell.parent.worldToLocal(p));
+  cell.quaternion.copy(cell.parent.getWorldQuaternion(new T.Quaternion()).invert()).multiply(q)
+    .multiply(new T.Quaternion().setFromAxisAngle(V(0,1,0),side*Math.PI/2));
+  const contact=cell.localToWorld(V(.204*side*(1-lower),.02+.21*lower,rail));
+  const elbow=root.localToWorld(V(.402*side,1.116-.54*lower,-.164));
+  ik.brace(arm,contact,V(0,1,0).lerp(front,lower).normalize(),front.clone().negate().lerp(V(0,1,0),lower).normalize(),elbow);
+  ik.shape(arm,'support');
+}

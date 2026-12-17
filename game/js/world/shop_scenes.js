@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {joinery} from './street_surfaces.js';
 import {getConfig} from '../config.js';
 import {MailPerformance} from './mail_performance.js';
 import {counterWireless} from './mail_props.js';
@@ -19,18 +20,16 @@ function headPoint(ch,out){
   head.getWorldPosition(out);out.y+=.069;return out;
 }
 
-function chair(){
-  const wood=new T.MeshStandardMaterial({color:0x665040,roughness:.86});
-  const bars=[];
-  function box(w,h,d,x,y,z){bars.push(new T.BoxGeometry(w,h,d).translate(x,y,z));}
+function chair({plank}){
+  const chair=new T.Group();
+  const box=(...args)=>plank(chair,'oak',0xc99c70,...args,.005,2);
   box(.43,.041,.40,0,.433,0);
   for(const x of [-.176,.176]){
     box(.035,.42,.035,x,.21,-.16);box(.036,.88,.036,x,.44,.167);
   }
   box(.38,.105,.029,0,.78,.17);box(.35,.035,.028,0,.633,.17);
   box(.355,.031,.029,0,.18,.16);
-  const chair=new T.Mesh(mergeGeometries(bars),wood);bars.forEach(g=>g.dispose());
-  chair.castShadow=true;chair.receiveShadow=true;return chair;
+  return chair;
 }
 
 export class ShopScenes{
@@ -42,24 +41,43 @@ export class ShopScenes{
   props(){
     if(this.root)return;
     this.root=new T.Group();this.root.name='Elsie’s shop seats';
-    const first=chair();this.chairs=[first,first.clone()];
+    const shop=joinery(this.world),first=chair(shop);this.chairs=[first,first.clone()];
     first.name='Mended chair';
-    const tie=new T.MeshStandardMaterial({color:0xbba888,roughness:.96});
+    const tie=new T.MeshStandardMaterial({color:0xffedc1,roughness:.96});
     const loops=[];
-    for(let i=0;i<6;i++)loops.push(new T.TorusGeometry(.025,.003,5,14).rotateX(-Math.PI/2).translate(-.176,.692+.006*i,.167));
+    for(let i=0;i<9;i++){
+      loops.push(new T.TorusGeometry(.026,.005,6,16).rotateX(-Math.PI/2).rotateZ(.09).translate(-.176,.67+.009*i,.167));
+      loops.push(new T.TorusGeometry(.057,.005,6,20).scale(1,.43,1).rotateY(Math.PI/2).translate(-.128+.009*i,.78,.17));
+    }
     const thread=new T.Mesh(mergeGeometries(loops),tie);
     for(const g of loops)g.dispose();
     first.add(thread);
     this.radio=counterWireless({shopFittings:true});this.radio.position.set(10.795,1.246,7.125);
     const book=new T.Mesh(new T.BoxGeometry(.23,.024,.166),new T.MeshStandardMaterial({color:0x71513b,roughness:.91}));
     const drawer=this.drawer=group(this.root);
-    box(drawer,0x513922,.44,.028,.31);
-    box(drawer,wood,.46,.105,.029,0,.044,-.153);
-    for(const x of [-.21,.21])box(drawer,wood,.02,.079,.28,x,.032,.006);
-    cyl(drawer,brass,.019,.042,0,.046,-.186).rotation.x=Math.PI/2;
-    const shelf=this.shelf=group(this.root,10.76,1.10,6.53);
-    box(shelf,0x423323,.66,.036,.52);
-    for(const x of [-.22,.22])box(shelf,wood,.041,1.09,.042,x,-.56,.185);
+    const shelf=this.shelf=group(this.root,10.78,1.10,6.53);
+    shelf.name='Haberdashery / oak counter';
+    const timber=(g,c,...args)=>shop.plank(g,'oak',c,...args,.005,2.1);
+    const front=(g,y,z)=>{
+      timber(g,0xb88757,.465,.104,.032,0,y,z);
+      timber(g,0xa47a52,.424,.075,.014,0,y,z-.019);
+      for(const x of [-.161,.161]){
+        cyl(g,brass,.019,.012,x,y,z-.033).rotation.x=Math.PI/2;
+        cyl(g,brass,.009,.027,x,y,z-.042).rotation.x=Math.PI/2;
+        ring(g,brass,.022,.003,x,y-.016,z-.055).rotation.x=0;
+      }
+      timber(g,0x563724,.113,.039,.008,0,y,z-.03);
+      label(g,'STOCK',.096,.027,'#d7c697','#4f3424',0,y,z-.035).rotation.set(0,Math.PI,0);
+    };
+    timber(drawer,0x8c5938,.44,.023,.31,0,0,0);
+    front(drawer,.002,-.153);
+    for(const x of [-.21,.21])timber(drawer,0xad754c,.02,.078,.28,x,.032,.006);
+    timber(shelf,0xc59667,.63,.036,.52,0,0,0);
+    timber(shelf,0x785435,.51,.813,.37,0,-.55,.006);
+    for(const x of [-.264,.264])timber(shelf,0xaf865b,.052,1.09,.411,x,-.56,.014);
+    for(let i=0;i<7;i++)front(shelf,-.196-.114*i,-.199);
+    timber(shelf,0x9a6844,.59,.056,.454,0,-.983,0);
+    shop.dress(book,'cloth',0xc58651);
     const mug=this.mug=group(this.root);
     cyl(mug,cream,.041,.086,0,.043,0);cyl(mug,0x4a2715,.037,.002,0,.087,0);
     ring(mug,cream,.026,.004,.046,.048,0).rotation.x=0;
@@ -123,7 +141,7 @@ export class ShopScenes{
     // 同一句内先收钥匙和合账，再切门口的双人镜头。短配音也留够递杯的时间。
     const book=handTakes.select('tea',this.id,this.idx);
     if(book&&this.cast.actors.get('elsie').ch.object.getObjectByName(book.rig)){
-      this.closeBook=book;book.dress();this.teaT=-book.length;
+      this.closeBook=book;book.dress(this.world);this.teaT=-book.length;
     }else this.teaT=0;
     this.teaRate=Math.min(1.48,Math.max(1,(this.tea.length-this.teaT)/Math.max(1,seconds)));
     return {tick:dt=>dt,done:()=>this.teaT>=this.tea.length,finish:()=>{
@@ -210,11 +228,11 @@ export class ShopScenes{
     this.follow.setShot(best,mid);cam.position.copy(best);this.follow.shotLook.copy(mid);this.shot=this.follow.shot;
   }
   counter(elsie,dt){
-    const t=this.elapsed,hide=this.id==='shop'&&this.idx===0,show=this.id==='buy1'&&this.idx===2;
+    const hide=this.id==='shop'&&this.idx===0,t=hide?this.elapsed*.67:this.elapsed,show=this.id==='buy1'&&this.idx===2;
     const sealed=this.id==='shop'&&this.idx>0||this.id==='buy1'&&this.idx<2;
-    const close=hide?ease(t,1.48,1.82):show?1-ease(t,1.10,1.84):1;
+    const close=hide?ease(t,2.18,2.52):show?1-ease(t,1.10,1.84):1;
     this.drawer.position.z=6.23+.40*close;
-    const open=hide?1-ease(t,1.03,1.50):show?ease(t,1.86,2.38):sealed?0:1;
+    const open=hide?1-ease(t,1.62,2.18):show?ease(t,1.86,2.38):sealed?0:1;
     this.book.visible=!sealed;
     this.book.position.set(10.78+.048*open,1.052+.081*open,this.drawer.position.z+(6.40-this.drawer.position.z)*open);
     this.book.rotation.y=0;
@@ -244,7 +262,17 @@ export class ShopScenes{
     }else this.ik.pinchPaper('l',pad,V(-1,0,0),V(0,1,0),pole,1-close*.18);
     if(hide){
       this.pole.copy(this.player.position);this.pole.y+=.96;this.pole.z+=.33;
-      this.reach.brace('r',this.target.set(10.62,1.23,6.33),V(.93,0,.24),V(0,1,0),this.pole,Math.sin(Math.PI*ease(t,1,1.81)));
+      const grasp=ease(t,1.006,1.41)*(1-ease(t,1.69,2.12));
+      const lip=this.book.localToWorld(this.target.set(-.112,.021,-.054));
+      lip.y+=.032+.05*(1-grasp);
+      this.reach.brace('r',lip,V(.93,0,.24),V(0,1,0),this.pole,grasp);
+      if(t>=2.67){
+        if(this.detailKey!=='sisters'){
+          this.detailKey='sisters';
+          this.compose(this.a,this.b);
+        }
+        return;
+      }
     }
     const key='drawer/'+grip+'/'+pouring;
     if(this.detailKey!==key||this.follow.shot!==this.shot){
@@ -389,9 +417,9 @@ export class ShopScenes{
     }
     if(this.kind==='workshop'&&(this.idx===4||this.idx===5))this.farewell(alf);
     if(this.kind==='shop'&&elsie?.entry)this.counter(elsie,dt);
-    if(this.id==='shop'&&this.idx===0&&this.elapsed<1.01&&elsie?.entry){
+    if(this.id==='shop'&&this.idx===0&&this.elapsed<1.01/.67&&elsie?.entry){
       const c=this.chairs[0];
-      const ch=elsie.ch,draw=T.MathUtils.smootherstep(this.elapsed,.10,1.24);
+      const ch=elsie.ch,draw=T.MathUtils.smootherstep(this.elapsed,.10,1.44);
       this.ik.bind(ch);
       // The chair faces the customer. Elsie stands at the back rail.
       c.rotation.y=1.12;c.position.copy(ch.object.position);
@@ -412,7 +440,7 @@ export class ShopScenes{
       const key='chair/'+(this.follow.camera.aspect<1);
       if(this.detailKey!==key||this.follow.shot!==this.shot){
         const aim=c.position.clone();aim.y+=.88;
-        const eye=aim.clone().add(V(.05,.52,-1.28));
+        const eye=aim.clone().add(V(.34,.405,-1.08));
         this.follow.setShot(eye,aim);this.shot=this.follow.shot;
         this.follow.camera.position.copy(eye);this.follow.shotLook.copy(aim);
         this.detailKey=key;

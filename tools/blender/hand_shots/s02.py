@@ -307,8 +307,9 @@ SHOTS.update(blink=Blink, bowl=EmptyBowl, lap=Lap, tail=Tail, water=Water, bowlN
 # 告示与缺勤条。钉在木板上的告示从改印的标题读到最后一行添字。
 class Reading(Town):
     eye, look = L(-.061, -.228, .364), L(0, .003, .026)
+    eye_portrait=L(-.026,-.163,.973)
     seconds, text = 4.23, "notice"
-    lines = [(.43, 1.48, -.103, .023, .079), (1.94, 3.78, -.109, -.009, .093)]
+    lines = [(.43, 1.48, -.091, -.045, .069), (1.94, 3.78, -.095, -.065, .077)]
 
     def build(self):
         M = self.M
@@ -321,7 +322,7 @@ class Reading(Town):
 
     def hand(self, s, t):
         if s=="l":
-            return self.press(s, L(-.166, -.065, .016))
+            return self.press(s, L(-.192, -.084, .016))
         p, end = L(.184, -.105, .078), 0
         for a, b, x, y, x1 in self.lines:
             start = L(x, y, .016)
@@ -976,7 +977,7 @@ def cargo_net(sh):
 class Net(Town):
     actor, options = "fisherman", BARE
     eye, look = L(.071, -.242, .443), L(0, -.021, .051)
-    eye_portrait = L(.176,-.271,1.139)
+    eye_portrait = L(.087,-.271,.902)
     weaving = False
 
     def build(self):
@@ -994,6 +995,13 @@ class Net(Town):
                 b = L(-.026+i*.037, .014, .053)
                 self.string("repair%d"%i, lambda t, a=a:a, lambda t,i=i,a=a,b=b:
                             a.lerp(b, ease(t, .21+i*.84, .71+i*.84)), .0017, self.hemp)
+        if not self.weaving:
+            cork=material("Painted cork",(.76,.165,.052,1),.85)
+            float_parts=[lathe("Float",[(.006,-.036),(.015,-.029),(.018,-.015),(.018,.016),(.013,.029),(.005,.034)],18,cork)]
+            for h in [-.013,.003]:
+                float_parts.append(put(disk(.0186,.007,self.M["canvas"],18),V(0,0,h)))
+            float_parts.append(put(disk(.004,.085,self.M["wood"],10),V(0,0,-.043)))
+            self.add(combine(float_parts,"Cork float"),lambda t:anchor(self.end(t)-V(.024,0,.002),rot(FWD,71)))
         self.string("line", lambda t:L(-.057,-.021,.053), self.end, .0017, self.hemp)
 
     def shuttle(self, t):

@@ -1,4 +1,4 @@
-import {box,group,ring,cyl,cord,brass,cream,wood,iron,label} from './story_objects.js';
+import {V,box,group,ring,cyl,cord,brass,cream,wood,iron,label} from './story_objects.js';
 import {joinery} from './street_surfaces.js';
 import {finishProps} from './scene_finishes.js';
 import {focusEyes} from './film.js';
@@ -9,14 +9,15 @@ export function reverseWall(world,player,police){
   room.position.copy(player.position);room.rotation.y=player.heading;
   room.translateZ(1.02);
   if(!police)return workshopWall(world,room);
-  box(room,0x414639,9,4,.09,0,1.79,0);
+  const {plank}=joinery(world);
+  plank(room,'paint',0x909681,9,4,.09,0,1.79,0,.01,.37);
   box(room,wood,9,1.18,.07,0,.59,-.068);
   for(let i=-16;i<=16;i++)box(room,0x412c22,.023,1.14,.022,.286*i,.59,-.108);
   for(const y of [.12,1.16,2.52])box(room,wood,9,.067,.16,0,y,-.089);
   for(const x of [-2.4,-1.23,.1,1.5,2.54])box(room,wood,.075,2.9,.082,x,1.48,-.076);
   const door=group(room,.776,0,-.12);
-  box(door,0x493326,1.03,2.24,.056,0,1.12,0);
-  for(const y of [.62,1.66])box(door,0x5c4232,.81,.82,.055,0,y,-.031);
+  plank(door,'oak',0x926646,1.03,2.24,.056,0,1.12,0);
+  for(const y of [.62,1.66])plank(door,'oak',0x745939,.81,.82,.055,0,y,-.031);
   cyl(door,brass,.039,.096,-.389,1.06,-.071).rotation.x=Math.PI/2;
   label(room,'BIRMINGHAM   •   POLICE',.93,.15,'#2d352e','#ebd9b1',-.56,1.82,-.124).rotation.set(0,Math.PI,0);
   for(const x of [-1.92,-1.67,-1.42]){
@@ -51,7 +52,7 @@ function workshopWall(world,room){
 export function backdrop(d,sign){
   const root=d.stall=group(d.world.scene);
   root.position.copy(d.actor.ch.object.position);root.rotation.y=d.actor.ch.heading;
-  box(root,0x414639,9,5,.12,0,1.96,.89);
+  joinery(d.world).plank(root,'paint',0x9ca489,9,5,.12,0,1.96,.89,.006,.37);
   for(const x of [-1.25,1.25])box(root,wood,.087,3.8,.12,x,1.78,.76);
   for(const y of [.34,1.09,2.4])box(root,wood,5,.067,.096,0,y,.76);
   label(root,sign,.78,.156,'#222822','#e7d5a5',.7,1.93,.77).rotation.set(0,Math.PI,0);
@@ -79,7 +80,9 @@ export function stationProps(d){
     if(!d.stall){
       const door=d.stall=group(d.world.scene);
       for(const x of [-.42,.42])box(door,wood,.041,2.4,.046,x,1.22,0);
-      box(door,0x523c2f,.81,2.38,.054,0,1.2,0);
+      const {plank}=joinery(d.world);
+      plank(door,'paint',0x93654a,.81,2.38,.054,0,1.2,0);
+      for(const y of [.62,1.66])plank(door,'oak',0x835336,.64,.91,.023,0,y,.038);
       label(door,'27',.16,.093,'#704e28','#f8dea0',-.24,1.62,.029).rotation.x=0;
       cyl(door,brass,.037,.13,.29,1.02,0).rotation.x=Math.PI/2;
       finishProps(d.world,door,brass,iron,wood);
@@ -92,7 +95,9 @@ export function stationProps(d){
   }
   if(mark==='door'&&!d.stall){
     const room=backdrop(d,'VALE    /    TRANSPORT');
-    box(room,0x382a1e,1.08,2.28,.074,0,1.14,.68);
+    const {plank}=joinery(d.world);
+    plank(room,'oak',0x705238,1.08,2.28,.074,0,1.14,.68);
+    for(const y of [.612,1.658])plank(room,'oak',0x96623e,.67,.91,.024,0,y,.63);
     for(const x of [-.46,.46])box(room,wood,.04,2.19,.086,x,1.14,.62);
     cyl(room,brass,.036,.122,.37,1.03,.59).rotation.x=Math.PI/2;
     finishProps(d.world,room,brass,iron,wood);
@@ -101,6 +106,9 @@ export function stationProps(d){
   if(!d.prop){
     const root=d.prop=group(d.world.scene);
     if(mark==='watch'){
+      d.cuff=group(root);
+      cyl(d.cuff,0x615749,.049,.087);
+      cyl(d.cuff,0x8e8473,.043,.012,0,-.046,0);
       cyl(root,brass,.049,.016);cyl(root,cream,.044,.004,0,.009,0);
       ring(root,brass,.047,.004,0,.011,0);
       cyl(root,brass,.006,.014,0,0,-.053).rotation.x=Math.PI/2;
@@ -123,6 +131,7 @@ export function stationProps(d){
         cyl(root,iron,.046,.023,.05,y,0).rotation.z=Math.PI/2;
       }
       cord(root,iron,.004,[[0,-.107,0],[.01,-.33,0],[.086,-.56,.04],[.31,-.85,.03]]);
+      finishProps(d.world,room,brass,iron,wood);
     }
   }
   const p=d.prop,h=ch.heading;
@@ -140,6 +149,17 @@ export function stationProps(d){
   if(mark==='call'){
     d.pole.y-=.28;
     ik.solve('l',false,p.localToWorld(d.point.set(-.022,-.042,0)),d.pole);
-  }else ik.gripFixture('l',p,d.point.set(-.043,-.021,0),d.pole);
+  }else{
+    d.pole.copy(ch.object.localToWorld(V(-.409,.85,-.094)));
+    const q=p.getWorldQuaternion(p.quaternion.clone());
+    ik.gripBar('l',p.localToWorld(d.point.set(-.035,-.01,.018)),
+      V(.57,.74,.05).applyQuaternion(q),V(.11,0,.94).applyQuaternion(q),d.pole);
+    const wrist=p.worldToLocal(ik.bones.hand_l.getWorldPosition(d.point));
+    const axis=p.worldToLocal(ik.bones.lowerarm_l.getWorldPosition(d.axis)).sub(wrist).normalize();
+    const knuckle=p.worldToLocal(ik.bones.middle_01_l.getWorldPosition(d.pole));
+    axis.lerp(knuckle.sub(wrist).normalize().negate(),.53).normalize();
+    d.cuff.position.copy(wrist).addScaledVector(axis,.016);
+    d.cuff.quaternion.setFromUnitVectors(V(0,1,0),axis);
+  }
   return true;
 }

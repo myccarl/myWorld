@@ -80,7 +80,10 @@ class Hearing extends LockStage{
     const h=head(a),aim=h.clone().add(V(0,-.105-.12*wide,0));
     const dist=1.49+.58*wide-.106*ease(this.t,0,4);
     const camera=at(a.root,side,0,-dist);camera.y=h.y+.056;
-    this.shot(aim,camera.sub(aim),(1.09+.67*wide)*(this.phone?1.52:1),.062);
+    // The clerk and Elsie stand on the line to the player. Keep the
+    // reverse in the gap between them and the player, at the same framing.
+    const inset=a===this.people.player ? .56 : 1;
+    this.shot(aim,camera.sub(aim).multiplyScalar(inset),(1.09+.67*wide)*(this.phone?1.52:1),.062);
   }
   insert(p,w=1.28,side=0){
     const eye=this.phone?V(side*.58,1.78,1.02):V(side,1.09,1.37);
@@ -96,7 +99,7 @@ class Hearing extends LockStage{
     const end=key==='n4'||key==='n5',landing=key.startsWith('v_')||key==='reckon'&&(i||u>4.36);
     // 有开关特写时，切到窗外再让观众看到红灯转白。旧舞台沿用原时间。
     const switchEnd=this.inserts?.span('signal')?.[1];
-    const change=switchEnd?ease(u,switchEnd+.04,switchEnd+.53):ease(u,.47,.88);
+    const change=ease(u,(switchEnd??.89)+.42,(switchEnd??.89)+.68);
     const signal=key==='top'||key==='n1'?0:key==='n2'&&i===0?change:1;
     this.signal.emissive.setHex(0xff2906).lerp(new T.Color(0xfff7dc),signal);
     this.lights.forEach((m,j)=>m.emissiveIntensity=key==='n3'&&!i?1.13*ease(u,.2+j*.26,.51+j*.26):
@@ -141,11 +144,12 @@ class Hearing extends LockStage{
     }
     const miller=this.pose('fisherman',floor(.572,-.661),2.76,'nod_yes',t,.29,-.09+.136*read,.024,-.53*read);
     this.rest(miller,'cap');
-    this.workCap.visible=true;this.workCap.position.copy(at(miller.root,0,1.128,-.283));this.workCap.rotation.x=-1.33;
+    this.workCap.visible=true;this.workCap.position.copy(at(miller.root,0,1.128,-.283));this.workCap.rotation.x=-.31;
     const woman=this.pose('brown',floor(1.5,-.61),2.69,'look_nervous',t,.43,-.038,0,.67*read);
     this.rest(woman,'fold');
     const old=this.pose('granny',floor(-.571,-.76),-3.08,'idle_breathing',t,.62,-.068,0,-.48*read);
     this.rest(old,'pockets');
+    if(key==='n4'&&i===4)old.root.visible=false;
     const look=entrance&&u<2.43?V(5.39,1.56,-.25):read>.1?head(miller):head(this.people[roles[this.who]]||player);
     for(const a of [player,hero,elsie,clerk,lawyer,inspector,miller,woman,old,victor]){
       if(!a)continue;
@@ -182,11 +186,14 @@ class Hearing extends LockStage{
     this.box.visible=this.switch.visible=!isOpen;
     this.switch.rotation.z=key==='n2'&&i===0?.67-ease(u,0,.68)*1.31:key==='n1'?.67:-.64;
     this.papers.forEach((p,j)=>p.visible=j<2||j===4||j===2&&!isOpen&&key!=='n2'||j===3&&getFlag('brum_pressed')||j===5&&key==='mirror_receipt'||j===6&&key==='v_sign');
+    const signing=key==='pay_record'&&i===4;
+    this.readingLamp.visible=!signing;
     const receipt=this.papers[5];receipt.position.set(.956,deskY+.01,1.893);
     const letter=this.papers[3];letter.position.set(.434,deskY+.011,1.57);letter.rotation.set(0,.15,0);
     for(let j=0;j<27;j++){
       const bag=this.packets[j],n=26-j;
-      bag.position.set(-1.012+.318*(n%5),deskY+.049+Math.floor(n/10)*.077,1.936+(n%10>=5?.192:0));
+      bag.visible=!signing;
+      bag.position.set(-1.012+.318*(n%5),deskY+.01+Math.floor(n/10)*.019,1.936+(n%10>=5?.192:0));
       bag.rotation.set(0,.16*Math.sin(n*5),0);
     }
   }
@@ -204,7 +211,7 @@ class Hearing extends LockStage{
     if(key==='top'||!i){
       const drop=key==='top'?0:ease(u,.36,1.63);
       const packet=this.packets[0];
-      packet.position.set(-.94,.884,1.401);packet.position.lerp(V(-1.008,1.268,1.24),1-drop);
+      packet.position.set(-.94,.846,1.401);packet.position.lerp(V(-1.008,1.268,1.24),1-drop);
       elsie.ik.brace('l',packet.position.clone().add(V(-.017,.052,.004)),V(.29,0,.91),V(0,1,0),V(-.645,1.117,.992));
       elsie.ik.brace('r',V(-1.49,.974,1.32),V(-.092,0,.974),V(0,1,0),V(-1.724,1.051,.713));
       if(this.who==='埃尔西'||key==='top'&&u>2.61)this.frame(elsie,-.426,.39);
@@ -223,7 +230,7 @@ class Hearing extends LockStage{
     if(!i){
       this.sound(.64,'click');this.sound(1.74,'beep');
       if(u<.89)this.insert(this.box.position,.91,.54);
-      else this.shot(V(-2.18,1.812,5.912),V(-.668,.071,-1.181),this.phone?2.65:1.799,.029);
+      else this.shot(V(-2.02,1.84,5.964),V(-.273,.069,-1.096),this.phone?1.86:1.18,.029);
     }else if(i===1)this.shot(this.receiver.position,V(.41,.72,-.385),this.phone?1.02:.713,.017);
     else{
       const arm=i===3?'l':'r',phone=this.receiver;
@@ -396,9 +403,11 @@ class Hearing extends LockStage{
         this.papers[5].visible=true;
         this.papers[5].position.set(.676,.869,1.456);
         const signer=this.pose('carver',floor(.728,.81),PI,'reach_out',t,.57,-.218);
-        this.reach(signer,'r',V(.598,.938,1.327));
-        this.pen.position.copy(hand(signer,'r')).add(V(.038,.037,.018));
-        this.insert(this.papers[5].position,1.43,.177);
+        const stroke=ease(u,.24,2.38);
+        this.pen.rotation.set(-.35,.04,.32);
+        this.pen.position.set(.602+.134*stroke,.963,1.425+.012*Math.sin(32*stroke));
+        this.write(signer);
+        this.shot(this.papers[5].position,V(-.179,.823,.562),this.phone?.942:.593,.014);
       }
     }else if(key==='seat_record'&&i===1){
       this.pan.visible=true;this.pan.position.set(.38,.869,1.473);
@@ -421,24 +430,30 @@ class Hearing extends LockStage{
     const step=ease(u,2.28,4.36),rise=ease(u,.095,1.243);
     const dest=floor(5.38,.01);
     const p=mix(floor(2.648,1.893),dest,step);
-    p.x-=.234*Math.sin(rise*PI);
+    p.x+=.052*(1-step);
     const actor=this.people.victor;
     const d=actor.ch.clipLength('chair_rise');
     const v=this.pose('victor',p,PI/2-2.643*ease(u,1.966,2.832),step?'walk':'chair_rise',
       step?t:rise*(d-.011),1,-.014);
     if(!step){
-      v.root.position.y+=.552+.417*rise-v.ik.bones.pelvis.getWorldPosition(V()).y;
+      // Compensate for the travel in chair_rise in all three axes,
+      // keeping the knees on the near side of the solid desktop.
+      const hips=p.clone().add(V(0,.552+.417*rise,0));
+      v.root.position.add(hips.clone().sub(v.ik.bones.pelvis.getWorldPosition(V())));
+      v.root.updateWorldMatrix(true,true);
       for(const side of both){
         const k=side==='r'?1:-1;
         const button=1-ease(u,1.46,2.147);
-        this.reach(v,side,at(v.root,k*(.029+.149*button),1.173+k*.042,-.216));
+        const coat=hips.clone().add(V(k*(.029+.149*button),.253+k*.042,-.198)
+          .applyQuaternion(v.root.quaternion));
+        this.reach(v,side,coat);
       }
     }
     this.chair.position.x+=rise*.432;
     this.sound(.165,'beep');
     this.face(v,head(this.people.player));
     if(u<1.273)this.frame(v,.643,.683);
-    else if(u<2.52)this.shot(at(v.root,0,1.184,-.216),V(-1.195,.148,.696),this.phone?1.629:1.132,.024);
+    else if(u<2.52)this.shot(v.ik.bones.spine_02.getWorldPosition(V()),V(-1.195,.148,.696),this.phone?1.629:1.132,.024);
     else this.shot(head(v).add(V(0,-.39,0)),V(-1.23,.11,2.519),this.phone?3.65:2.569,.061);
   }
   stairs(key,i,t,u){
@@ -546,8 +561,10 @@ class Hearing extends LockStage{
         V(1,0,0).applyQuaternion(c.quaternion),V(0,-.81,-.65).applyQuaternion(c.quaternion),1,.03);
       this.shot(c.position.clone().add(V(.175,1.016,0)),V(-.517,.219,2.182),this.phone?3.48:2.33,.038);
     }else if(key==='n4'&&i===4){
-      const x=-2.75+5.5*ease(u,0,4.8);
-      this.shot(V(x,1.39,-2.163),V(.145,.077,1.631),this.phone?2.566:2.267,.064);
+      // Three rows remain after the public have filed out. Sweep across
+      // all nine columns from the clear side of the hearing table.
+      const k=ease(u,.046,4.75),x=(k-.5)*(this.phone?6.59:3.72);
+      this.shot(V(x,1.265,-2.39),V(-x*.71,1.042,3.519),this.phone?6.34:3.856,.015);
     }else if(key==='n5'&&i===4){
       const f=ease(u,.73,3.65),c=this.spare;
       c.position.set(-1.47,.199*(1-f),.223);c.rotation.set(0,PI,-1.39*(1-f),'YXZ');

@@ -56,9 +56,11 @@ function handset(s){
   batch(phone);batch(receiver);
 }
 export function cap(s){
-  const h=group(s.scene),wool=s.mat('cloth',0x6c5342,.44);
-  s.solid(h,new T.SphereGeometry(.126,18,11),wool).scale.set(1,.72,1.23);
-  s.post(h,wool,.122,.023,0,-.046,-.063).scale.z=.91;
+  const h=group(s.scene),wool=s.mat('cloth',0xd3b78c,.88),trim=s.mat('oak',0x826e4a,.62);
+  s.solid(h,new T.SphereGeometry(.125,22,10,0,2*PI,0,1.79),wool).scale.set(1,.54,1.21);
+  s.post(h,trim,.114,.033,0,-.027,0).scale.z=1.18;
+  s.solid(h,new T.SphereGeometry(.115,20,6),wool,0,-.036,-.104).scale.set(1,.062,.77);
+  s.post(h,trim,.013,.008,0,.068,0);
   return batch(h);
 }
 function casework(s){
@@ -96,17 +98,14 @@ function casework(s){
   s.block(ledger,s.mat('',0x51372b),.295,.009,.36,0,.032,.004);
   label(ledger,'FREIGHT',.19,.072,'#b59450','#3c2c15',0,.038,-.04);
   batch(ledger);
-  const twine=s.mat('',0xc6995e),canvas=s.mat('cloth',0xffc695,.74);
+  const kraft=s.mat('wood',0xe8b776,.89),fold=s.mat('wood',0xb69062,.92);
   s.packets=Array.from({length:27},(_,i)=>{
     const bag=group(s.scene);
-    const body=s.solid(bag,new T.SphereGeometry(1,14,11),canvas);
-    body.scale.set(.127,.037,.079);
-    s.post(bag,canvas,.047,.08,.123,0,0).rotation.z=PI/2;
-    s.post(bag,i?twine:s.mat('',0x161718),.048,i?.014:.026,.103,0,0).rotation.z=PI/2;
-    if(!i){
-      cord(bag,0x181818,.006,[[.1,.034,.01],[.15,.065,.068],[.104,.028,.066],[.092,.005,.16]]);
-      cord(bag,0x151516,.006,[[.104,.039,.01],[.106,.018,.092],[.172,.026,.149]]);
-    }
+    s.block(bag,kraft,.246,.017,.142);
+    s.block(bag,fold,.241,.0016,.035,0,.009,.054);
+    for(const d of [-1,1])s.block(bag,fold,.005,.019,.136,d*.119,0,0);
+    label(bag,'WAGES   /   '+String(27-i).padStart(2,'0'),.137,.052,'#bd935b','#47311c',0,.0095,-.008);
+    if(!i)cord(bag,0x211c13,.003,[[-.085,.012,-.072],[-.086,.014,.063],[-.089,.008,.077],[-.042,.002,.122]]);
     return batch(bag);
   });
   s.pen=group(s.scene);
@@ -116,7 +115,7 @@ function casework(s){
   s.post(s.bell,iron,.098,.029,0,.016,0);
   s.solid(s.bell,new T.SphereGeometry(.086,18,12,0,2*PI,0,PI/2),iron,0,.024,0);
   s.post(s.bell,iron,.022,.036,0,.114,0);
-  const lamp=group(s.scene,1.04,deskY,2.324);
+  const lamp=s.readingLamp=group(s.scene,1.04,deskY,2.324);
   s.post(lamp,iron,.12,.032);s.post(lamp,iron,.015,.46,0,.229,0);
   const shade=s.solid(lamp,new T.CylinderGeometry(.075,.213,.17,32),s.mat('',0x23533c,.22),0,.49,0);
   shade.material.side=T.DoubleSide;
@@ -241,9 +240,15 @@ function windows(s,room){
     }
     const b=group(room,x*1.62,0,11.3+Math.sin(x)*1.97);
     const mat=new T.MeshStandardMaterial({color:0x3b4142,emissive:0xffbc65,emissiveIntensity:0});windows.push(mat);
-    s.block(b,brick,4.6,6,4,0,-.67,0);
+    const masonry=s.mat('brick',0xddcec2,.96,2,3);
+    masonry.emissiveMap=masonry.map;masonry.emissive.setHex(0x736359);
+    s.block(b,masonry,4.6,6,4,0,-.67,0);
+    for(const y of [.42,1.684,2.24])s.block(b,frame,4.67,.092,.271,0,y,-2.066);
     for(let j=-2;j<=2;j++){
+      s.block(b,frame,.667,1.113,.104,j*.82,1.06,-2.013);
       s.block(b,mat,.52,.914,.062,j*.82,1.06,-2.072);
+      s.block(b,frame,.575,.037,.06,j*.82,1.13,-2.119);
+      s.block(b,iron,.738,.084,.257,j*.82,.564,-2.071);
       s.block(b,frame,.036,.93,.06,j*.82,1.06,-2.119);
     }
     for(const d of [-1,1])s.block(b,frame,4.91,.29,2.69,0,2.83,d).rotation.x=.502*d;
@@ -255,10 +260,19 @@ function windows(s,room){
   for(let j=0;j<5;j++){
     const x=-4.3+j*2.28;
     s.post(room,iron,.067,4.63,x,-.49,6.13);
-    s.post(room,lamp,.136,.342,x,1.826,6.13);
-    s.post(room,iron,.198,.073,x,1.648,6.13);
-    for(const d of [-1,1])s.post(room,iron,.014,.39,x+.096*d,1.843,6.019);
-    s.post(room,iron,.227,.102,x,2.02,6.13);
+    const hood=s.mat('iron',0xc3b28e,.46),black=s.mat('paint',0x444843,.71);
+    s.post(room,hood,.184,.076,x,1.593,6.13);
+    s.post(room,black,.192,.421,x,1.84,6.13);
+    s.solid(room,new T.CylinderGeometry(.062,.226,.139,20),hood,x,2.107,6.13);
+    s.post(room,black,.079,.07,x,2.194,6.13);
+    for(const [r,len,z,material] of [[.181,.123,6,hood],[.153,.047,5.921,black],[.137,.042,5.892,lamp]])
+      s.post(room,material,r,len,x,1.839,z).rotation.x=PI/2;
+    for(let i=0;i<8;i++){
+      const a=i*PI/4;
+      s.post(room,hood,.009,.016,x+.166*Math.sin(a),1.839+.166*Math.cos(a),5.933).rotation.x=PI/2;
+    }
+    s.solid(room,new T.CylinderGeometry(.174,.185,.217,24,1,true,-PI/2,PI),black,x,1.839,5.834).rotation.x=-PI/2;
+    for(const y of [1.73,1.84,1.95])s.block(room,hood,.245,.008,.01,x,y,5.853);
   }
 }
 export function hall(s){

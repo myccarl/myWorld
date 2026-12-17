@@ -2,6 +2,7 @@
 from math import sin, cos, pi
 from hands_lib import UP, arc, bump, ease, material, mesh_obj, pose_m, rot
 from hand_shots.common import FWD, RIGHT, L, V, box, lathe
+from hand_shots.coat import Coat
 from hand_shots.s02 import Town, put, combine, anchor, disk, opposite
 from hand_shots.s03 import print_on, DESK, SET
 from hand_shots.s07 import Script, textline
@@ -535,88 +536,13 @@ class Escapement(Town):
 
 SHOTS.update(napkin=Napkin,releaseParcel=ReleaseParcel,escapement=Escapement)
 
-class PocketWeight(Town):
-    """袋口贴合外套。中间受力下坠，袋角留在侧缝。"""
-    body=True
+class PocketWeight(Coat):
     nodes=["n1"]
     seconds=4.46
-    step=.078
-    eye,look=V(.57,.489,1.169),V(.111,.129,1.012)
-    eye_portrait=V(.683,.632,1.222)
-    side=V(.893,-.022,1.021),look
-    options=dict(keepPose=True)
-    inside=False
-
-    def depth(self,t):
-        if self.inside:return .024+.013*ease(t,.272,1.06)
-        return .027*ease(t,.192,1.417)-.005*ease(t,2.1,3.8)
-
-    def shell(self,u,v):
-        # 横向包住腰线，底部随重量鼓起，袋口与里衬有不同的弧度。
-        a=(36+u*(38 if self.female else 32))*pi/180
-        k=max(0,1-u**4)
-        r=self.radius+(.008 if self.female else .013)*v
-        puff=(.041+.029*sin(pi*v)-.006*v) if self.inside else (.015+.021*v)
-        pleat=.003*sin(u*11-6*v)*(.3+v)+.006*sin(6*u+4*v)*v+.01*max(0,1-abs(u+.46-.42*v)*2.5)
-        r+=k*(puff*(1-v**10)+pleat)-.019*abs(u)**9-.011*v**9
-        return V(r*sin(a),r*cos(a),-.153*v-.012*k-.018*k*v-.011*u)
-
-    def build(self):
-        # 从两份衣装网格在大腿根上方的横截面分别量得，避免按身高等比缩放。
-        self.female="Female" in self.a.arm.name
-        hip=self.a.bone_world(0,"thigh_r")
-        self.radius=.139 if self.female else .17
-        self.top=hip.z+(.198 if self.female else .202)
-        fabric=(.19,.12,.083,1) if self.female else (.025,.025,.031,1)
-        cloth=material("Tailored wool",fabric,.95)
-        shadow=material("Pocket lining",(.012,.008,.006,1),.93)
-        def shade(z):
-            return material("Seam",tuple(c*z for c in fabric[:3])+(1,),.89)
-        piping,thread=shade(.45),shade(2.11)
-        def cut(name,fn,n,m,mat):
-            verts,faces,uv=[],[],[]
-            for j in range(m+1):
-                for i in range(n+1):
-                    verts.append(fn(i*2/n-1,j/m))
-                    uv.append((i/n,j/m))
-                    if i*j:
-                        k=len(verts)-1
-                        faces.append((k-n-2,k-n-1,k,k-1))
-            obj=mesh_obj(name,verts,faces,mat,uv)
-            for poly in obj.data.polygons:poly.use_smooth=True
-            return obj
-        def drop(t):
-            return anchor(V(0,0,self.top-self.depth(t)))
-        g=self.group("Pocket",drop)
-        self.part(cut("Gusset",self.shell,26,16,cloth),V(0,0),root=g)
-        def recess(u,v):
-            p=self.shell(u,0)
-            return p*(1-.39*v)-UP*(v*.013)
-        self.part(cut("Mouth",recess,24,2,shadow),V(0,0),root=g)
-        def seam(u,v):
-            return self.shell(u,v)+V(.618,.786)*.002
-        for a,b,mat in [(0,.019,piping),(.02,.031,thread),(.032,.105,cloth),(.106,.121,piping),(.925,.943,piping),(.91,.92,thread)]:
-            obj=cut("Welt",lambda u,v:seam(u,a+(b-a)*v),24,2,mat)
-            self.part(obj,V(.001*a,.001*a),root=g)
-        for side in (-1,1):
-            self.part(cut("Binding",lambda u,v:seam(side*.875+u*.013,v),1,12,piping),V(0,0),root=g)
-
-    def hand(self,s,t):
-        if s=="l":return None,0
-        n=V(.612,.791)
-        if self.inside:
-            point=n*(self.radius+.041)+UP*(self.top-self.depth(t)-.022-.02*ease(t,.14,1.05))
-            return self.at(s,point,V(-.21,.17,-1),-n),1
-        touch=ease(t,.014,.816)
-        point=self.shell(.181,.157)+V(0,0,self.top-self.depth(t))+.04*n
-        point=arc(point+V(.066,.041,-.052),point,touch,.065)
-        return self.at(s,point,V(-.251,.31,-1),-n),1
-
-    def grips(self,t):
-        return [("r","grip",.51+.45*ease(t,.14,.903))] if self.inside else [("r","flat",.902)]
 
 
 class InsidePocket(PocketWeight):
+    options=dict(keepPose=True,coatLoad="inside")
     nodes=["draw"]
     inside=True
     seconds=2.74

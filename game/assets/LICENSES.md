@@ -457,3 +457,13 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 | `yard_hit_head`、`yard_hit_body` | Head Hit (Receiving A Medium Hit To The Head From A Straight Punch)、Stomach Hit |
 | `yard_knockdown`、`yard_get_up` | Stunned (Male Knocked Down From A Punch)、Getting Up (Getting Up From Back) |
 | `yard_taunt` | Taunt (Boxing Taunt) |
+
+## 镜头对台词与道具
+
+| 文件 | 用途和来源 | 许可 |
+|---|---|---|
+| `anim/hands/s02_{notice,net}.glb`、`s04_{blue,meterDip,steady}.glb`、`s09_signHall.glb` | `tools/blender/hand_shots/` 中的同章脚本自建浮子、蓝联、告示、计量表、招牌和动作，复用前述 Rocketbox 人物骨架及底姿 | 自建部分归项目，人物沿用前述许可 |
+| `anim/hands/s05_{pocketWeight,insidePocket}.glb`、`s08_pocket.glb`、对应 `female/` 文件 | `coat.py` 以两套 Rocketbox 衣服的实测截面自建袋口和里衬，`coat_fit.js` 在出镜时拉动原外套 | 自建部分归项目，人物沿用前述许可 |
+| `anim/hands/s06_{shoulder,slow,carryLeft,switchLoad,switchWrapped,liftLoad,liftWrapped,takeLoad}.glb` 和 `female/s06_takeLoad.glb` | `s06.py` 自建蓄电池和肩扛动作，第 5 章岔口复用同一箱体 | 自建部分归项目，人物沿用前述许可 |
+| `anim/hands/s07_{packets,turnBags,receipt}.glb` 和 `female/s07_receipt.glb`、`female/s02_notice.glb` | 自建牛皮纸袋、折边、印刷面、桌上用纸和演出，沿用前述 Rocketbox 骨架及底姿 | 自建部分归项目，人物沿用前述许可 |
+| `js/world/` 现场道具及手部道具的表面 | 自建鸭舌帽与圆顶礼帽、棉绳椅、抽屉柜、皮包与搭带（`satchel.js`）、收货簿、台钳、怀表袖口、秤杆、闸灯、修理间双面门、伤臂吊带、泄水渠边墙、码头和警钟表面，复用本表已列的 Poly Haven 木板、橡木、漆木、砖、锈铁和牛仔布扫描，经 `town.glb` 读取。纱布经纬、工资袋印记和出勤表为程序绘制 | 扫描为 CC0，自建部分归项目 |

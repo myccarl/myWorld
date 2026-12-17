@@ -41,7 +41,7 @@ function poseExtras(s,id,kind,seated){
     s.reach(actor,arm,p);
   }
   if(kind==='hat'){
-    const h=cap(s);root.add(h);h.position.set(0,1.032,-.314);h.rotation.x=-1.18;
+    const h=cap(s);root.add(h);h.position.set(0,1.032,-.314);h.rotation.set(-.37,.44,-.15);
   }
   root.updateWorldMatrix(true,true);
   return actor;
@@ -85,6 +85,7 @@ function troupe(s,people,spec,k,root){
       const color=new T.Color();
       if(head)color.setScalar(.74+.36*p.random);
       else if(hat)color.set(p.hat).multiplyScalar(1.49);
+      else if(!o.isSkinnedMesh)color.setScalar(2.8);
       else color.set(p.coat).multiplyScalar(1.46);
       mesh.setColorAt(j,color);
     }
@@ -117,7 +118,7 @@ function troupe(s,people,spec,k,root){
 export function audience(s){
   const rand=seedRandom(707),low=s.low,stalls=group(s.scene),benches=group(s.scene);
   const specs=[['brown','fold',true],['fisherman','knees',true],['dan','knees',true],
-    ['lawson','cross'],['carver','pockets'],['granny','wall'],['fisherman','hat'],
+    ['lawson','cross'],['carver','pockets'],['dan','wall'],['fisherman','hat'],
     ['postman','pockets'],['peake','cross'],['dan','rest'],['brown','wall'],['slater','hat']];
   const palette=[0xc4b7b0,0xa3b9c9,0x848681,0xc3a294,0xe5cdb7,0x929ea4,0xe4e4d1,0x958981,0xd6c3a3,0x8e9b9b];
   const sets=specs.map(()=>[]),columns=low?7:9,rows=low?4:6;

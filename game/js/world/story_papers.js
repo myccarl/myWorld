@@ -59,7 +59,7 @@ function print(c,kind,progress,name){
     if(kind==='cargoTag'&&i===2)c.font='italic bold 40px Georgia';
     // 缺勤条第二行要留在左手按着的纸边以内，宽度和特写里手指划过的那一段对齐
     if(kind==='absence'&&i===2)c.font='bold 24px monospace';
-    c.fillText(rows[i],256,y,444);c.restore();
+    c.fillText(rows[i],256,kind==='notice'?y-8:y,kind==='notice'?338:444);c.restore();
   }
   c.strokeStyle='#98372e';c.lineWidth=5;
   if(kind==='hours')for(let i=0;i<3;i++){

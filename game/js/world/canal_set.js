@@ -94,6 +94,15 @@ export function dock(s){
     post(bridge,iron,.043,6.32,3.6*d,1.35,3.03).rotation.z=PI/2;
   }
   for(let j=0;j<4;j++)post(bridge,m('',0xcfba89),.046,.014,-.52-.065*j,1.35,3.03).rotation.z=PI/2;
+  // The bywash is a narrow run of moving water beside the towpath.
+  // Leave the main navigation channel unobstructed during the rescue.
+  const sluice=s.sluice=group(s.scene);
+  for(let i=-6;i<7;i++){
+    box(sluice,brick,1.996,.78,.42,2*i,-.063,1.377);
+    box(sluice,stone,1.99,.105,.544,2*i,.361,1.377);
+    if(i%3===0)post(sluice,iron,.074,.524,2*i,.514,1.377);
+  }
+  batch(sluice);
   batch(wall);batch(bridge);batch(root);batch(path);
 }
 

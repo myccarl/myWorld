@@ -5,6 +5,7 @@ import bpy
 from mathutils import Quaternion
 
 from hands_lib import UP, arc, bump, ease, join, material, mesh_obj, pose_m, rot
+from hand_shots.coat import Coat
 from hand_shots.common import FWD, RIGHT, L, Shot, V, box, lathe, parent, sheet, tremor
 
 SCENE = "s08_night"
@@ -137,29 +138,10 @@ class Repair(Desk):
         return [("l", "flat", 1), ("r", "point", 1)]
 
 
-class Pocket(Shot):
-    """醒来时手已插在袋中。手腕摸到袋底，松开，空手抽出。"""
-    body, seconds = True, 2.4
-    options = dict(keepPose=True, deskFill=[.69, 1.58, -.71])
-    side = (V(.93, .12, 1.03), V(.12, .09, 1.0))
-
-    def build(self):
-        self.seam = self.a.bone_world(0, "thigh_r") + V(.034, .110, .132)
-        self.eye, self.look = self.seam + V(.335, .395, .121), self.seam + V(.02, 0, -.012)
-        self.eye_portrait = self.seam + V(.54, .62, .173)
-
-    def hand(self, s, t):
-        if s == "l":
-            return None, 0
-        pull = ease(t, .86, 1.62)
-        relax = ease(t, 1.55, 2.35)
-        p = self.seam + V(-.02 + .008 * math.sin(9*t), -.064, -.015 - .020*bump(t, .1, .52, .69, 1.05))
-        p = p.lerp(self.seam + V(.025, .058, .139), pull)
-        p = arc(p, self.seam + V(.129, .064, -.126), relax, .024)
-        return self.at(s, p, V(-.32, -.18 + pull*.6, -1), V(-1, -.61, .22)), 1
-
-    def grips(self, t):
-        return [("r", "relax", 1 - .9*bump(t, .82, 1.57, 1.82, 2.33))]
+class Pocket(Coat):
+    inside = empty = True
+    seconds = 2.4
+    options = dict(keepPose=True, coatLoad="empty", deskFill=[.69, 1.58, -.71])
 
 
 SHOTS.update(letter=Letter, map=Map, confession=Confession, errors=Errors, repair=Repair, pocket=Pocket)

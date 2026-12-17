@@ -1,3 +1,4 @@
+import {joinery} from './street_surfaces.js';
 import {sceneFinishes,patina} from './scene_finishes.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -205,7 +206,7 @@ export function makeWeighRoomSet(world){
   box(.12,.595,-3.09,.46,.042,.38,'#59422b',wood);
   for(const x of [-.04,.28])for(const z of [-3.21,-2.97])box(x,.296,z,.034,.59,.034,'#5c4535',wood);
 
-  // Low beam scale, tread plate and poise; only the dial pointer moves.
+  // Low beam scale, tread plate and poise; balance arm pivots on the column.
   box(1.55,.048,-1.45,1.36,.096,1.02,'#343b38',iron);
   box(1.55,.103,-1.45,1.29,.034,.95,'#726e5e',iron);
   for(let i=0;i<10;i++)box(.99+i*.124,.121,-1.45,.011,.002,.84,'#48483f',iron);
@@ -213,9 +214,11 @@ export function makeWeighRoomSet(world){
   box(2.64,.065,-2.08,.27,.13,.29,'#40433b',iron);
   box(2.64,.73,-2.08,.12,1.45,.16,'#49534c',iron);
   rod([1.44,.15,-1.91],[2.63,.62,-2.03],.029,'#6a6856');
-  box(2.35,1.18,-1.98,.93,.055,.065,'#b09963',iron);
-  for(let i=0;i<16;i++)box(1.93+i*.053,1.20,-1.939,.008,i%4?.020:.035,.008,'#554732');
-  box(2.26,1.17,-1.98,.15,.135,.12,'#514e42',iron);
+  const beam=new T.Group(),{plank}=joinery(world);
+  beam.name='Weigh-house balance arm';beam.position.set(2.64,1.18,-1.98);root.add(beam);
+  plank(beam,'bronze',0xcda767,.93,.055,.065,-.29,0,0,.005);
+  for(let i=0;i<16;i++)plank(beam,'iron',0x594634,.008,i%4?.020:.035,.008,-.71+i*.053,.012,.035,.002);
+  plank(beam,'iron',0x655d4d,.15,.135,.12,-.38,0,0,.012);
   put(new T.CylinderGeometry(.314,.32,.117,40),2.64,1.57,-2.00,'#7b755e',iron,Math.PI/2);
   print(new T.CircleGeometry(.29,48),2.64,1.57,-1.938,.004,.008,.496,.992);
   const needle=new T.Group();needle.name='Weigh-house dial pointer';needle.position.set(2.64,1.57,-1.927);
@@ -294,7 +297,7 @@ export function makeWeighRoomSet(world){
   const shadow=new T.Mesh(shade,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}));
   root.add(shadow);
   root.add(needle);
-  return {root,needle,crowd,ready:Promise.all([crowdReady,paperStock.ready]),dressCounterfoil:paperStock.assign,
+  return {root,needle,beam,crowd,ready:Promise.all([crowdReady,paperStock.ready]),dressCounterfoil:paperStock.assign,
     pose(cue,age,speech,dt){poseCrowd?.(cue,age,speech,dt);},dispose(){
     if(disposed)return;
     disposed=true;root.removeFromParent();

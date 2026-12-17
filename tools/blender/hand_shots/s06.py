@@ -215,7 +215,7 @@ class Binding(Hook):
 
 SHOTS.update(lantern=Lantern,hook=Hook,binding=Binding)
 
-# 箱体的原点设在提手中央。提手、手指和挂肩的宽带都从这个点出发。
+# 以提手中央定位整个箱子，底板在其下方 34 厘米。
 def cell(sh,root):
     m=sh.M
     oak=material("Oak",(.166,.068,.025,1),.43)
@@ -263,28 +263,21 @@ class Load(Town):
 
     def handle(self,t):
         x,lift,z=self.motion(t)
-        return anchor(V(.249*x,.322+.103*lift,z),rot(UP,-x*9)@rot(FWD,x*5+1.77*sin(5.1*t)))
+        left,right=self.pads[round(t*self.stage.fps)]
+        # Long side along the shoulder. Bottom rail bears on the measured
+        # coat, inboard corner clears the ear. Pass *in front* of the face.
+        shoulder=left.lerp(right,(x+1)*.5)
+        p=shoulder+V(.099*x,.046,.342+.003*sin(5*t))
+        p=p.lerp(V(.239*x,.399,z),lift)
+        return anchor(p,rot(UP,90*x)@rot(FWD,x*1.6))
 
     def measure_pose(self):
-        # 用两肩实际高度校准压在外套上的带子。换肩时先向前提离肩头，再过胸前。
+        # 按两侧肩峰校准箱底高度。换肩时先将箱体移到胸前。
         self.pads=[]
         for f,t in self.stage.times():
             row=self.a.evaluate(f,["upperarm_l","upperarm_r","clavicle_l","clavicle_r"])
             self.pads.append([row["upperarm_"+s].translation.lerp(row["clavicle_"+s].translation,.38)
                               +V(0,.012,.075) for s in ("l","r")])
-
-    def pad(self,t):
-        x,lift,z=self.motion(t)
-        l,r=self.pads[round(t*self.stage.fps)]
-        v=l.lerp(r,(x+1)*.5)
-        return v.lerp(V(.199*x,.257,z+.182),lift)+UP*(.077*sin(pi*lift))
-
-    def band(self,d,t,i):
-        p=self.pad(t)+V(.023*d,0)
-        a=self.handle(t)@V(.145*d,-.094,-.095)
-        points=[a,a.lerp(p,.37)+V(0,.004,.046),a.lerp(p,.716)+V(0,.02,.032),
-                p+V(0,.052,-.007),p+V(0,-.006,.002)]
-        return points[i]
 
     def wrapped(self,t):
         p=V(.07,.184,1.206+.012*sin(5*t))
@@ -292,21 +285,10 @@ class Load(Town):
 
     def build(self):
         cell(self,self.group("Handle",self.handle))
-        leather=material("Stained shoulder sling",(.207,.108,.046,1),.51)
-        trim=material("Bound leather",(.51,.298,.137,1),.52)
-        # 两股宽带在肩垫两边铆合，换肩时垫片也跟着提起。
-        pad=self.group("Shoulder pad",lambda t:anchor(self.pad(t)))
-        self.part(box("Yoke",.089,.079,.014,leather),V(0,.022,-.007),root=pad)
-        for d in (-1,1):
-            self.part(disk(.006,.006,self.M["brass"],10),V(.022*d,.047,.006),root=pad)
-        for d in (-1,1):
-            for i in range(4):
-                def piece(t,d=d,i=i):
-                    p=self.band(d,t,i)
-                    v=self.band(d,t,i+1)-p
-                    return pose_m(p,UP.rotation_difference(v.normalized()),(1,1,v.length+.006))
-                self.add(box("Sling",.038,.011,1,leather),piece)
-                self.add(box("Piping",.029,.012,1,trim),piece)
+        if self.injured:
+            # Thin felt between the oak and the injured man's coat.
+            self.part(box("Shoulder pad",.156,.136,.013,self.M["canvas"]),V(-.031,0,-.349),
+                      root=self.tracks["Handle"][0])
         if self.injured:dressing(self,self.wrapped,True)
 
     def support(self,s,t):
@@ -318,14 +300,17 @@ class Load(Town):
             return self.at(s,p+q@UP*.021,q@FWD,q@UP),1
         d=1 if s=="r" else -1
         weight=self.support(s,t)
-        p=self.handle(t)@V(.063*d,.012,-.014)
-        p=arc(V(.253*d,.127,.862),p,weight,.159)
-        f=V(-.084*d,.45,-1).lerp(V(-.22*d,1,-.35),weight)
-        n=V(-d,-.06,-.21).lerp(V(-.22*d,-.51,-1),weight)
-        return self.at(s,p,f,n,"pinch@grip"),1
+        x,lift,_=self.motion(t)
+        m=self.handle(t)
+        front=m.translation+V(.009*d,.203,-.233)
+        p=front.lerp(m@V(.063*d,.012,-.014),lift)
+        p=arc(V(.253*d,.127,.862),p,weight,.109)
+        f=V(-.084*d,.45,-1).lerp(V(-.2*d,.21,1).lerp(V(-.22*d,1,-.35),lift),weight)
+        n=V(-d,-.06,-.21).lerp(V(-.06*d,-1,.14).lerp(V(-.22*d,-.51,-1),lift),weight)
+        return self.at(s,p,f,n),1
 
     def grips(self,t):
-        return [(s,"grip",.25 if s=="r" and self.injured else .17+.83*self.support(s,t)) for s in ("l","r")]
+        return [(s,"grip",.25 if s=="r" and self.injured else .17+(.19+.64*self.motion(t)[1])*self.support(s,t)) for s in ("l","r")]
 
 
 class Left(Load):
@@ -375,7 +360,7 @@ class Lift(Load):
     nodes=["slope"]
     seconds=1.72
     variants=[dict(flag="brum_hero_hand",kind="liftWrapped")]
-    eye,look=V(.739,1.43,1.419),V(.143,.228,1.165)
+    eye,look=V(.991,1.93,1.571),V(.143,.164,1.34)
     eye_portrait=V(.922,2.56,1.359)
     start=.968
 
@@ -403,7 +388,7 @@ class Lift(Load):
 
 class LiftWrapped(Lift):
     injured=True
-    eye,look=V(-.737,1.464,1.474),V(-.092,.218,1.147)
+    eye,look=V(-.976,1.957,1.578),V(-.092,.185,1.321)
     eye_portrait=V(-.925,2.54,1.344)
 
 
@@ -412,7 +397,7 @@ class Take(Lift):
     nodes=["take"]
     seconds=2.92
     start=1.031
-    eye,look=V(-.529,1.416,1.443),V(.112,.223,1.206)
+    eye,look=V(-.836,1.972,1.512),V(.112,.143,1.327)
     eye_portrait=V(-.887,2.452,1.552)
 
     def support(self,s,t):
@@ -424,11 +409,11 @@ SHOTS.update(carryLeft=Left,switchLoad=Change,switchWrapped=ChangeWrapped,liftLo
              liftWrapped=LiftWrapped,takeLoad=Take)
 
 class March(Load):
-    """踏上坡前扶住肩带，步子渐慢。岔口与坡上共用同一个扛箱动作。"""
+    """踏上坡前扶住箱头，步子渐慢。"""
     nodes=["slope"]
     seconds=3.63
     step=.082
-    eye,look=V(-.641,1.475,1.437),V(-.111,.247,1.351)
+    eye,look=V(-.941,1.475,1.537),V(-.111,.121,1.461)
     eye_portrait=V(-.983,2.31,1.581)
 
     def motion(self,t):
@@ -439,5 +424,15 @@ class March(Load):
         beat=7*t-.683*t*t
         return self.look_down(11+6*ease(t,.31,3.47)+2*sin(beat),9,3*cos(beat))
 
-SHOTS["slow"]=March
-ALIASES={"slow":[dict(scene="s05_warning",kind="carry",nodes=["n7"])]}
+class Return(March):
+    nodes=["n7"]
+    eye,look=V(-1.07,1.173,1.714),V(-.132,.073,1.471)
+    eye_portrait=V(-1.672,1.764,1.773)
+
+    def motion(self,t):
+        return -1,0,1.325
+
+
+SHOTS.update(slow=March,shoulder=Return)
+ALIASES={"shoulder":[dict(scene="s05_warning",kind="carry",nodes=["n7"])],
+         "slow":[dict(scene=SCENE,kind="ahead",nodes=["follow"])]}

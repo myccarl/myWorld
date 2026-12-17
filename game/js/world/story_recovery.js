@@ -1,3 +1,4 @@
+import {joinery} from './street_surfaces.js';
 import {V,box,cyl,ring,group,label,brass,cream,wood,iron,ease} from './story_objects.js';
 
 // Inserts on lines which already have a recording. Like any other story
@@ -6,7 +7,7 @@ export function recoveryShot(s){
   const {root,kind:k}=s;
   s.aim(.05,.37,.31,.52,.064);
   if(k==='removePage'){
-    box(root,0x443329,.422,.039,.266,0,.022,0);
+    joinery(s.world).plank(root,'oak',0x885d42,.422,.039,.266,0,.022,0);
     for(const x of [-.099,.099]){
       box(root,cream,.19,.021,.25,x,.047,0);
       label(root,x<0?'6':'8',.15,.036,'#e1d7b1','#2c352e',x,.059,-.091);
@@ -47,9 +48,14 @@ export function recoveryShot(s){
   }
   if(k==='rail'){
     const bar=group(root,.092,.13,0);
-    box(root,0x444c4c,.89,.032,.91,-.23,-.33,0);
+    const {plank,dress}=joinery(s.world);
+    for(let i=0;i<5;i++){
+      const y=-.176-.072*i,z=.56-.265*i;
+      plank(root,'brick',0x978e7f,1.6,.083,.261,-.34,y,z,.009,1.57);
+      plank(root,'wood',0x7d695b,1.53,.031,.034,-.34,y+.031,z-.111);
+    }
     for(let i=0;i<4;i++)ring(bar,brass,.025,.004,0,0,-.268+.018*i).rotation.x=0;
-    cyl(bar,0x68401e,.026,.72).rotation.x=Math.PI/2;
+    dress(cyl(bar,0x68401e,.026,.72),'oak',0xa67444).rotation.x=Math.PI/2;
     for(const z of [-.31,.31])cyl(bar,iron,.018,.5,0,-.254,z);
     s.aim(-.28,.26,.38,.54,.11);
     return u=>{
@@ -59,7 +65,7 @@ export function recoveryShot(s){
   }
   const door=group(root);
   for(const x of [-.26,.26])box(root,wood,.04,1.56,.061,x,.25,-.11);
-  box(door,0x65402c,.5,1.52,.045,-.25,.25,0);
+  joinery(s.world).plank(door,'oak',0x915c3b,.5,1.52,.045,-.25,.25,0);
   door.position.set(.25,0,-.11);
   cyl(door,brass,.027,.1,-.402,.14,0).rotation.x=Math.PI/2;
   const envelope=group(root);

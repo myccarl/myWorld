@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {satchel} from './satchel.js';
+import {joinery} from './street_surfaces.js';
 import {counterWireless} from './mail_props.js';
 import {V,add,box,group,cyl,mesh,ring,cord,paint,plane,label,ease,shadow,brass,cream,ink,iron,wood} from './story_objects.js';
 
@@ -48,10 +50,53 @@ export function benchShot(s){
     };
   }
   if(k==='ledger'){
-    const book=group(root);box(book,0x533428,.34,.036,.219,0,.02,0);
-    box(book,cream,.332,.027,.207,.007,.02,0);
-    label(book,'GREY LOCK   /   LEDGER',.24,.056,'#263b37','#d5b874',0,.04,-.029);
-    return u=>{book.position.z=-.20+.22*ease(u);book.rotation.y=-.1+.19*ease(u);s.touch(.14,.046,book.position.z+.083);};
+    const book=group(root),shop=joinery(s.world);
+    book.position.z=.087;
+    shop.plank(book,'oak',0x975e3c,.375,.013,.222,0,.009,0,.003,2.7);
+    shop.plank(book,'cloth',0x855634,.019,.038,.219,0,.02,0,.006);
+    for(const d of [-1,1]){
+      box(book,cream,.175,.023,.206,d*.091,.027,0);
+      label(book,d<0?'1920':'1924',.113,.032,'#e5d7b6','#372d1d',d*.094,.039,-.071);
+      for(let j=0;j<9;j++)box(book,iron,.145,.0005,.001,d*.092,.039,-.041+j*.014);
+    }
+    const leaves=Array.from({length:4},(_,j)=>{
+      const leaf=group(book,0,.043+.0012*j,0);
+      box(leaf,cream,.172,.0008,.204,.086,0,0);
+      label(leaf,String(1921+j),.105,.025,'#e3d2a3','#36291d',.09,.0005,-.076);
+      for(let i=0;i<11;i++)box(leaf,iron,.143,.0005,.0007,.089,.0006,-.044+i*.012);
+      return leaf;
+    });
+    const chair=s.shopScenes?.chairs?.[0],alf=s.cast.actors.get('hero');
+    const bag=chair&&satchel(s.world,group(root));
+    if(bag)for(const x of [-.087,.087])shop.dress(cord(bag,wood,.008,[
+      [x,-.086,0],[x,0,-.038],[x,.026,-.093],[x,.014,-.132],[x,-.079,-.139]
+    ]),'oak',0x94613a);
+    return u=>{
+      const returning=bag&&u<.42;
+      book.visible=!returning;
+      if(bag)bag.visible=!!returning;
+      if(returning){
+        const down=ease(u,0,.32);
+        const pos=chair.localToWorld(V(.025,.824,.265));
+        bag.position.copy(root.worldToLocal(pos.clone()));
+        bag.rotation.set(-.28*(1-down),chair.rotation.y-s.heading,0,'YXZ');
+        if(alf?.ch.object.visible){
+          s.pose.bind(alf.ch);
+          s.pose.brace('r',pos,V(.28,0,1),V(0,1,0),alf.ch.object.localToWorld(V(.34,.88,.02)),1-ease(u,0,.24));
+        }
+        const target=root.worldToLocal(chair.localToWorld(V(0,.749,.194)));
+        const offset=root.worldToLocal(chair.localToWorld(V(.065,1.091,.926))).sub(target);
+        s.aim(...offset.toArray(),.64,target.y,target.z,target.x);
+      }else{
+        s.aim(.093,.51,.189,.502,.065,.087);
+        const f=ease(u,.433,.976)*4;
+        for(const [j,l] of leaves.entries())l.rotation.z=Math.PI*ease(f,3-j,4-j);
+        const end=leaves[Math.max(0,3-Math.floor(f))].localToWorld(V(.135,.006,.057));
+        const p=root.worldToLocal(end);
+        s.touch(p.x,p.y,p.z);
+      }
+      if(s.onChair!==returning){s.onChair=returning;s.shot=null;}
+    };
   }
   if(k==='sweet'){
     const crate=box(root,wood,.4,.21,.23,0,.11,0);

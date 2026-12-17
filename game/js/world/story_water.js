@@ -1,3 +1,4 @@
+import {joinery} from './street_surfaces.js';
 import {current} from './story_current.js';
 import {finishProps} from './scene_finishes.js';
 import * as T from 'three';
@@ -177,10 +178,10 @@ function nightCanal(s){
   surface.rotation.x=-Math.PI/2;
   surface.material.emissiveIntensity=.88;
   const pos=surface.geometry.attributes.position,uv=surface.geometry.attributes.uv;
-  const quay=group(root,-.29,0,0);
-  box(quay,0x331d17,.74,.15,5,-.37,.024,0);
+  const quay=group(root,-.29,0,0),shop=joinery(s.world);
+  shop.plank(quay,'wood',0x563225,.74,.15,5,-.37,.024,0);
   for(let i=0;i<18;i++)for(let j=0;j<3;j++)
-    box(quay,i%2?0x864533:0x713925,.087,.042,.159,-.037,.003+j*.045,(i-9)*.162+(j%2)*.081);
+    shop.plank(quay,'brick',i%2?0x864533:0x713925,.087,.042,.159,-.037,.003+j*.045,(i-9)*.162+(j%2)*.081);
   const rope=cord(quay,0xceb17c,.012,[[.013,.115,-.64],[.015,.042,-.13],[.017,.041,.19],[.018,.11,.73]]);
   const boats=[];
   if(far){

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {paint} from './story_objects.js';
 import {getConfig} from '../config.js';
 import {playerVariants} from '../../story/cast.js';
 import {Humanoid,loadGltfCharacter} from './character.js';
@@ -252,6 +253,13 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
 
   const pen=new T.Mesh(new T.CylinderGeometry(.005,.007,.16,9),new T.MeshStandardMaterial({color:0x291e15}));
   const register=new T.Mesh(new T.BoxGeometry(.265,.003,.15),new T.MeshStandardMaterial({color:0xcfbb95}));
+  register.material.map=paint(c=>{
+    c.fillStyle='#fffbec';c.fillRect(0,0,512,320);
+    c.fillStyle='#443829';c.font='bold 31px Georgia';c.fillText('ATTENDANCE',27,51);
+    c.font='21px Georgia';c.fillText('EARLY  /  LEFT',316,52);
+    for(let i=0;i<9;i++)c.fillRect(22,70+i*27,468,1);
+    for(const x of [22,110,282,403,489])c.fillRect(x,70,1,216);
+  });
   register.position.set(.13,.93,-2.61);group.add(pen,register);
   const mark=new T.MeshStandardMaterial({color:0x2d3f61});
   const strokes=Array.from({length:6},(_,i)=>{
@@ -309,7 +317,7 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     if(disposed)return;
     if(playerVariant!==undefined)choosePlayer(playerVariant);
     t=Number.isFinite(t)?Math.max(0,t):0;
-    if(previous===cue&&previousTime===t&&lastSerial===serial)return;
+    if(previous===cue&&previousTime===t&&lastSerial===serial&&cue!=='shot')return;
     const changed=cue!==previous,dt=changed?Math.min(t,1/30):Math.max(0,Math.min(t-previousTime,.18));
     lastExpression=speechTiming;
     if(changed&&cue==='threat')paperTimeAtThreat=previous==='paper'?previousTime:3.25;
@@ -354,12 +362,12 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     }
     const fall=ease(t,0,.68);
     place('slater',crossing&&advance<1?'walk':onScale?'idle':'lean',
-      T.MathUtils.lerp(3.70,1.55,advance)+(cue==='shot'?.20*fall:0),
-      T.MathUtils.lerp(-3.50,-1.45,advance)-(cue==='shot'?.22*fall:0),
+      T.MathUtils.lerp(3.70,1.55,advance)+(cue==='shot'?-.201*fall:0),
+      T.MathUtils.lerp(-3.50,-1.45,advance)-(cue==='shot'?-.24*fall:0),
       2.30,dt,.12*advance);
     if(cue==='shot')land('slater',Math.min(.83,t*1.26));
     const step=cue==='paper'?T.MathUtils.smootherstep(t,.42,1.61):paper||result?1:0;
-    place('hero',cue==='gunshot'?'crouch':cue==='shot'?'reach':cue==='paper'&&step<1?'walk':'idle',
+    place('hero',cue==='gunshot'?'crouch':cue==='shot'?'idle':cue==='paper'&&step<1?'walk':'idle',
       .05+(cue==='gunshot'?.31*fall:0),-.59+.64*step-(cue==='gunshot'?.66*fall:0),
       cue==='shot'?1.86:cue==='paper'?.98:cue==='threat'?-.58:result?-.98:cue==='door'?2.16:1.97,dt);
     if(cue==='froze')land('hero',Math.min(.83,t*1.26)+.49*ease(t,1.0,2.2));
@@ -409,9 +417,10 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
 
     }
     if(cue==='shot'){
-      reach('hero','r',-.38,1.03,.40);
+      reach('hero','r',-.282,1.078,.294);
+      actors.hero.ik.shape('r','loose');
       reach('player','r',-.51,1.135,.418);
-      if(collect<1)atHand(playerProp,'player','r',[-.51,1.135,.418],[.35,2.24,0]);
+      if(delivery?.lineIndex<5||collect<1)atHand(playerProp,'player','r',[-.51,1.135,.418],[.35,2.24,0]);
       else{
         reach('elsie','r',-1.98,1.0,.98);
         atHand(playerProp,'elsie','r',[-1.98,1.0,.98],[.98,.0,.15]);
@@ -537,6 +546,17 @@ export function makeWeighRoomCast(root,world,initialVariant=getConfig()?.player,
     followGrip(blue,V(-.1135,show?-.019:-.053,0),pad);
   }
   function poseProps(){
+    // Hold the empty palm out through the two replies, after the dropping
+    // counterfoil has released the wrist and the hand pass has run.
+    if(previous==='shot'&&[3,4].includes(delivery?.lineIndex)){
+      const a=actors.hero;
+      const arm=a.ik.bones;
+      if(arm?.hand_r){
+        const x=-.325-.041*ease(delivery.since,.04,.55);
+        a.ik.brace('r',group.localToWorld(point.set(x,1.146,.351)),V(-1,0,.23),V(0,-1,0),group.localToWorld(pole.set(.16,.88,.44)));
+        a.ik.shape('r','support');
+      }
+    }
     for(const obj of [sidearm,playerProp])if(obj.visible&&obj.userData.performer){
       const a=actors[obj.userData.performer];
       const contact=a.propIK??=new ContactPose();

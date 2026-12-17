@@ -35,48 +35,32 @@ class Hearing(Town):
         self.add(combine(pieces, name))
 
 
-def pouch(M, black=False, piled=False):
-    """布袋横截面沿长轴收紧，袋口起褶。老袋留着长短不一的两股黑鞋带。"""
-    verts, faces = [], []
-    rings = [(-.112,.3),(-.103,.8),(-.079,.98),(.012,1),(.055,.91),(.077,.39),(.09,.54),(.111,.79)]
-    for j,(x,r) in enumerate(rings):
-        for i in range(12):
-            a = i*pi/6
-            f = r*(1+.19*sin(4*a+j*.25) if j>=4 else 1+.038*cos(3*a+j))
-            verts.append(V(x+.004*sin(a*3), .063*cos(a)*f, .033*sin(a)*f))
-            k = j*12+i
-            n = j*12+(i+1)%12
-            if j:
-                faces.append((k-12,n-12,n,k))
-    faces.extend([tuple(reversed(range(12))),tuple(range(84,96))])
-    tie = M["lace" if black else "cord"]
-    bits = [mesh_obj("Wage bag",verts,faces,M["sack"]),
-            put(disk(.021,.012,tie,12),V(.071,0),rot(FWD,90))]
-    for poly in bits[0].data.polygons:
-        poly.use_smooth=True
-    if piled:
-        return combine(bits,"Stacked")
-    bits[-1].scale.x = .86
-    bits[-1].scale.y = 1.4
-    for d in (-1,1):
-        ps = [V(.077,0,.017),V(.068,.021*d,.025),V(.045,.039*d,.028),V(.023,.043*d,.025)]
-        if black:
-            ps += [V(.006,.057*d,.014),V(-.009,.067*d,-.006),V(-.026,.067*d,-.022)]
-        bits += [stick(a,b,.0038 if black else .002,tie) for a,b in zip(ps,ps[1:])]
-    return combine(bits,"Packet")
+def packet(M):
+    """Folded stock, side gussets, triangular closure and crimped edges."""
+    kraft=M["kraft"]
+    parts=[box("Envelope",.217,.124,.015,kraft,-.0075)]
+    for sign in (-1,1):
+        parts.append(put(box("Edge",.006,.125,.016,M["fold"]),V(sign*.106,0,-.008)))
+        parts.append(put(box("Turn",.21,.004,.016,kraft),V(0,sign*.061,-.008)))
+        parts.append(stick(V(sign*.107,-.059,.008),V(sign*.063,-.034,.008),.0011,M["fold"]))
+    parts.append(mesh_obj("Flap",[V(-.107,.063,.008),V(-.079,.024,.009),V(.079,.024,.009),
+                                  V(.107,.063,.008)],[(0,1,2,3)],M["fold"]))
+    return combine(parts,"Pay envelope")
 
 
 def sacks(sh):
     sh.M["lace"] = material("Shoe lace", (.008,.006,.005,1),.93)
     sh.M["sack"] = material("Flax", (.57,.34,.15,1),.98)
+    sh.M["kraft"] = material("Manila", (.492,.254,.093,1),.91)
+    sh.M["fold"] = material("Fold", (.376,.171,.061,1),.89)
 
 
 def stack(sh, n, x, y, cols=2, rows=2):
     pieces = []
     for i in range(n):
         level = i//(cols*rows)
-        pieces.append(put(pouch(sh.M,piled=True),L(x+.226*(i%cols)+.006*sin(i),y+.133*(i//cols%rows),
-                                        .034+level*.064),rot(UP,5*cos(i*7))))
+        pieces.append(put(packet(sh.M),L(x+.226*(i%cols)+.006*sin(i),y+.133*(i//cols%rows),
+                                        .008+level*.016),rot(UP,5*cos(i*7))))
     sh.bundle("Pay packets",pieces)
 
 
@@ -84,20 +68,22 @@ class Packets(Hearing):
     actor = "elsie"
     seconds = 2.46
     options = cut(0,2.46)
-    eye,look = L(-.046,.538,.471), L(-.006,-.079,.077)
-    eye_portrait=L(-.04,1.176,.717)
+    eye,look = L(-.046,.372,.401), L(-.006,-.079,.069)
+    eye_portrait=L(-.04,.649,.57)
     side=L(.343,.35,.184),look
 
     def path(self,t):
         k = ease(t,.15,1.22)
-        p = L(.061,-.137,.14).lerp(L(.051,-.063,.033),k)
+        p = L(.061,-.137,.14).lerp(L(.051,-.063,.009),k)
         p.x -= .138*ease(t,1.26,1.94)
         return anchor(p,rot(UP,8-11*k))
 
     def build(self):
         sacks(self)
         stack(self,26,-.676,-.112,2,5)
-        self.add(pouch(self.M, True), self.path)
+        root=self.group("Wages",self.path)
+        self.part(packet(self.M),V(0,0),root=root)
+        self.page("Stamp",dict(wages=27),.154,.072,V(0,-.014,.0086),rot(UP,180),root)
         self.part(box("Battery foot",.32,.29,.238,self.M["wood"]),L(.423,-.01))
         for x in (.32,.52):
             self.part(box("Iron strap",.035,.297,.243,self.M["iron"]),L(x,-.01))
@@ -760,15 +746,15 @@ class TurnBags(Hearing):
 
     def path(self,j,t):
         k=ease(t,1.38*j+.25,1.38*j+1.07)
-        return anchor(L((1-j)*.231,-.158+.134*k,.035+.091*sin(pi*k)),rot(RIGHT,-180*k))
+        return anchor(L((1-j)*.231,-.158+.134*k,.009+.091*sin(pi*k)),rot(RIGHT,-180*k))
 
     def build(self):
         sacks(self)
         for j in range(3):
             root=self.group("Pay",lambda t,j=j:self.path(j,t))
-            self.part(pouch(self.M),V(0,0),root=root)
+            self.part(packet(self.M),V(0,0),root=root)
             self.page("Tag%d"%j,lettering("No.  %02d"%(25+j)),.082,.046,
-                      V(-.025,0,.033),rot(UP,180),root)
+                      V(-.025,0,.009),rot(UP,180),root)
 
     def hand(self,s,t):
         d=1 if s=="r" else -1

@@ -21,7 +21,18 @@ export function setupNarration(context) {
   }
   // 片头字幕期间就取动作，避免第一句先闪一下旧镜头。导演在此时还可能指向上一场。
   engine.addListener('scene', scene=>handTakes.prepare(scene,cast));
-  engine.addListener('line', leave);
+  engine.addListener('line',(line,node,scene)=>{
+    leave();
+    // Two spoken lines continue the preceding hand action. They do not
+    // enter the narration handler and must keep the original speech UI.
+    const d=world.storyDirector;
+    if(scene.id==='s02_town'&&d.key==='fish1'&&node.say?.indexOf(line)===2){
+      d.finish();insert({who:'fisherman',do:'net',shot:'hands'},3.2);
+    }
+    if(scene.id==='s03_workbench'&&d.key==='clerk'&&line[0]==='me'&&node.choices?.some(c=>c.goto==='clerk_deal'&&c.text.includes(line[1]))){
+      d.finish();insert({who:'hero',do:'glance',release:true},2.4);
+    }
+  });
   ui.onReset(leave);
   function stage(meta,seconds,node,scene) {
     if(world.storyStage)return world.storyStage.action(meta.duration,seconds);
@@ -29,7 +40,11 @@ export function setupNarration(context) {
     if(scene.id==='s01_dawn'||scene.id==='s05_warning')return null;
     const finish=()=>{
       if(storyMail.actor){storyMail.transferTime=3.1;storyMail.restore();storyMail.frame(0);}
-      if(shopScenes.active){shopScenes.elapsed=meta.duration;shopScenes.restore();shopScenes.frame(0);}
+      if(shopScenes.active){
+        // A skip leaves the ledger in the drawer and the chair by the counter.
+        shopScenes.elapsed=shopScenes.id==='shop'&&shopScenes.idx===0?4.08:meta.duration;
+        shopScenes.restore();shopScenes.frame(0);
+      }
       if(node.fx3d?.lid==='open'&&props.lid){props.lidOpen=1;props.lid.rotation.x=props.lidBase-1.7;}
     };
     return staged=beatClock(meta.duration,seconds,finish);

@@ -6,7 +6,8 @@ import {group,mesh,box,cyl,ring,label,paint,plane,iron,brass,cord,shadow,ease} f
 
 function document(s,notice){
   const desk=group(s.root);
-  for(let i=-10;i<=10;i++)box(desk,i%2?0x67432a:0x68412a,2,.07,.111,0,-.036,i*.112);
+  const {plank}=joinery(s.world);
+  for(let i=-10;i<=10;i++)plank(desk,'wood',i%2?0xbd926c:0xb28e6c,2,.07,.111,0,-.036,i*.112,.003);
   const sheet=paint((c,w,h)=>{
     c.fillStyle=notice?'#ded2ab':'#e9dfc3';c.fillRect(0,0,w,h);
     c.fillStyle=c.strokeStyle='#382f26';c.lineWidth=3;
@@ -90,7 +91,7 @@ function bell(s){
       dress(mesh(g,new T.SphereGeometry(.012,10,6),brass,x,y,-.155),'bronze',brass);
     }
   }
-  const bellMetal=0xe7ac56;
+  const bellMetal=0x9ca986;
   dress(cyl(g,iron,.024,.092,0,.682,0),'iron',0x7e6256);
   for(const [r,y] of [[.056,.627],[.039,.652],[.046,.712]])
     dress(cyl(g,brass,r,.023,0,y,0),'bronze',bellMetal);
@@ -99,9 +100,23 @@ function bell(s){
   const shell=new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),64);
   const uv=shell.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setY(i,1.3*(.63-profile[i%profile.length][1]));
-  dress(mesh(g,shell,brass),'bronze',bellMetal).material.side=T.DoubleSide;
+  const skin=dress(mesh(g,shell,brass),'bronze',bellMetal).material;
+  skin.side=T.DoubleSide;skin.roughness=.74;skin.metalness=.38;
+  // Use the luminance of the pitted metal, without the red oxide hue.
+  skin.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      #ifdef USE_MAP
+      float pits=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+      vec2 uv=vMapUv;
+      float bloom=.08*sin(48.*uv.x+sin(93.*uv.y))+.09*cos(23.*uv.y+sin(51.*uv.x));
+      vec3 bronze=mix(vec3(.051,.042,.022),vec3(.58,.39,.162),smoothstep(.047,.45,pits));
+      float green=1.-smoothstep(.04,.205,pits+bloom);
+      diffuseColor.rgb=mix(bronze,vec3(.069,.233,.185),green*.89);
+      #endif`);
+  };
   for(const [r,y] of [[.212,.34],[.18,.37],[.133,.5],[.115,.57],[.11,.583]])
-    dress(ring(g,brass,r,.004,0,y,0),'bronze',0xffcf79);
+    dress(ring(g,brass,r,.004,0,y,0),'bronze',0xb59f70);
   dress(cyl(g,iron,.014,.254,0,.428,0),'iron',0x675543);
   dress(mesh(g,new T.SphereGeometry(.041,16,12),iron,0,.289,0),'iron',0x826b55);
   plank(g,'bronze',brass,.493,.122,.028,0,.153,-.126);

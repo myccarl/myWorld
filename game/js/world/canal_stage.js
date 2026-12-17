@@ -1,4 +1,4 @@
-import {batteryCase,carryCase} from './story_battery.js';
+import {batteryCase,carryCase,shoulderCase} from './story_battery.js';
 import * as T from 'three';
 import {getFlag} from '../state.js';
 import {audio} from '../audio/audio.js';
@@ -37,7 +37,7 @@ class Canal extends LockStage{
     this.insertProps??=new Set();
     this.insertProps.add(take);
     this.handInsert={take};
-    take.dress();
+    take.dress(this.world);
     this.scene.add(take.root);
     if(take.seconds>this.duration&&line[2].vo)this.length=take.seconds;
   }
@@ -86,6 +86,7 @@ class Canal extends LockStage{
     const clock=t+(key==='barge'?i*2:7.2);
     const turn=ease(sink,0,impact),flood=ease(sink,impact,6.13);
     const slam=Math.sin(Math.max(0,sink-impact)*14)*Math.exp(-Math.abs(sink-impact)*3);
+    this.sluice.visible=['path','outer','sneeze'].includes(key);
     this.wall.visible=!storm&&!ferry;this.path.visible=!bridge;this.bridge.visible=bridge;
     this.rope(null);this.battery.visible=this.cap.visible=this.wrap.visible=false;this.splash.set(0,0,0);
     this.stats={};this.hold.visible=this.sail.visible=!ferry;boat.visible=storm||ferry;
@@ -148,10 +149,11 @@ class Canal extends LockStage{
     if(front&&!pull)this.stats.mastGap=+hand(a,close).distanceTo(anchor).toFixed(3);
     return a;
   }
-  carry(a,k,walking=false){
+  carry(a,k,walking=false,shoulder=false){
     const injured=!!getFlag('brum_hero_hand');
     const phase=this.clock*6.38,step=walking?Math.sin(phase):.08*Math.sin(phase*.4);
-    carryCase(a.ik,a.root,this.battery,injured?-1:1-2*k,step);
+    if(shoulder||injured)shoulderCase(a.ik,a.root,this.battery,injured||k>.5?-1:1);
+    else carryCase(a.ik,a.root,this.battery,1-2*k,step);
     if(injured){
       this.wrap.visible=true;this.wrap.position.copy(hand(a,'r'));
       this.wrap.quaternion.copy(a.ik.bones.hand_r.getWorldQuaternion(new T.Quaternion()));
@@ -310,12 +312,16 @@ class Canal extends LockStage{
     const sneeze=cold&&i===0?.32*(Math.exp(-(((u-.75)*8)**2))+Math.exp(-(((u-1.9)*8)**2))):0;
     const hero=this.pose('hero',bank(x+1.04,first?3.91:3.62+move*.99),first?.97:-1.42-.33*Math.min(1,walk*3),
       walk?'box_walk':'box_hold',walk?walk/.917:t,walk?1:.6,-.086-sneeze,0,.15);
-    this.face(hero,head(p),sneeze*2);this.carry(hero,getFlag('brum_let_drown')?1:0,!!walk);
+    this.face(hero,head(p),sneeze*2);this.carry(hero,getFlag('brum_let_drown')?1:0,!!walk,!first);
     if(first&&i===2||this.who==='hero')p.root.visible=false;
     if(first&&i===1)this.reach(p,'r',at(p.root,.186,.96,-.144));
     if(first&&i===0)p.ik.solve('r',true,V(-.75,.39,3.28-.23*ease(u,1.5,3)),V(-.64,1,2.3));
     if(first&&[0,3].includes(i)&&u<2.35)this.shot(V(-1,.37,3.09),V(1.29,.42,-1.15),this.phone?2.49:1.41,.03);
     else if(first&&i===1)this.shot(hand(p,'r'),V(.7,.1,-.72),this.phone?1.61:.92,.062);
+    else if(key==='path'&&i<2){
+      const pan=ease(u,.071,2.38);
+      this.shot(V(x+.44,.782,4.215-1.294*pan),V(5.43,2.62,-.48),this.phone?7.46:4.07,.026);
+    }
     else if(this.who==='hero'||cold||first&&i===2)this.portrait(hero,2.01,.51,first);
     else this.shot(centre(head(p),head(hero)).add(V(0,-.56,0)),V(2.94,1.07,-1.16),this.phone?4.43:2.93,.091);
   }

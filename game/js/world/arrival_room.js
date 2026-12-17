@@ -16,6 +16,7 @@ import {audio} from '../audio/audio.js';
 import {beatClock} from './beat_clock.js';
 import {paySlip} from './pay_slip.js';
 import {cinema} from './cinema.js';
+import {joinery} from './street_surfaces.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const ease=T.MathUtils.smoothstep;
@@ -65,10 +66,9 @@ export function createPrologue(world){
   const map=new T.CanvasTexture(label);map.colorSpace=T.SRGBColorSpace;
   const plate=new T.Mesh(new T.PlaneGeometry(.212,.088),new T.MeshStandardMaterial({map}));
   plate.position.z=-.005;plate.rotation.y=Math.PI;tally.add(plate);root.add(tally);
-  const strap=new T.Group();
+  const strap=new T.Group(),finish=joinery(world);
   function leather(w,h,d,x,y,z,colour){
-    const piece=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:colour}));
-    piece.position.set(x,y,z);strap.add(piece);
+    finish.plank(strap,'cloth',colour,w,h,d,x,y,z,.014,2.4);
   }
   leather(.33,.44,.15,0,-.17,.27,0x45301f);
   leather(.34,.17,.165,0,.0,.27,0x3a2819); // flap folded over the top
@@ -77,23 +77,57 @@ export function createPrologue(world){
   // The strap follows the measured chest and shoulder of the 1.81 m player
   // (group origin sits 1.41 m up, -z is his front) instead of floating off it.
   const strapPath=new T.CatmullRomCurve3([[-.33,-.087],[-.21,-.068],[-.10,-.040],[-.02,-.006],[.06,.035],[.128,.090],[.085,.185],[-.03,.215]]
-    .map(([y,z])=>V(.12,y,z-(z<.08?.012:-.012))));
+    .map(([y,z])=>V(.12,y,z-(z<.08?.038:-.012))));
   strap.name='Shoulder strap';
-  const band=[],steps=40,side=V(1,0,0),tangent=V(),normal=V();
-  for(let i=0;i<=steps;i++){
-    const u=i/steps,p=strapPath.getPointAt(u);strapPath.getTangentAt(u,tangent);
-    normal.crossVectors(tangent,side).normalize();
-    for(const s of [-1,1])band.push(p.x+s*.022,p.y,p.z);
+  const side=V(1,0,0),tangent=V(),normal=V();
+  // 旧帆布背带：画一张织纹贴图，两边压明线，用旧了的地方发灰。
+  const weave=document.createElement('canvas');weave.width=64;weave.height=256;
+  const wg=weave.getContext('2d');wg.fillStyle='#6d5536';wg.fillRect(0,0,64,256);
+  for(let y=0;y<256;y+=3){wg.fillStyle=y%6?'#5d462b':'#7b6342';wg.fillRect(0,y,64,1.4);}
+  for(let x=0;x<64;x+=3){wg.fillStyle='rgba(40,28,16,.22)';wg.fillRect(x,0,1,256);}
+  for(let y=0;y<256;y+=9){wg.fillStyle='#c9b48a';wg.fillRect(5,y,2,5);wg.fillRect(57,y,2,5);}
+  for(let i=0;i<70;i++){wg.fillStyle=`rgba(200,185,150,${.05+.1*Math.random()})`;wg.fillRect(Math.random()*64,Math.random()*256,4+Math.random()*10,1);}
+  const webMap=new T.CanvasTexture(weave);webMap.colorSpace=T.SRGBColorSpace;webMap.wrapT=T.RepeatWrapping;webMap.repeat.set(1,5);
+  const webMat=new T.MeshStandardMaterial({map:webMap,roughness:.93,side:T.DoubleSide});
+  // 背带按路径扫出 4.4 厘米宽、5 毫米厚的一条；u 在 .285 到 .355 之间裂成两半，往两边绷开。
+  const split=[.285,.355],half=.022,thick=.005,steps=60;
+  function sweep(u0,u1,x0,x1,spread,mat=webMat,lift=0){
+    const pos=[],uv=[],idx=[],n=Math.max(2,Math.round((u1-u0)*steps));
+    for(let i=0;i<=n;i++){
+      const k=i/n,u=u0+(u1-u0)*k,p=strapPath.getPointAt(u);strapPath.getTangentAt(u,tangent);
+      normal.crossVectors(tangent,side).normalize();
+      const open=spread*Math.sin(Math.PI*k);
+      for(const [x,d] of [[x0,0],[x1,0],[x1,-thick],[x0,-thick]]){
+        const q=p.clone().addScaledVector(side,x+Math.sign(x0+x1)*open).addScaledVector(normal,d+lift);
+        pos.push(q.x,q.y,q.z);uv.push((x+half)/(2*half),u*4);
+      }
+      if(i)for(let f=0;f<4;f++){
+        const a=(i-1)*4+f,b=(i-1)*4+(f+1)%4;idx.push(a,b,b+4,a,b+4,a+4);
+      }
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+    const m=new T.Mesh(g,mat);m.castShadow=m.receiveShadow=true;strap.add(m);return m;
   }
-  const ribbon=new T.BufferGeometry();ribbon.setAttribute('position',new T.Float32BufferAttribute(band,3));
-  const faces=[];for(let i=0;i<steps;i++){const a=i*2;faces.push(a,a+1,a+2,a+1,a+3,a+2);}
-  ribbon.setIndex(faces);ribbon.computeVertexNormals();
-  strap.add(new T.Mesh(ribbon,new T.MeshStandardMaterial({color:0x5a3b22,roughness:.85,side:T.DoubleSide})));
-  // Blue thread showing through the split, on the chest side of the strap.
-  for(let i=0;i<5;i++){
-    const u=.30+i*.012,p=strapPath.getPointAt(u);strapPath.getTangentAt(u,tangent);
-    const thread=new T.Mesh(new T.BoxGeometry(.044,.004,.004),new T.MeshStandardMaterial({color:0x448acd}));
-    thread.position.copy(p).addScaledVector(normal.crossVectors(tangent,side).normalize(),.004);strap.add(thread);
+  sweep(0,split[0],-half,half,0);
+  sweep(split[0],split[1],-half,-.0025,.006);
+  sweep(split[0],split[1],.0025,half,.006);
+  // 裂缝底下垫一条深色里衬，开口才看得出是道口子。
+  sweep(split[0]-.004,split[1]+.004,-.008,.008,0,new T.MeshStandardMaterial({color:0x1d140c,roughness:1}),-.0015);
+  sweep(split[1],1,-half,half,0);
+  // 裂口里露出七年前缝上的蓝线：几道斜着跨过裂缝，两头扎进布里，中间一根断了翘起来。
+  const blue=new T.MeshStandardMaterial({color:0x2f6fb8,roughness:.7,emissive:0x0b2140,emissiveIntensity:.35});
+  const a=V(),b=V();
+  for(let i=0;i<6;i++){
+    const u=split[0]+.008+i*.0105,lean=i%2?.004:-.004;
+    const p=strapPath.getPointAt(u);strapPath.getTangentAt(u,tangent);normal.crossVectors(tangent,side).normalize();
+    const open=.006*Math.sin(Math.PI*(u-split[0])/(split[1]-split[0]));
+    a.copy(p).addScaledVector(side,-.009-open).addScaledVector(tangent,lean).addScaledVector(normal,.0012);
+    b.copy(p).addScaledVector(side,.009+open).addScaledVector(tangent,-lean).addScaledVector(normal,.0012);
+    if(i===3)b.lerp(a,.45).addScaledVector(normal,.006);
+    const len=a.distanceTo(b),thread=new T.Mesh(new T.CylinderGeometry(.0011,.0011,len,6),blue);
+    thread.position.copy(a).add(b).multiplyScalar(.5);
+    thread.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize());strap.add(thread);
   }
   root.add(strap);
   const weights=Array.from({length:3},()=>{
@@ -101,15 +135,18 @@ export function createPrologue(world){
     const knob=coin.clone();knob.position.y=.054;knob.scale.y=6;w.add(knob);
     root.add(w);return w;
   });
-  const board=new T.Mesh(new T.BoxGeometry(.65,.039,.28),new T.MeshStandardMaterial({color:0x735134}));
+  const board=finish.plank(root,'oak',0xc18a5e,.65,.039,.28,0,0,0,.006,2.4);
   board.name='Repair board';
-  root.add(board);
   const handProps=[book,board,tally,strap,pen,ink,...coins,...weights];
-  const bell=new T.Group(),metal=new T.MeshStandardMaterial({color:0x6c5637,metalness:.59,roughness:.44});
-  const iron=new T.MeshStandardMaterial({color:0x384342,roughness:.86});
-  const box=new T.Mesh(new T.BoxGeometry(.35,.21,.22),iron);
-  const dome=new T.Mesh(new T.SphereGeometry(.097,16,10,0,Math.PI*2,0,Math.PI*.5),metal);
-  dome.position.set(.04,.12,.025);bell.add(box,dome);bell.position.set(.27,1.012,-2.64);root.add(bell);
+  const bell=new T.Group();
+  finish.plank(bell,'iron',0x506263,.35,.21,.22,0,0,0,.009);
+  for(const x of [-.146,.146]){
+    finish.plank(bell,'bronze',0xb89c75,.022,.228,.226,x,0,0,.004);
+    for(const y of [-.083,.083])finish.plank(bell,'iron',0xdecb93,.012,.012,.009,x,y,.113,.004);
+  }
+  const dome=new T.Mesh(new T.SphereGeometry(.097,24,12,0,Math.PI*2,0,Math.PI*.5));
+  finish.dress(dome,'bronze',0xab9e73);
+  dome.position.set(.04,.12,.025);bell.add(dome);bell.position.set(.27,1.012,-2.64);root.add(bell);
   // The same stock of paper in two periods. Blue ink connects the memory
   // on the counter to the unanswered claims at the closed pay window.
   function printed(w,h,title,lines){
@@ -124,19 +161,17 @@ export function createPrologue(world){
     root.add(plane);handProps.push(plane);return plane;
   }
   const blotter=new T.Mesh(new T.BoxGeometry(.668,.008,.425),new T.MeshStandardMaterial({color:0x29413a,roughness:.89}));
+  finish.dress(blotter,'cloth',0x7ca091);
   blotter.position.set(-.57,.93,-2.68);root.add(blotter);handProps.push(blotter);
   const note=printed(.19,.109,'Dear brother,',['They are stamping','empty pay packets again.','Elsie']);
   const receipt=printed(.34,.20,'GREY LOCK • 1917',['Goods received in full','Wages due on delivery','___________________']);
   const signature=printed(.34,.20,'GREY LOCK • 1917',['Goods received in full','Wages due on delivery','H a l l']);
   const notice=printed(.38,.34,'WAGES OFFICE',['For claims in respect','of unpaid wages','please produce your','receipt for wages paid.']);
   const shutter=new T.Group();root.add(shutter);handProps.push(shutter);
-  const oak=new T.MeshStandardMaterial({color:0x493326,roughness:.84});
-  for(let i=0;i<9;i++){
-    const slat=new T.Mesh(new T.BoxGeometry(.115,.87,.054),oak);
-    slat.position.set((i-4)*.118,0,0);shutter.add(slat);
-  }
+  for(let i=0;i<9;i++)finish.plank(shutter,'oak',0x976749,.115,.87,.054,(i-4)*.118,0,0,.005,1.2);
   for(const y of [-.39,.38]){
-    const rail=new T.Mesh(new T.BoxGeometry(1.13,.089,.091),oak);rail.position.y=y;shutter.add(rail);
+    finish.plank(shutter,'oak',0x805337,1.13,.089,.091,0,y,0);
+    for(const x of [-.43,.43])finish.plank(shutter,'iron',0x737572,.018,.018,.012,x,y,.046,.006);
   }
   shutter.position.set(-.56,1.42,-2.84);notice.position.set(-.54,1.43,-2.805);
   // Dialogue staging is sampled at absolute time, including on a skip.
@@ -239,10 +274,15 @@ export function createPrologue(world){
   const len=(id,clip)=>actors[id]?.ch.clipLength?.(clip)||1;
   const loop=(id,clip,t)=>[clip,t%len(id,clip)];
   const hat=new T.Group();{
-    const cloth=new T.MeshStandardMaterial({color:0x2d2a26,roughness:.92});
-    const crown=new T.Mesh(new T.CylinderGeometry(.105,.112,.055,18),cloth);crown.scale.z=1.12;
-    const peak=new T.Mesh(new T.CylinderGeometry(.11,.11,.012,18,1,false,-.9,1.8),cloth);peak.position.set(0,-.02,-.05);peak.scale.z=1.4;
-    hat.add(crown,peak);root.add(hat);handProps.push(hat);
+    hat.name='Slater / fallen cap';
+    const crown=new T.Mesh(new T.SphereGeometry(1,28,10,0,Math.PI*2,0,1.71));
+    finish.dress(crown,'cloth',0x8e9098);crown.scale.set(.115,.065,.132);crown.position.y=-.018;
+    crown.rotation.x=-.14;
+    const peak=new T.Mesh(new T.SphereGeometry(1,22,6));finish.dress(peak,'cloth',0x513e2c);
+    peak.position.set(0,-.026,-.074);peak.scale.set(.101,.008,.097);
+    const band=new T.Mesh(new T.CylinderGeometry(.11,.106,.022,24),peak.material);
+    band.scale.z=1.12;band.position.y=-.023;
+    hat.add(crown,peak,band);root.add(hat);handProps.push(hat);
   }
   // 位置：丹趴在秤台上，头朝门（-x）；斯拉特跪在他身侧，双手按着他的背
   const DAN=[1.95,.21,-1.45],SLATER=[1.95,.12,-1.28];
@@ -261,14 +301,14 @@ export function createPrologue(world){
     dan:()=>orbit('dan','head',.25,.72,.02,-.02),danIn:()=>orbit('dan','head',.2,.56,.0,-.02),
     // 斯拉特面朝墙跪着：拍他的脸要从秤台最里侧往上拍，在秤杆下面
     slaterUp:()=>{const o=orbit('slater','head',0,1,0);return S([1.58,.70,-1.92],o[1],.9);},
-    overAlf:()=>{const o=orbit('hero','head',Math.PI,.55,.08,0,.28);return S(o[0],M,2.2);},
+    restraint:()=>S([.47,.85,-2.015],[1.75,.704,-1.43],2.42),
     slaterTalk:()=>{const o=orbit('slater','head',0,1,0,-.03);return S([1.02,.52,-1.74],o[1],.9);},slaterTalkIn:()=>{const o=orbit('slater','head',0,1,0,-.03);return S([1.17,.54,-1.69],o[1],.75);},
     yank:()=>S([.15,1.22,-.78],[1.95,.88,-.9],1.6),
     punch:()=>S([.88,1.42,-1.02],[1.98,1.26,-.86],1.0),
     crash:()=>S([.1,1.72,.05],[2.3,1.0,-1.8],2.8),crashIn:()=>S([.45,1.62,-.3],[2.3,.98,-1.82],2.4),
     breath:()=>orbit('slater','head',.15,1.05,-.12,-.08),
     cap:()=>S([1.95,1.55,.75],[2.55,.88,-1.4],2.0),
-    stare:()=>{const o=orbit('player','head',Math.PI,.55,.1,0,.42);const s=actors.slater?.ik.bones.head;if(s)s.getWorldPosition(_b);return S(o[0],s?_b.toArray():[2.6,1.5,-1.5],.9);},
+    stare:()=>orbit('slater','head',0,1.09,-.038,-.056),
     exit:()=>S([-.05,1.6,1.72],[2.43,1.04,-1.99],2.65),
     alfTalk:()=>orbit('hero','head',.55,1.05,-.05,-.04),
     alfWeights:()=>S([1.06,.53,.04],[.48,.46,-1.50],1.61),
@@ -315,7 +355,7 @@ export function createPrologue(world){
       cinema.fade(0);
       actors.slater?.ch.lookAt(null);
       if(idx===2)return shotOf([[0,C.slaterTalk,C.slaterTalkIn]],t);
-      return idx===1?C.overAlf():shots.wide;
+      return idx===1?C.restraint():shots.wide;
     }
     if(cue==='struck')return struckScene(t,dt);
     return paidScene(t,dt);
@@ -333,7 +373,7 @@ export function createPrologue(world){
       if(gather&&i<2){w.position.set(2.36+i*.07,.56,-1.98);w.rotation.set(0,0,0);}
     }
   }
-  const CAP=[2.55,.035,-1.0];
+  const CAP=[2.55,.051,-1.0];
   const onDeck=x=>mix(.12,0,ease(x,2.17,2.3));
   function struckScene(t,dt){
     if(idx===0){
@@ -393,19 +433,31 @@ export function createPrologue(world){
       else if(t<6.75){p.copy(B);h=mix(STARE,OFF,ease(t,5.9,6.2));clips=[['angry_walk_off',(t-5.9)*1.2]];}
       else{p.copy(B).addScaledVector(door,(t-6.75)*1.3);h=OFF-Math.PI;clips=[loop('slater','walk',(t-6.75)*1.1)];}
       act('slater',p.x,onDeck(p.x),p.z,h,clips,dt);
-      const holding=t>2.15&&t<3.95;
-      actors.slater?.ch.setCapVisible?.(t>=3.95);
+      // Raise the brim outside the face first, then match-cut from the
+      // grasped cap to the fitted one as he straightens.
+      const fitted=3.76,holding=t>2.15&&t<fitted;
+      actors.slater?.ch.setCapVisible?.(t>=fitted);
       if(t<=2.15)capOnFloor();
       else if(holding){
-        const ik=actors.slater.ik,up=ease(t,3.10,3.95),lift=ease(t,2.15,2.66);
+        const ik=actors.slater.ik,up=ease(t,3.04,fitted),lift=ease(t,2.15,2.66);
         const point=V(...CAP).lerp(ik.bones.middle_01_r.getWorldPosition(V()),lift)
-          .lerp(ik.bones.head.getWorldPosition(V()).add(V(-.068,.183,.034)),up);
+          .lerp(ik.bones.head.getWorldPosition(V()).add(V(-.068,.245,.066)),up);
+        const sweep=Math.sin(Math.PI*up);
+        point.z+=.246*sweep;point.y+=.156*sweep;
         const pad=ik.pinchPaper('r',point,V(1,0,0),V(0,1,0),V(p.x-.48,.84,p.z+.22));
         hat.visible=true;hat.position.copy(pad).add(V(.068*lift,-.016,0));
         hat.rotation.set(.3*(1-up),Math.PI,.15*(1-up));
       }
-      actors.slater?.ch.lookAt(t>4.2&&t<5.9?actors.player.ch.object.position.clone().setY(1.65):null);
-      return shotOf([[0,C.cap],[4.2,C.stare],[5.95,C.exit]],t);
+      const eyes=actors.slater.ik.bones.head.getWorldPosition(V());
+      const gaze=V(...C.stare()[0]);
+      actors.slater.ch.lookAt(t>3.9&&t<5.95?gaze:null);
+      if(t<1.38)return C.cap();
+      if(t<fitted){
+        const centre=hat.position.clone().lerp(eyes,.28);
+        const d=camera.aspect<1?1.18:1.55;
+        return S(centre.clone().add(V(-.43,.31,.89).multiplyScalar(d)).toArray(),centre.toArray(),.83);
+      }
+      return t<5.95?C.stare():C.exit();
     }
     // 第 3、4 句：艾尔夫开口，再蹲下把秤砣捡回去，最后一枚在手心里掂
     actors.slater?.ch.setCapVisible?.(true);
@@ -602,7 +654,7 @@ export function createPrologue(world){
             strap.localToWorld(target.copy(strapPath.getPointAt(.22)).add(V(.015,0,-.016)));
             actors.player.ik.pinchPaper('r',target,V(-.84,.32,.20).normalize().applyQuaternion(strap.quaternion),V(0,0,-1).applyQuaternion(strap.quaternion),pole.set(-.52,1.03,-1.08),1);
             view='strap';
-          }else if(cue==='n8')view='glance';
+          }else if(cue==='n8')view=age<.32?'glance':'strap';
         }
         const portrait=world.renderer.domElement.width<world.renderer.domElement.height;
         if(cue==='n2'){
@@ -620,7 +672,10 @@ export function createPrologue(world){
           }else cam=reverse('hero',.71,1.09);
         }else if(view==='strap'){
           strap.localToWorld(target.copy(strapPath.getPointAt(.32)));
-          cam=S([target.x+.54,target.y+.15,target.z-.18],target.toArray(),.48);
+          const close=cue==='n8';
+          // 特写按背带自己的朝向取正面，人侧着身也能看到裂口，不再从侧面看成一根细条。
+          const eye=close?strap.localToWorld(strapPath.getPointAt(.32).add(V(.03,.05,-.30))):V(target.x+.54,target.y+.08,target.z-.29);
+          cam=S(eye.toArray(),target.toArray(),close?.30:.48);
         }else if(cue==='n8')cam=reverse('hero',.38,.83);
         else if(cue==='n9'){
           if(knock){
@@ -636,9 +691,9 @@ export function createPrologue(world){
         }else if(cue==='n10'&&idx===1){
           shutter.visible=notice.visible=true;view='signature';
           cam=S([-.51,1.51,-1.99],notice.position.toArray(),.64);
-        }else if(cue==='n5')cam=age<1.6?reverse('hero',.53,1.22):reverse('player',-.59,.94);
+        }else if(cue==='n5')cam=who==='me'||age>=1.6?reverse('player',-.59,.94):portrayPair(portrait);
         else if(cue==='n5_joke')cam=reverse('hero',.32,1);
-        else if(cue==='n3_curious')cam=reverse('hero',.69,1.23);
+        else if(cue==='n3_curious')cam=S([-1.18,1.64,-.90],[.11,1.52,-2.05],portrait?.69:1.52);
         else if(cue==='n3_tease')cam=age<1.32?reverse('player',-.58,1.05):reverse('hero',.37,.96);
         else if(cue==='n4')cam=reverse('hero',.49,1.31);
         else if(cue==='n3_help')cam=reverse('hero',.54,1.2);
@@ -679,13 +734,13 @@ export function createPrologue(world){
       // scale or through the listener to preserve the landscape width.
       if(collect&&ratio<1){
         if(cue==='collect'&&idx===0&&age<1.6){aim.x-=.21;from.setLength(2.83);}
-        if(cue==='collect'&&idx===1)from.set(-1.39,1.24,2.50);
+        if(cue==='collect'&&idx===1)from.set(-2.31,.26,-.563);
         if(cue==='paid'&&idx===2)from.setLength(2.267);
       }else if(from.length()<fit)from.setLength(fit);
       camera.position.copy(from).add(aim);camera.lookAt(aim);camera.updateMatrixWorld();out.copy(aim);
       // A prop insert keeps its own focus even if a voice continues over it.
       if(lead&&(!cam||collect)&&!['slip','tally','strap','signature','weights','wages'].includes(view)){
-        if(!(cue==='paid'&&!idx||cue==='struck'&&idx===4))focusEyes(actors[lead]?.ch.object,out);
+        if(!(cue==='collect'&&idx===1||cue==='paid'&&!idx||cue==='struck'&&idx===4))focusEyes(actors[lead]?.ch.object,out);
       }
       for(const [id,a] of Object.entries(actors))if(a.ch.object.visible){
         const free=accent?.id===id&&!collect&&!memory&&cue!=='n6'&&!['l','r'].some(s=>a.ik.saved.has(a.ik.bones['upperarm_'+s]));

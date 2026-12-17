@@ -91,6 +91,9 @@ def run(key, cls):
         shot.bake_pose(clip)
     else:
         bake(actor, clip, shot.hand, shot.pole, getattr(shot, "step", 0.))
+    if hasattr(shot, "bind_props"):
+        for o, frames in shot.bind_props():
+            key_object(o, frames)
     if PREVIEW:
         # 静物镜头的游戏机位可能在演员身后，预览也要遵守同一可见性。
         if getattr(shot, "options", {}).get("hideActor"):

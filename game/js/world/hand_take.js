@@ -6,6 +6,8 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {sceneFinishes} from './scene_finishes.js';
+import {fitCoat} from './coat_fit.js';
 import {printedPaper} from './story_papers.js';
 import {workbenchPrint} from './workbench_print.js';
 import {paint} from './story_objects.js';
@@ -46,9 +48,60 @@ function texture(spec){
   if(spec.print)return printedPaper(spec.print,spec.print==='letter'?cfg.heroName:cfg.callName,spec.number);
   if(spec.news)return paint(c=>news(c,spec.news));
   if(spec.nameKey)return paint(c=>label(c,{...spec,label:cfg[spec.nameKey]}));
+  if(spec.wages)return paint(c=>{
+    c.fillStyle='#bd9256';c.fillRect(0,0,512,320);
+    c.fillStyle='#4b331e20';
+    for(let i=0;i<6200;i++)c.fillRect(67*i%511,(i*151+i*i)%317,3,2);
+    c.fillStyle=c.strokeStyle='#4f3725';c.lineWidth=4;c.strokeRect(12,12,488,296);
+    c.font='bold 54px Georgia';c.fillText('PAY   PACKET',49,85);
+    c.fillRect(32,108,448,3);c.font='34px Georgia';c.fillText('Grey Lock Wharf',50,166);
+    c.font='40px monospace';c.fillText('No. '+spec.wages+'   |   £ ____',36,249,432);
+  });
   if(spec.label)return paint(c=>label(c,spec));
   if(spec.envelope)return paint(c=>envelope(c,fill('{'+spec.envelope+'}')));
   return null;
+}
+
+// The hand files contain moving geometry, not a second copy of the
+// town atlas. Use metre-scale UVs on unwrapped Blender solids only.
+function surfaces(root,world){
+  const scans=sceneFinishes(world);
+  if(!scans.oak)return;
+  const maps=new Map();
+  root.traverse(o=>{
+    if(!o.isMesh||o.isSkinnedMesh)return;
+    const m=o.material,n=m.name;
+    const type=/walnut|wood|oak|post|mahogany/i.test(n)?'oak':
+      /canvas|linen|felt|wool|manila|cord|flax|leather/i.test(n)?'cloth':
+      /iron|enamel|bitumen|bakelite|bronzed/i.test(n)?'iron':
+      /mortar|plaster|bottle green|office green/i.test(n)?'paint':null;
+    const scan=scans[type];
+    if(!scan||m.map&&!m.userData.scan)return;
+    const g=o.geometry;
+    if(!g.attributes.uv){
+      const p=g.attributes.position,uv=new T.BufferAttribute(new Float32Array(p.count*2),2);
+      const f=type==='cloth'?2.9:1.04;
+      for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+.56*p.getY(i))*f+.232,(p.getZ(i)+.87*p.getY(i))*f+.473);
+      g.setAttribute('uv',uv);
+    }
+    if(m.map)return;
+    for(const slot of ['map','normalMap','roughnessMap']){
+      const src=scan[slot];if(!src)continue;
+      if(!maps.has(src))maps.set(src,src.clone());
+      const map=maps.get(src);
+      map.channel=0;map.wrapS=map.wrapT=T.RepeatWrapping;
+      m[slot]=map;
+    }
+    m.normalScale.setScalar(type==='iron'?.11:.32);
+    // Keep the baked hue of the enamel, wool and brass. Only use the
+    // albedo variation of the scan, with a gentler contrast on cloth.
+    m.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        float grain=dot(texture2D(map,vMapUv).rgb,vec3(.299,.587,.114));
+        diffuseColor.rgb*=clamp(.69+grain*1.52,.69,1.27);`);
+    };
+    m.userData.scan=true;m.needsUpdate=true;
+  });
 }
 
 class Take{
@@ -87,7 +140,8 @@ class Take{
     this.length=clip.duration;
   }
   // 每次上场重印纸面（名字可能改过）
-  dress(){
+  dress(world){
+    if(world&&!this.dressed){surfaces(this.root,world);this.dressed=true;}
     // 彩蛋随当前配置替换。只切换盒内物件，盒盖、卡片和手保持同一条时间线。
     if(this.gift){
       const {match,food,parcel}=this.gift;
@@ -118,7 +172,12 @@ class Take{
       keepBakedPose(ch);
     }
     ch.update(0);
+    if(this.coatLoad){
+      this.coat??=fitCoat(ch,this.coatLoad);
+      this.coat.pose(t);
+    }
   }
+  releaseCoat(){this.coat?.leave();this.coat=null;}
 }
 
 export const handTakes={

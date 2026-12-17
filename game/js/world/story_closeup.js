@@ -112,7 +112,7 @@ export class StoryCloseup {
       p.object.visible=!!this.partner;
     }
     this.animate=this.take?this.startTake(table):this.kind==='glance'&&this.world.storyDirector.key==='clerk'?witnessHands(this):rigs[rig](this);
-    if(table&&!this.service&&!this.take)finishProps(this.world,this.root,brass,iron,wood);
+    if(table&&!this.service)finishProps(this.world,this.root,brass,iron,wood);
     // Someone else's hands: a camera over their shoulder sits inside the arm
     // reaching for the table. Look down from the side across the desk instead.
     if(this.actor&&table){
@@ -137,11 +137,11 @@ export class StoryCloseup {
       if(this.partner.carryProps){
         const peer=group(this.root,0,-1.086,.51);
         peer.add(this.partner.root);
-        this.partner.dress();
+        this.partner.dress(this.world);
       }
     }
     this.takeCh=this.actor?.ch??this.player.ch;
-    g.add(this.take.root);this.take.dress();this.take.seek(0);
+    g.add(this.take.root);this.take.dress(this.world);this.take.seek(0);
     // 修理间的插镜随玩家移动，原来留在远桌上的灯也要跟过来。
     if(this.take.deskFill){
       this.lights=this.world.storyDirector.night.lights;
@@ -157,7 +157,7 @@ export class StoryCloseup {
       this.take.root.removeFromParent();
       this.take=this.nextTake;this.nextTake=null;
       this.takeCh=this.player.ch;this.player.object.visible=!this.take.hideActor;
-      this.takeRoot.add(this.take.root);this.take.dress();this.shot=null;
+      this.takeRoot.add(this.take.root);this.take.dress(this.world);this.shot=null;
     }
     const ch=this.takeCh,t=this.elapsed-this.takeStart,f=this.follow;
     // 别人的手：把人搬到桌边（和程序特写一样）；玩家本来就站在这里（他的模型挂在 player.object 下面）
@@ -279,6 +279,7 @@ export class StoryCloseup {
     }
     if(this.backRadio)this.backRadio.visible=true;
     if(this.lights&&this.lights.deskFill===this.fill)this.lights.setDeskFill(this.savedFill);
+    this.take?.releaseCoat();
     this.take?.root.removeFromParent();
     this.partner?.root.removeFromParent();
     releaseObject(this.root);

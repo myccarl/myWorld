@@ -18,7 +18,7 @@ export class HearingInserts {
     for(const d of [-1,1]){
       stage.block(desk,brass,3.702,.003,.006,0,1.086,-.51+d*.38);
       stage.block(scene,oak,5,1.55,.09,0,.7,-.51+2*d);
-      stage.block(scene,stage.mat('',0x4b514c),5,1.9,.09,0,2.4,-.51+2*d);
+      stage.block(scene,stage.mat('paint',0xb6b8a4,.83,3,1),5,1.9,.09,0,2.4,-.51+2*d);
       stage.block(scene,oak,5,.06,.147,0,1.44,-.51+2*d);
       stage.block(scene,oak,.08,4,5,d*2,1.5,-.51);
     }
@@ -75,7 +75,7 @@ export class HearingInserts {
       this.desk.visible=!take.body;
       for(const t of this.current){
         this.used.add(t);
-        t.dress();
+        t.dress(stage.world);
         this.scene.add(t.root,stage.people[t.actor].root);
       }
       stage.handInsert=part;

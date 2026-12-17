@@ -11,14 +11,16 @@ import {cinema} from './cinema.js';
 import {directionFor,cueLines} from './street_direction.js';
 import {focusEyes} from './film.js';
 import {ContactPose} from './leisure_pose.js';
-import {V,box,cyl,mesh,ring,label,group,cream,wood,brass,ease} from './story_objects.js';
+import {satchel} from './satchel.js';
+import {joinery} from './street_surfaces.js';
+import {V,box,cyl,mesh,ring,label,group,cream,wood,brass,ease,cord} from './story_objects.js';
 import {releaseObject} from './weigh_room_cast.js';
 
 const bearing=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z);
 const up=V(0,1,0);
 const missing=new Set(['brown','lawson','dan','peake','carver','victor','slater']);
 const lens={stand:2.08,seated:2.18,chair:1.96,cuffs:.71,shoe:.68,animal:.64,run:2.4,pull:1.55,wide:1.75,close:.91,me:1.05,react:1.03,nod:1.13,away:1.67};
-const gestures={entrance:'door_in',argue:'talk_argue',boat:'rope_pull',reach:'give',call:'phone_hold',door:'door_exit',point:'point',repair:'repair_device',release:'turn_stand',worry:'look_nervous',pull:'rope_pull',run:'kite_back',nod:'nod_yes',react:'shake_no',away:'walk',news:'look_over_shoulder',bag:'pick_up',thread:'point'};
+const gestures={entrance:'idle_breathing',argue:'talk_argue',boat:'rope_pull',reach:'give',call:'phone_hold',door:'door_exit',point:'point',repair:'repair_device',release:'turn_stand',worry:'look_nervous',pull:'rope_pull',run:'kite_back',nod:'nod_yes',react:'shake_no',away:'walk',news:'idle_breathing',bag:'pick_up',thread:'point'};
 export class StreetDirector{
   constructor(context){
     Object.assign(this,context);
@@ -105,6 +107,7 @@ export class StreetDirector{
       this.player.frozen=this.walkHome.frozen;this.player.forcedAnim=this.walkHome.anim;this.walkHome=null;
     }
     this.chair=null;
+    if(this.bowler){releaseObject(this.bowler);this.bowler=null;this.actor.ch.setCapVisible?.(true);}
     if(this.prop){releaseObject(this.prop);this.prop=null;}
     for(const [a,s] of this.origins){
       a.onStage=false;
@@ -143,11 +146,11 @@ export class StreetDirector{
     const mark=this.index<0&&line[0]==='me'?'me':this.plan.marks[this.index];
     if(!mark||mark==='-')return;
     if(mark==='desk'||mark==='lamp'){
-      this.night.frame(true,mark==='desk'?'profile':'lamp');this.nightView=mark;return;
+      this.night.frame(true,mark==='desk'?'profile':'lamp');this.nightView=mark;this.age=0;return;
     }
     if(mark.startsWith('@')){
       const action=mark.slice(1);
-      const who=action==='rescue'?this.plan.partner:['palm','help','give'].includes(action)?'hero':'player';
+      const who=action==='ledger'?'elsie':action==='rescue'?this.plan.partner:['palm','help','give'].includes(action)?'hero':'player';
       // 摊手用 Blender 里做好的那段（缠纱布的右手），没加载上时 narration 仍退回旧的修理间动作
       this.supplement={who,do:action,cover:action==='give',...(action==='palm'?{shot:'hands'}:{})};
       return;
@@ -180,6 +183,14 @@ export class StreetDirector{
     }
     ch.heading=this.heading;ch.object.position.copy(this.here);ch.object.visible=true;
     const t=this.age,gest=this.gesture;
+    if(this.mark==='entrance'){
+      // Ease into the door with the free shoulder. The walking clip's
+      // forward root travel would carry the injured arm past the hinge.
+      const push=ease(t,0,.49),step=ease(t,.5,1.44);
+      const dz=.076*push+.312*step;
+      ch.object.position.x-=Math.sin(ch.heading)*dz;ch.object.position.z-=Math.cos(ch.heading)*dz;
+      ch.heading+=.46*(1-ease(t,.36,1.47));
+    }
     if(this.mark==='away'){
       ch.heading+=1.65*ease(t,.02,.72);
       if(this.key==='elsie_seen')ch.heading=this.heading+1.23+.46*ease(t,0,.4);
@@ -211,12 +222,51 @@ export class StreetDirector{
         const door=this.stall=group(this.world.scene);
         door.position.copy(this.here);door.rotation.y=this.heading;
         door.translateX(-.48);door.translateZ(-.22);
-        box(door,wood,.94,2.14,.058,.47,1.065,0);
-        for(const y of [.44,1.42])box(door,0x563529,.72,.68,.054,.47,y,-.028);
-        cyl(door,brass,.036,.13,.83,1.01,0).rotation.x=Math.PI/2;
+        const {plank,dress}=joinery(this.world);
+        plank(door,'oak',0x835337,.94,2.14,.056,.47,1.065,0);
+        // Both sides come into view during the push.
+        for(const z of [-1,1]){
+          for(const [y,h] of [[.493,.71],[1.526,.874]]){
+            plank(door,'wood',0x68402d,.738,h,.037,.47,y,z*.033,.008);
+            for(const x of [.122,.818])plank(door,'oak',0x956044,.039,h,.027,x,y,z*.055);
+            for(const d of [-1,1])plank(door,'oak',0x956044,.708,.041,.027,.47,y+d*(h-.041)/2,z*.055);
+          }
+          plank(door,'iron',0x554331,.064,.175,.012,.846,1.002,z*.032);
+          dress(cyl(door,brass,.036,.056,.846,1.021,z*.065),'bronze',brass).rotation.x=Math.PI/2;
+        }
+        const sling=this.prop=group(this.world.scene);
+        const fold=mesh(sling,new T.SphereGeometry(1,24,12),cream);
+        dress(fold,'cloth',0xe8d8b9);
+        for(let i=0;i<2;i++)plank(sling,'cloth',0xf3ddad,.043,1,.018,0,0,0,.006);
       }
-      this.stall.rotation.y=this.heading+1.66*ease(this.age,.02,1.24);
-      this.ik.solve('r',false,a.ch.object.localToWorld(this.point.set(.025,1.33,-.148)),this.stall.localToWorld(this.pole.set(.86,.95,.44)));
+      this.stall.rotation.y=this.heading+1.51*ease(this.age,.23,1.35);
+      const b=this.ik.bones;
+      if(b.lowerarm_r&&b.hand_r&&b.upperarm_l&&b.upperarm_r){
+        const right=b.upperarm_r.getWorldPosition(this.side);
+        const left=b.upperarm_l.getWorldPosition(this.axis);
+        const front=this.forward.set(-Math.sin(a.ch.heading),0,-Math.cos(a.ch.heading));
+        const wrist=this.point.lerpVectors(right,left,.67).addScaledVector(front,.235);
+        wrist.y-=.198;
+        const pole=this.pole.copy(right).addScaledVector(front,.134);pole.y-=.41;
+        this.ik.solve('r',false,wrist,pole);
+        const [fold,...straps]=this.prop.children;
+        const elbow=b.lowerarm_r.getWorldPosition(this.pole);
+        b.hand_r.getWorldPosition(wrist);
+        fold.position.lerpVectors(elbow,wrist,.48);fold.position.y-=.019;
+        fold.scale.set(.5*elbow.distanceTo(wrist)+.042,.078,.084);
+        fold.quaternion.setFromUnitVectors(this.side.set(1,0,0),this.axis.subVectors(wrist,elbow).normalize());
+        for(const [i,strap] of straps.entries()){
+          const low=this.forward.lerpVectors(elbow,wrist,i ? .86 : .09);
+          low.addScaledVector(this.axis.set(-Math.sin(a.ch.heading),0,-Math.cos(a.ch.heading)),.061);
+          if(!i)low.addScaledVector(this.axis.set(Math.cos(a.ch.heading),0,-Math.sin(a.ch.heading)),.05);
+          low.y-=.025;
+          const high=(i?b.upperarm_l:b.upperarm_r).getWorldPosition(this.side);
+          high.lerp((i?b.upperarm_r:b.upperarm_l).getWorldPosition(this.axis),i ? .21 : .08);high.y+=.076;
+          high.addScaledVector(this.axis.set(-Math.sin(a.ch.heading),0,-Math.cos(a.ch.heading)),.066);
+          strap.position.lerpVectors(low,high,.5);strap.scale.y=low.distanceTo(high);
+          strap.quaternion.setFromUnitVectors(up,this.axis.subVectors(high,low).normalize());
+        }
+      }
       return;
     }
     if(this.scene.id==='s07_station'){
@@ -268,6 +318,13 @@ export class StreetDirector{
     if(!this.prop){
       const root=this.prop=group(this.world.scene);
       if(a.id==='lawson'){
+        const felt=joinery(this.world),hat=this.bowler=group(this.world.scene);
+        a.ch.setCapVisible?.(false);
+        const dome=mesh(hat,new T.SphereGeometry(.111,24,12,0,Math.PI*2,0,1.76),0x241e1b);
+        dome.scale.set(.93,1.14,1.09);
+        felt.dress(dome,'cloth',0x604e40);
+        cyl(hat,0x30271f,.108,.031,0,-.003,0).scale.z=1.09;
+        felt.dress(cyl(hat,0x3c302c,.138,.011,0,-.02,0),'cloth',0x4c4237).scale.z=1.12;
         box(root,cream,.21,.012,.32);
         label(root,'THE GAZETTE',.195,.044,'#c7bfad','#2e2a21',0,.007,-.116);
         for(const y of [-.007,.007]){
@@ -276,16 +333,18 @@ export class StreetDirector{
         const mast=label(root,'THE GAZETTE',.195,.044,'#c7bfad','#2e2a21',0,-.007,-.116);
         mast.rotation.x=Math.PI/2;
       }else if(mark==='bag'){
-        box(root,0x432d21,.31,.34,.14,0,-.214,0);box(root,wood,.33,.13,.15,0,-.10,0);
-        box(root,brass,.045,.033,.012,0,-.15,-.08);
-        box(root,wood,.15,.014,.028);
+        satchel(this.world,root);
       }else box(root,0xa73729,.009,.15,.009,0,-.07,0);
     }
     const root=this.prop;
     if(mark==='bag')this.ik.shape('l','handle');
-    if(a.id==='lawson')this.ik.shape('l','pinch');
+    if(a.id==='lawson'){
+      const point=a.ch.object.localToWorld(this.point.set(-.18,1.174,-.36));
+      this.ik.solve('l',false,point,a.ch.object.localToWorld(this.pole.set(-.41,.89,.02)));
+      this.ik.shape('l','pinch');
+    }
     bone.middle_02_l.getWorldPosition(root.position);
-    root.rotation.set(a.id==='lawson'?-1.13:0,a.ch.heading,.14);
+    root.rotation.set(a.id==='lawson'?-1.13:0,a.ch.heading,.14,'YXZ');
     if(a.id==='lawson')root.translateX(-.086);
     if(mark==='thread'){
       const point=bone.spine_03.getWorldPosition(this.point);
@@ -303,7 +362,7 @@ export class StreetDirector{
       this.direction.set(-Math.sin(h),.034,-Math.cos(h)).normalize();this.dist=dist;return;
     }
     if(this.mark==='entrance'){
-      const h=ch.heading-1.42;
+      const h=this.heading-1.60;
       this.direction.set(-Math.sin(h),.034,-Math.cos(h)).normalize();this.dist=1.54;return;
     }
     if(this.mark==='knock'){
@@ -343,6 +402,9 @@ export class StreetDirector{
     if(this.dip>0){
       this.dip=Math.max(0,this.dip-dt);
       cinema.fade(.67*ease(this.dip,0,.37));
+    }
+    if(this.nightView==='lamp'&&(this.age+=dt)>=1.39){
+      this.night.frame(true,'deskLight');this.nightView='deskLight';
     }
     if(!this.mark)return;
     // 斟茶样片在播：人和镜头都归它，说话的近景、手势这一句先不接手
@@ -398,6 +460,10 @@ export class StreetDirector{
       this.deskHome=lights.deskFill;
       const fill=this.look.clone();
       fill.x-=.92*Math.sin(ch.heading+.49);fill.z-=.92*Math.cos(ch.heading+.49);fill.y+=.36;
+      if(this.mark==='entrance'){
+        fill.copy(this.look).addScaledVector(this.axis.set(Math.cos(this.heading),0,-Math.sin(this.heading)),.86);
+        fill.y+=.21;
+      }
       lights.setDeskFill(fill);
     }
     const insert=this.prop&&['news','bag','thread','cap','sill','watch','cuffs'].includes(this.mark);
@@ -406,18 +472,41 @@ export class StreetDirector{
     }else if(this.mark==='shoe'){
       this.look.copy(ch.object.position);this.look.y+=.136;
       this.look.addScaledVector(this.axis.set(-Math.sin(ch.heading),0,-Math.cos(ch.heading)),.12);
-    }else if(insert)this.prop.getWorldPosition(this.look);
+    }else if(this.mark==='news'&&this.prop){
+      this.look.lerp(this.prop.getWorldPosition(this.point),cam.aspect<1?.39:.44);
+    }else if(insert){
+      this.prop.getWorldPosition(this.look);
+      if(this.mark==='bag')this.look.y-=.13;
+    }
     else this.look.y-=this.mark==='chair'?.53:['wide','stand','seated'].includes(this.mark)?.22:.087;
     if(this.prop&&this.key==='kid'&&cam.aspect<1)
       this.look.lerp(this.prop.getWorldPosition(this.point),.46);
     if(this.restart||this.aspect!==cam.aspect){
       this.aspect=cam.aspect;
-      this.chooseView(ch,(insert?.74:lens[this.mark]||1.17)*(cam.aspect<1?1.19:1));
+      this.chooseView(ch,(this.mark==='bag'?1.06:insert?.74:lens[this.mark]||1.17)*(cam.aspect<1?1.19:1));
+      if(this.mark==='news'){
+        const h=ch.heading-.74;
+        this.direction.set(-Math.sin(h),.017,-Math.cos(h));
+        this.dist=cam.aspect<1?1.86:2.13;
+      }
     }
     this.eye.copy(this.look).addScaledVector(this.direction,this.dist*(1-.073*ease(this.age,.1,3.8)));
     this.eye.y+=insert?.29:.051;
+    if(this.mark==='news'){
+      this.eye.y-=.22;
+      const head=this.ik.bones.head;
+      if(head){
+        this.ik.remember(head);
+        const t=ease(this.age,.28,1.25);
+        const turn=new T.Quaternion().setFromAxisAngle(up,-.68*t);
+        this.ik.orient(head,turn.multiply(head.getWorldQuaternion(new T.Quaternion())));
+        head.rotation.x-=.13*(1-t);
+        head.updateWorldMatrix(false,true);
+      }
+    }
     if(this.mark==='watch'&&this.prop){
-      this.eye.copy(this.prop.localToWorld(this.point.set(.045,cam.aspect<1?.39:.301,.016)));
+      if(cam.aspect<1)this.look.y+=.064;
+      this.eye.copy(this.prop.localToWorld(this.point.set(-.178,cam.aspect<1?.61:.395,-.103)));
     }
     if(this.key==='elsie_seen'&&this.mark==='away'){
       const h=this.heading;
@@ -427,13 +516,19 @@ export class StreetDirector{
         const bin=this.stall=group(this.world.scene);
         bin.position.copy(this.eye);bin.rotation.y=h;
         // 从两根煤栈立柱之间目送她，人物沿街逐渐缩小。
-        for(const z of [-.26,.70])box(bin,0x281e18,.24,2.47,.23,-.52,-.29,z);
-        box(bin,0x241b16,.18,.81,1.24,-.58,-.672,.23);
+        const {plank}=joinery(this.world);
+        for(const z of [-.26,.70])plank(bin,'wood',0x634632,.24,2.47,.23,-.52,-.29,z);
+        for(let j=0;j<5;j++)plank(bin,'oak',0x583f30,.18,.157,1.24,-.58,-.992+.16*j,.23);
       }
     }
     if(this.restart||this.shot!==f.shot){
       f.setShot(this.eye,this.look);this.shot=f.shot;
       cam.position.copy(this.eye);f.shotLook.copy(this.look);this.restart=false;
+    }
+    if(this.bowler&&focusEyes(ch.object,this.point)){
+      this.bowler.position.copy(this.point).addScaledVector(this.axis.set(Math.sin(ch.heading),0,Math.cos(ch.heading)),.081);
+      this.bowler.position.y+=.068;
+      this.bowler.rotation.set(-.04,ch.heading,.012,'YXZ');
     }
     this.shot.from.copy(this.eye);this.shot.to.copy(this.eye);this.shot.look.copy(this.look);
   }

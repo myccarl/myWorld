@@ -74,12 +74,13 @@ export function createWeighRoom(world){
   // 最后一句切回秤台。手、布边和道具都用同一条时间轴，交接期间不换道具。
   parcel.rotation.set(0,Math.PI/2,Math.PI/2,'YXZ');
   parcel.position.set(-.029,0,-.013);
-  let wrap;
+  let wrap,coat;
   function pocket(t,ratio,inside=false){
     const take=inside?handTakes.select('insidePocket','draw',0):handTakes.select('pocketWeight','n1',1);
     const a=actors.actors.player;
     if(!take||!a.ch.object.getObjectByName(take.rig))return false;
     if(wrap!==take.root){detach();wrap=take.root;scene.add(wrap);}
+    coat=take;
     a.ik.reset();resetHands(a.ch);take.pose(a.ch,t);take.seek(t);
     wrap.position.copy(a.stage.position).add(a.ch.object.position);
     wrap.rotation.y=a.ch.heading;
@@ -98,7 +99,7 @@ export function createWeighRoom(world){
     const {elsie,player}=actors.actors;
     if(!take||!other||!elsie.ch.object.getObjectByName(take.rig)||!player.ch.object.getObjectByName(other.rig))return false;
     if(wrap!==take.root){
-      detach();wrap=take.root;scene.add(wrap);wrap.position.copy(offset);
+      detach();wrap=take.root;scene.add(wrap);wrap.position.copy(offset);take.dress(world);
       wrap.getObjectByName('Parcel').add(parcel);parcel.visible=true;
     }
     scene.getObjectByName('Player stage prop').visible=false;
@@ -113,7 +114,7 @@ export function createWeighRoom(world){
     camera.lookAt(focalPoint.fromArray(take.look).add(offset));
     return true;
   }
-  function detach(){parcel.removeFromParent();wrap?.removeFromParent();wrap=null;}
+  function detach(){coat?.releaseCoat();coat=null;parcel.removeFromParent();wrap?.removeFromParent();wrap=null;}
   let clock, limit=Infinity, index=0;
   let afterReport=false,reported=false,heldThreat=2;
   return {
@@ -209,7 +210,14 @@ export function createWeighRoom(world){
       }
       actors.seatPaper();actors.poseProps();
       set.pose?.(cue,age,expression,dt);
-      if(set.needle)set.needle.rotation.z=cue==='shot'?-1.12*Math.exp(-age*1.8)*Math.sin(Math.min(age,.8)*17):0;
+      // The reaction has its own clock. The fall is held at 1.38 s until
+      // Elsie takes the weapon, even if the spoken line lasts much longer.
+      const knock=cue==='shot'?(index===1?expression.since:index>1?4:0):0;
+      const travel=T.MathUtils.smoothstep(knock,1.43,1.736);
+      const bounce=Math.max(0,knock-1.736);
+      const stop=travel*(1-.094*Math.abs(Math.sin(23*bounce))*Math.exp(-5*bounce));
+      set.needle.rotation.z=-2.356*stop;
+      set.beam.rotation.z=-.233*stop;
       const canvas=world.renderer.domElement,ratio=canvas.width/Math.max(1,canvas.height);
       if(ratio!==aspect){
         aspect=ratio;camera.aspect=ratio;camera.fov=ratio<1?53:42;camera.updateProjectionMatrix();

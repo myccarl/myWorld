@@ -1,4 +1,5 @@
-import {batteryCase,carryCase} from './story_battery.js';
+import {joinery} from './street_surfaces.js';
+import {batteryCase,carryCase,shoulderCase} from './story_battery.js';
 import {getFlag} from '../state.js';
 import * as T from 'three';
 import {rescueShot} from './story_rescue.js';
@@ -47,12 +48,12 @@ function telephone(s,ch){
 
 function loadShot(s,ch){
   const k=s.kind,self=k==='takeLoad',ik=self?s.hand:s.pose;
-  const walk=k==='ahead'||k==='slow',left=!self&&(k==='carryLeft'||getFlag('brum_hero_hand')||getFlag('brum_let_drown'));
+  const walk=k==='ahead'||k==='slow'||k==='catchUp',left=!self&&(k==='carryLeft'||getFlag('brum_hero_hand')||getFlag('brum_let_drown'));
   const load=batteryCase(s.world,s.root),frame=group(s.root);
   const wrap=cyl(s.root,0x71624a,.052,.098);
   wrap.visible=k==='carryLeft';
-  if(left&&walk)s.aim(.84,.59,-2.36,1.71,.921,-1.03);
-  else if(k==='setDown')s.aim(2.36,.652,1.572,1.82,.792,-.82);
+  if(['setDown','rest','catchUp'].includes(k))s.aim(1.97,.64,1.78,1.86,.864,-.88);
+  else if(left&&walk)s.aim(.84,.59,-2.36,1.71,.921,-1.03);
   else s.aim(1.54,.49,1.94,1.64,1.027,self?0:-.89);
   return u=>{
     const f=ease(u),z=self?0:walk?-.57-.92*(k==='slow'?1-(1-u)**2:f):-.92;
@@ -66,7 +67,7 @@ function loadShot(s,ch){
       ch.heading=s.heading+(walk?.14:left?Math.PI-.28:.65);ch.update(0);
     }
     frame.position.set(0,0,z);frame.rotation.y=ch.heading-s.heading;
-    const down=k==='setDown'?ease(u,0,.81):['takeLoad','liftLoad'].includes(k)?1-f:0;
+    const down=k==='setDown'?ease(u,.207,.81):['takeLoad','liftLoad'].includes(k)?1-f:0;
     ik.bind(ch);
     // Keep both boots planted while the hips drop. Rotating the pelvis
     // without solving the legs would send the feet up behind him.
@@ -78,7 +79,9 @@ function loadShot(s,ch){
       bend(ik,ch,1.03*down);
     }else if(down)bend(ik,ch,1.12*down);
     const side=k==='switchLoad'?1-2*f:left?-1:1;
-    carryCase(ik,frame,load,side,walk?Math.sin(s.elapsed*6.38):0,down);
+    if(k==='rest')bend(ik,ch,.38+.045*Math.sin(u*17));
+    if(['rest','catchUp','ahead','slow','setDown'].includes(k))shoulderCase(ik,frame,load,side,down);
+    else carryCase(ik,frame,load,side,walk?Math.sin(s.elapsed*6.38):0,down);
     if(crouch)for(const d of [-1,1]){
       const arm=d>0?'r':'l',ankle=ik.bones['foot_'+arm];
       const at=(x,y,z)=>frame.localToWorld(V(x,y,z));
@@ -115,7 +118,7 @@ export function bodyShot(s){
   ch.play(k==='rise'?'sit':anim,true);ch.update(0);
   if(k==='rescue'||k==='help')return rescueShot(s,ch);
   if(k.startsWith('phone'))return telephone(s,ch);
-  if(['carryLeft','liftLoad','takeLoad','switchLoad','slow','ahead','setDown'].includes(k))return loadShot(s,ch);
+  if(['carryLeft','liftLoad','takeLoad','switchLoad','slow','ahead','setDown','rest','catchUp'].includes(k))return loadShot(s,ch);
   const close=s.act.shot==='face',pocket=k==='pocket'||k==='pocketLetter';
   if(k==='pocketLetter'){s.shared=sealedEnvelope();s.root.add(s.shared);}
   const fixed=['glance','pause','kneel','lean','lookBack','point'].includes(k);
@@ -124,7 +127,7 @@ export function bodyShot(s){
   if(k==='lean'&&a){
     // 离开杂货店时街头的演出可能还没刷新人物日程。把人物和电线杆一起摆在对话轴上。
     const pole=group(s.root,.18,0,-1.69);
-    cyl(pole,0x51341f,.112,3.8,0,1.9,0);
+    joinery(s.world).dress(cyl(pole,0x51341f,.112,3.8,0,1.9,0),'wood',0x9b7759);
     for(const y of [.59,1.51,1.83])cyl(pole,iron,.119,.039,0,y,0);
     box(pole,0xd4bea0,.126,.19,.021,0,1.72,.117);
     s.aim(.63,.08,1.07,.73,1.407,-1.47,.014);
@@ -168,8 +171,8 @@ export function bodyShot(s){
     if(self)p.heading=ch.heading;
     if(k==='kneel'&&ch.clipLength?.('kneel_down'))ch.pose([['kneel_down',.38+2.18*f]]);
     ch.update(0);pose.bind(ch);
-    if(k==='rest'||k==='sneeze'){
-      const dip=k==='rest' ? .66+.045*Math.sin(u*17):.52*Math.pow(Math.sin(u*2*Math.PI),6);
+    if(k==='sneeze'){
+      const dip=.52*Math.pow(Math.sin(u*2*Math.PI),6);
       bend(pose,ch,dip);
     }
     const head=pose.bones.head;
